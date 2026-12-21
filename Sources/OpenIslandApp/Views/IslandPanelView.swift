@@ -1827,6 +1827,8 @@ private struct IslandSessionRow: View {
                 AutoHeightScrollView(maxHeight: 160) {
                     Markdown(completionMessageText)
                         .markdownTheme(.completionCard)
+                        .markdownImageProvider(BlockedImageProvider())
+                        .markdownInlineImageProvider(BlockedInlineImageProvider())
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
