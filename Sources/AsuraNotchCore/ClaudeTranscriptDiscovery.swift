@@ -67,126 +67,82 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
     }
 
     private func parseSession(at fileURL: URL, fallbackUpdatedAt: Date) -> AgentSession? {
-        // Stream the transcript line by line. The original
-        // `String(contentsOf:)` slurped the entire jsonl, which on
-        // heavy Claude users (multi-hundred-MB transcripts) caused
-        // multi-GB startup peaks and OOMs on lower-RAM machines.
-        // Peak memory is now one chunk plus the accumulated session
-        // state.
-        guard let fileHandle = try? FileHandle(forReadingFrom: fileURL) else {
+        // Only the first and the last messages matter, and a transcript can be hundreds of
+        // megabytes because every screenshot is in it. So it is read from both ends.
+        guard let file = try? FileHandle(forReadingFrom: fileURL) else {
             return nil
         }
-        defer { try? fileHandle.close() }
+        defer { try? file.close() }
 
-        var sessionID = fileURL.deletingPathExtension().lastPathComponent
-        var cwd: String?
+        // Claude Code records how it was launched ("claude-desktop" vs
+        // "cli") as a top-level field. The desktop app runs a TTY-less
+        // subprocess that process discovery can't see, so latch the
+        // entrypoint here to stamp a "Claude.app" jump target below —
+        // mirroring the hook path's inferTerminalApp detection. The first
+        // non-empty value counts, whatever later records say.
         var entrypoint: String?
-        var updatedAt = fallbackUpdatedAt
         var initialUserPrompt: String?
+        forEachRecord(in: file, fromEnd: false) { record in
+            if entrypoint == nil, let value = record["entrypoint"] as? String, !value.isEmpty {
+                entrypoint = value
+            }
+            let message = record["message"] as? [String: Any]
+            if initialUserPrompt == nil, message?["role"] as? String == "user" {
+                initialUserPrompt = promptText(from: message?["content"])
+            }
+            return entrypoint == nil || initialUserPrompt == nil
+        }
+
+        var sessionID: String?
+        var cwd: String?
+        var updatedAt: Date?
         var lastUserPrompt: String?
         var lastAssistantMessage: String?
         var model: String?
         var currentTool: String?
         var currentToolInputPreview: String?
-        var pendingToolUses: [String: (name: String, preview: String?)] = [:]
-
-        let processLine: (String) -> Void = { line in
-            guard let data = line.data(using: .utf8),
-                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                return
-            }
-
-            if let value = object["sessionId"] as? String, !value.isEmpty {
+        var finishedToolIDs: Set<String> = []
+        let timestampFormatter = ISO8601DateFormatter()
+        forEachRecord(in: file, fromEnd: true) { record in
+            if sessionID == nil, let value = record["sessionId"] as? String, !value.isEmpty {
                 sessionID = value
             }
-
-            if let value = object["cwd"] as? String, !value.isEmpty {
+            if cwd == nil, let value = record["cwd"] as? String, !value.isEmpty {
                 // Some transcripts dump non-ASCII cwd as `\xHH` byte escapes.
                 cwd = HexEscapedUTF8.decodeIfNeeded(value)
             }
-
-            // Claude Code records how it was launched ("claude-desktop" vs
-            // "cli") as a top-level field. The desktop app runs a TTY-less
-            // subprocess that process discovery can't see, so latch the
-            // entrypoint here to stamp a "Claude.app" jump target below —
-            // mirroring the hook path's inferTerminalApp detection. Latch the
-            // first non-empty value so later records can't overwrite it.
-            if entrypoint == nil,
-               let value = object["entrypoint"] as? String, !value.isEmpty {
-                entrypoint = value
+            if updatedAt == nil, let value = record["timestamp"] as? String {
+                updatedAt = timestampFormatter.date(from: value)
             }
 
-            if let timestampText = object["timestamp"] as? String,
-               let timestamp = ISO8601DateFormatter().date(from: timestampText) {
-                updatedAt = timestamp
-            }
-
-            let topLevelType = object["type"] as? String
-            let message = object["message"] as? [String: Any]
-            let role = message?["role"] as? String
-
-            if role == "user" {
-                if let prompt = self.promptText(from: message?["content"]) {
-                    if initialUserPrompt == nil {
-                        initialUserPrompt = prompt
-                    }
-                    lastUserPrompt = prompt
+            let message = record["message"] as? [String: Any]
+            let content = message?["content"]
+            switch message?["role"] as? String {
+            case "user":
+                finishedToolIDs.formUnion(toolResultIDs(from: content) ?? [])
+                if lastUserPrompt == nil {
+                    lastUserPrompt = promptText(from: content)
                 }
-
-                if let toolResultIDs = self.toolResultIDs(from: message?["content"]) {
-                    for toolResultID in toolResultIDs {
-                        pendingToolUses.removeValue(forKey: toolResultID)
-                    }
-
-                    if pendingToolUses.isEmpty {
-                        currentTool = nil
-                        currentToolInputPreview = nil
-                    } else if let lastPending = pendingToolUses.values.first {
-                        currentTool = lastPending.name
-                        currentToolInputPreview = lastPending.preview
-                    }
+            case "assistant":
+                if lastAssistantMessage == nil {
+                    lastAssistantMessage = assistantText(from: content)
                 }
-            } else if role == "assistant" {
-                if let assistantText = self.assistantText(from: message?["content"]) {
-                    lastAssistantMessage = assistantText
-                }
-
-                if let value = message?["model"] as? String, !value.isEmpty {
+                if model == nil, let value = message?["model"] as? String, !value.isEmpty {
                     model = value
                 }
-
-                if let toolUses = self.toolUses(from: message?["content"]) {
-                    for toolUse in toolUses {
-                        pendingToolUses[toolUse.id] = (name: toolUse.name, preview: toolUse.preview)
-                    }
-
-                    if let lastToolUse = toolUses.last {
-                        currentTool = lastToolUse.name
-                        currentToolInputPreview = lastToolUse.preview
-                    }
+                // A tool without a result still runs, unless you have written again since.
+                if currentTool == nil, lastUserPrompt == nil,
+                   let tool = toolUses(from: content)?.last(where: { !finishedToolIDs.contains($0.id) }) {
+                    currentTool = tool.name
+                    currentToolInputPreview = tool.preview
                 }
-            } else if topLevelType == "summary",
-                      let summary = object["summary"] as? String,
-                      !summary.isEmpty {
-                lastAssistantMessage = summary
+            default:
+                if lastAssistantMessage == nil, record["type"] as? String == "summary",
+                   let summary = record["summary"] as? String, !summary.isEmpty {
+                    lastAssistantMessage = summary
+                }
             }
-        }
-
-        var buffer = Data()
-        while let chunk = try? fileHandle.read(upToCount: Self.streamingChunkSize),
-              !chunk.isEmpty {
-            buffer.append(chunk)
-            for line in extractCompleteLines(from: &buffer) {
-                processLine(line)
-            }
-        }
-
-        // Honor a final line written without a trailing newline.
-        if !buffer.isEmpty {
-            let trailing = String(decoding: buffer, as: UTF8.self)
-            if !trailing.isEmpty {
-                processLine(trailing)
-            }
+            return cwd == nil || lastUserPrompt == nil || lastAssistantMessage == nil || model == nil
         }
 
         guard let cwd else {
@@ -194,6 +150,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
         }
 
         let workspaceName = WorkspaceNameResolver.workspaceName(for: cwd)
+        let id = sessionID ?? fileURL.deletingPathExtension().lastPathComponent
         let metadata = ClaudeSessionMetadata(
             transcriptPath: fileURL.path,
             initialUserPrompt: initialUserPrompt,
@@ -208,36 +165,66 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             ?? "Recovered Claude session in \(workspaceName)."
 
         return AgentSession(
-            id: sessionID,
+            id: id,
             title: "Claude · \(workspaceName)",
             tool: .claudeCode,
             origin: .live,
             attachmentState: .stale,
             phase: .completed,
             summary: summary,
-            updatedAt: updatedAt,
+            updatedAt: updatedAt ?? fallbackUpdatedAt,
             jumpTarget: JumpTarget(
                 terminalApp: entrypoint == "claude-desktop" ? "Claude.app" : "Unknown",
                 workspaceName: workspaceName,
-                paneTitle: "Claude \(sessionID.prefix(8))",
+                paneTitle: "Claude \(id.prefix(8))",
                 workingDirectory: cwd
             ),
             claudeMetadata: metadata.isEmpty ? nil : metadata
         )
     }
 
-    private static let streamingChunkSize = 64 * 1_024
-
-    private func extractCompleteLines(from buffer: inout Data) -> [String] {
+    /// Calls `body` with one record (a line of JSON) after the other, starting at either
+    /// end of the file, until it returns false. Reads in chunks to keep memory small.
+    private func forEachRecord(in file: FileHandle, fromEnd: Bool, _ body: ([String: Any]) -> Bool) {
+        let chunkSize: UInt64 = 256 * 1_024
         let newline = UInt8(ascii: "\n")
-        var lines: [String] = []
-        while let newlineIndex = buffer.firstIndex(of: newline) {
-            let lineData = buffer.prefix(upTo: newlineIndex)
-            buffer.removeSubrange(...newlineIndex)
-            guard !lineData.isEmpty else { continue }
-            lines.append(String(decoding: lineData, as: UTF8.self))
+        var position = fromEnd ? (try? file.seekToEnd()) ?? 0 : 0
+        var cutLine = Data() // The part of a line that was in the chunk before.
+        var isReading = true
+
+        while isReading {
+            autoreleasepool {
+                let size = fromEnd ? min(chunkSize, position) : chunkSize
+                if fromEnd { position -= size }
+                try? file.seek(toOffset: position)
+                let chunk = (size > 0 ? try? file.read(upToCount: Int(size)) : nil) ?? Data()
+                if !fromEnd { position += UInt64(chunk.count) }
+
+                var lines: [Data] = []
+                if chunk.isEmpty {
+                    lines = [cutLine]
+                    isReading = false
+                } else {
+                    var start = 0
+                    let newlines = chunk.withUnsafeBytes { bytes in bytes.indices.filter { bytes[$0] == newline } }
+                    for end in newlines + [chunk.count] {
+                        lines.append(chunk[start..<end])
+                        start = end + 1
+                    }
+                    if fromEnd { lines.reverse() }
+                    lines[0] = fromEnd ? lines[0] + cutLine : cutLine + lines[0]
+                    cutLine = lines.removeLast()
+                }
+
+                for line in lines where !line.isEmpty {
+                    guard let record = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
+                    guard body(record) else {
+                        isReading = false
+                        return
+                    }
+                }
+            }
         }
-        return lines
     }
 
     private func promptText(from content: Any?) -> String? {

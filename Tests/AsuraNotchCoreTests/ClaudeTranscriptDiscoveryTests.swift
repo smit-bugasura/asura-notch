@@ -105,4 +105,37 @@ struct ClaudeTranscriptDiscoveryTests {
         #expect(session.summary.count == 140)
         #expect(!session.summary.contains("\n"))
     }
+
+    /// Long transcripts are read from both ends, in chunks smaller than this screenshot.
+    @Test(arguments: [true, false])
+    func longTranscriptIsReadFromBothEnds(endsWithNewline: Bool) throws {
+        func line(_ role: String, _ content: Any, _ extra: [String: Any] = [:]) throws -> String {
+            let record: [String: Any] = ["type": role, "sessionId": "ddd44444", "cwd": "/Users/test/project", "message": ["role": role, "content": content, "model": "opus"]]
+            return String(decoding: try JSONSerialization.data(withJSONObject: record.merging(extra) { $1 }), as: UTF8.self)
+        }
+        let screenshot = String(repeating: "x", count: 700_000)
+        let lines = try [
+            line("user", "First question", ["entrypoint": "claude-desktop"]),
+            line("assistant", [["type": "tool_use", "id": "old", "name": "Read", "input": ["file_path": "a"]]]),
+            line("user", [["type": "tool_result", "tool_use_id": "old", "content": screenshot]]),
+            line("user", "Second question", ["entrypoint": "cli"]),
+            line("assistant", [["type": "text", "text": "I will look."]]),
+            line("assistant", [["type": "tool_use", "id": "running", "name": "Bash", "input": ["command": "ls"]]]),
+            line("assistant", [["type": "tool_use", "id": "finished", "name": "Grep", "input": ["pattern": "b"]]]),
+            line("user", [["type": "tool_result", "tool_use_id": "finished", "content": screenshot]]),
+        ].joined(separator: "\n\n") + (endsWithNewline ? "\n" : "")
+        let (discovery, root) = try makeDiscovery(line: lines)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let session = try #require(discovery.discoverRecentSessions().first)
+        let metadata = try #require(session.claudeMetadata)
+
+        #expect(session.id == "ddd44444")
+        #expect(session.jumpTarget?.terminalApp == "Claude.app")
+        #expect(metadata.initialUserPrompt == "First question")
+        #expect(metadata.lastUserPrompt == "Second question")
+        #expect(metadata.lastAssistantMessage == "I will look.")
+        #expect(metadata.currentTool == "Bash")
+        #expect(metadata.model == "opus")
+    }
 }
