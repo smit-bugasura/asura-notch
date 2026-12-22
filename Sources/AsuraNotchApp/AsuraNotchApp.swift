@@ -12,12 +12,23 @@ final class AsuraNotchAppDelegate: NSObject, NSApplicationDelegate {
         ProcessInfo.processInfo.disableSuddenTermination()
         NSApp.setActivationPolicy(model.showDockIcon ? .regular : .accessory)
 
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.willCloseNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(settingsWindowChanged), name: name, object: nil)
+        }
+
         DispatchQueue.main.async { [self] in
             model.startIfNeeded()
 
             // Hide all windows on launch — settings opens on demand only.
             AsuraNotchAppDelegate.hideAllAppWindows()
+            model.isSettingsOpen = false
         }
+    }
+
+    /// Sees every way to open or close Settings, such as macOS's own Window menu.
+    @objc func settingsWindowChanged(_ notification: Notification) {
+        guard (notification.object as? NSWindow)?.identifier?.rawValue == "settings" else { return }
+        model.isSettingsOpen = notification.name == NSWindow.didBecomeKeyNotification
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -63,16 +74,24 @@ struct AsuraNotchApp: App {
 
 /// Refreshes the `openWindow` registration each time the settings
 /// window opens, keeping the closure current after window recreation.
+/// The pages exist only while the window is open: SwiftUI keeps updating
+/// them in a hidden or closed window, all day long.
 private struct SettingsWindowContent: View {
     var model: AppModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        SettingsView(model: model)
-            .onAppear {
-                model.openSettingsWindow = { [openWindow] in
-                    openWindow(id: "settings")
-                }
+        Group {
+            if model.isSettingsOpen {
+                SettingsView(model: model)
+            } else {
+                Color.clear.frame(minWidth: 760, minHeight: 520)
             }
+        }
+        .onAppear {
+            model.openSettingsWindow = { [openWindow] in
+                openWindow(id: "settings")
+            }
+        }
     }
 }

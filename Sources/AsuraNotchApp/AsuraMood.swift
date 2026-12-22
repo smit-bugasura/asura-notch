@@ -29,7 +29,7 @@ enum AsuraMood: String, CaseIterable {
         case .done: "thumbs"
         case .fail: "pose-4"
         case .idle: "item-18"
-        case .meeting: "pose-9"
+        case .meeting: "item-1"
         case .nap: "item-16"
         case .tired: "pose-5"
         case .music: "item-5"
@@ -78,7 +78,7 @@ enum AsuraMood: String, CaseIterable {
         let tool = (toolName ?? "").lowercased()
         if ["plan", "todo", "task", "agent"].contains(where: tool.contains) {
             self = .plan
-        } else if tool == "ls" || ["grep", "glob", "search", "fetch", "find", "list"].contains(where: tool.contains) {
+        } else if tool == "ls" || ["grep", "glob", "search", "fetch", "find", "list", "browser", "chrome"].contains(where: tool.contains) {
             self = .search
         } else if ["read", "view"].contains(where: tool.contains) {
             self = .read

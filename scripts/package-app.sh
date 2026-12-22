@@ -10,7 +10,7 @@ fi
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 app_name="${ASURA_NOTCH_APP_NAME:-Asura Notch}"
 bundle_identifier="${ASURA_NOTCH_BUNDLE_ID:-app.asuranotch.AsuraNotch}"
-version="${ASURA_NOTCH_VERSION:-1.0.0}"
+version="${ASURA_NOTCH_VERSION:-1.1.0}"
 build_number="${ASURA_NOTCH_BUILD_NUMBER:-$(git -C "$repo_root" rev-list --count HEAD 2>/dev/null || echo 1)}"
 package_root="${ASURA_NOTCH_PACKAGE_ROOT:-$repo_root/output/package}"
 bundle_dir="${ASURA_NOTCH_BUNDLE_DIR:-$package_root/$app_name.app}"
@@ -44,6 +44,8 @@ mkdir -p "$bundle_dir/Contents/MacOS" "$bundle_dir/Contents/Helpers" "$bundle_di
 cp "$app_binary" "$bundle_dir/Contents/MacOS/AsuraNotchApp"
 cp "$hooks_binary" "$bundle_dir/Contents/Helpers/AsuraNotchHooks"
 cp "$setup_binary" "$bundle_dir/Contents/Helpers/AsuraNotchSetup"
+# Debug entries hold this Mac's folder paths, and so the user name.
+strip -S "$bundle_dir/Contents/MacOS/AsuraNotchApp" "$bundle_dir/Contents/Helpers/AsuraNotchHooks" "$bundle_dir/Contents/Helpers/AsuraNotchSetup"
 cp "$brand_icon" "$bundle_dir/Contents/Resources/AsuraNotch.icns"
 
 # Copy SPM resource bundle into Contents/Resources/ so the .app root stays

@@ -7,37 +7,24 @@ import AsuraNotchCore
 enum SettingsTab: String, CaseIterable, Identifiable {
     case general
     case asura
-    case features
     case appearance
-    case display
+    case features
     case sound
     case setup
     case about
 
-    var id: String { rawValue }
+    static let defaultsKey = "settings.selectedTab"
 
-    func label(_ lang: LanguageManager) -> String {
-        switch self {
-        case .general:    lang.t("settings.tab.general")
-        case .setup:      lang.t("settings.tab.setup")
-        case .appearance: lang.t("settings.tab.appearance")
-        case .asura:      lang.t("settings.tab.asura")
-        case .features:   lang.t("settings.tab.features")
-        case .display:    lang.t("settings.tab.display")
-        case .sound:      lang.t("settings.tab.sound")
-        case .about:      lang.t("settings.tab.about")
-        }
-    }
+    var id: String { rawValue }
 
     var icon: String {
         switch self {
         case .general:    "gearshape.fill"
-        case .setup:      "arrow.down.circle.fill"
-        case .appearance: "paintbrush.fill"
         case .asura:      "flame.fill"
+        case .appearance: "paintbrush.fill"
         case .features:   "square.grid.2x2.fill"
-        case .display:    "textformat.size"
         case .sound:      "speaker.wave.2.fill"
+        case .setup:      "arrow.down.circle.fill"
         case .about:      "info.circle.fill"
         }
     }
@@ -45,37 +32,13 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var iconColor: Color {
         switch self {
         case .general:    .gray
-        case .setup:      .orange
-        case .appearance: .purple
         case .asura:      .red
+        case .appearance: .purple
         case .features:   .orange
-        case .display:    .blue
-        case .sound:      .green
+        case .sound:      .pink
+        case .setup:      .green
         case .about:      .blue
         }
-    }
-
-    var section: SettingsSection {
-        switch self {
-        case .general, .setup, .display, .sound, .appearance, .asura, .features: .system
-        case .about:                                                  .app
-        }
-    }
-}
-
-enum SettingsSection: String, CaseIterable {
-    case system
-    case app
-
-    func header(_ lang: LanguageManager) -> String {
-        switch self {
-        case .system:   lang.t("settings.section.system")
-        case .app:      "Asura Notch"
-        }
-    }
-
-    var tabs: [SettingsTab] {
-        SettingsTab.allCases.filter { $0.section == self }
     }
 }
 
@@ -84,50 +47,41 @@ enum SettingsSection: String, CaseIterable {
 struct SettingsView: View {
     var model: AppModel
     // Reopens on the page used last.
-    @AppStorage("settings.selectedTab") private var selectedTab: SettingsTab = .general
+    @AppStorage(SettingsTab.defaultsKey) private var selectedTab: SettingsTab = .general
 
     private var lang: LanguageManager { model.lang }
 
     var body: some View {
         NavigationSplitView {
             sidebar
+                .toolbar(removing: .sidebarToggle)
                 .navigationSplitViewColumnWidth(min: 210, ideal: 225, max: 260)
         } detail: {
             detailView
         }
         .frame(minWidth: 760, idealWidth: 960, minHeight: 520, idealHeight: 720)
         .preferredColorScheme(.dark)
-        .onReceive(NotificationCenter.default.publisher(for: .asuraNotchSelectSetupTab)) { _ in
-            selectedTab = .setup
-        }
     }
 
     // MARK: Sidebar
 
-    @ViewBuilder
     private var sidebar: some View {
-        List(selection: $selectedTab) {
-            ForEach(SettingsSection.allCases.filter { !$0.tabs.isEmpty }, id: \.self) { section in
-                Section(section.header(lang)) {
-                    ForEach(section.tabs) { tab in
-                        Label {
-                            Text(tab.label(lang))
-                                .font(.system(size: 13, weight: .medium))
-                        } icon: {
-                            ColorIcon(systemName: tab.icon, color: tab.iconColor)
-                        }
-                        .padding(.vertical, 3)
-                        .tag(tab)
-                    }
-                }
+        List(SettingsTab.allCases, selection: $selectedTab) { tab in
+            Label {
+                Text(lang.t("settings.tab.\(tab.rawValue)"))
+                    .font(.system(size: 13, weight: .medium))
+            } icon: {
+                ColorIcon(systemName: tab.icon, color: tab.iconColor)
             }
+            .padding(.vertical, 3)
+            .tag(tab)
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 10) {
                 AsuraView(mood: .hello, style: .face, size: 40, animated: model.asura.isAnimated)
                 Text(lang.t("app.name"))
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .font(.system(size: 16, weight: .bold))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
@@ -151,8 +105,6 @@ struct SettingsView: View {
                 AsuraSettingsPane(model: model)
             case .features:
                 FeaturesSettingsPane(model: model)
-            case .display:
-                DisplaySettingsPane(model: model)
             case .sound:
                 SoundSettingsPane(model: model)
             case .about:
@@ -165,32 +117,25 @@ struct SettingsView: View {
 // MARK: - General
 
 struct GeneralSettingsPane: View {
-    var model: AppModel
+    @Bindable var model: AppModel
 
     private var lang: LanguageManager { model.lang }
 
     var body: some View {
         Form {
-            Section(lang.t("settings.section.system")) {
-                Toggle(lang.t("settings.general.launchAtLogin"), isOn: Binding(
-                    get: { model.launchAtLoginEnabled },
-                    set: { model.launchAtLoginEnabled = $0 }
-                ))
-
-                Picker(lang.t("settings.general.monitor"), selection: Binding(
-                    get: { model.overlayDisplaySelectionID },
-                    set: { model.overlayDisplaySelectionID = $0 }
-                )) {
+            Section {
+                Toggle(lang.t("settings.general.launchAtLogin"), isOn: $model.launchAtLoginEnabled)
+                Toggle(lang.t("settings.general.showDockIcon"), isOn: $model.showDockIcon)
+                Picker(selection: $model.overlayDisplaySelectionID) {
                     Text(lang.t("settings.general.automatic")).tag(OverlayDisplayOption.automaticID)
                     ForEach(model.overlayDisplayOptions) { option in
                         Text(option.title)
                             .tag(option.id)
                             .disabled(!option.isAvailable)
                     }
+                } label: {
+                    Text(lang.t("settings.general.monitor"))
                 }
-            }
-
-            Section(lang.t("settings.general.language")) {
                 Picker(lang.t("settings.general.language"), selection: Binding(
                     get: { lang.language },
                     set: { lang.language = $0 }
@@ -203,66 +148,26 @@ struct GeneralSettingsPane: View {
             }
 
             Section(lang.t("settings.general.behavior")) {
-                Toggle(lang.t("settings.general.keepOpenUntilDecision"), isOn: Binding(
-                    get: { model.keepNotchOpenUntilDecision },
-                    set: { model.keepNotchOpenUntilDecision = $0 }
-                ))
-                Toggle(lang.t("settings.general.showDockIcon"), isOn: Binding(
-                    get: { model.showDockIcon },
-                    set: { model.showDockIcon = $0 }
-                ))
-                Toggle(lang.t("settings.general.hapticFeedback"), isOn: Binding(
-                    get: { model.hapticFeedbackEnabled },
-                    set: { model.hapticFeedbackEnabled = $0 }
-                ))
-                Toggle(lang.t("settings.general.completionReply"), isOn: Binding(
-                    get: { model.completionReplyEnabled },
-                    set: { model.completionReplyEnabled = $0 }
-                ))
-                Toggle(lang.t("settings.general.suppressFrontmostNotifications"), isOn: Binding(
-                    get: { model.suppressFrontmostNotifications },
-                    set: { model.suppressFrontmostNotifications = $0 }
-                ))
+                Toggle(isOn: $model.keepNotchOpenUntilDecision) {
+                    Text(lang.t("settings.general.keepOpenUntilDecision"))
+                    Text(lang.t("settings.general.keepOpenUntilDecision.note"))
+                }
+                Toggle(isOn: $model.suppressFrontmostNotifications) {
+                    Text(lang.t("settings.general.suppressFrontmostNotifications"))
+                    Text(lang.t("settings.general.suppressFrontmostNotifications.note"))
+                }
+                Toggle(isOn: $model.completionReplyEnabled) {
+                    Text(lang.t("settings.general.completionReply"))
+                    Text(lang.t("settings.general.completionReply.note"))
+                }
+                Toggle(isOn: $model.hapticFeedbackEnabled) {
+                    Text(lang.t("settings.general.hapticFeedback"))
+                    Text(lang.t("settings.general.hapticFeedback.note"))
+                }
             }
-
         }
         .formStyle(.grouped)
         .navigationTitle(lang.t("settings.tab.general"))
-    }
-}
-
-// MARK: - Display
-
-struct DisplaySettingsPane: View {
-    var model: AppModel
-
-    private var lang: LanguageManager { model.lang }
-
-    var body: some View {
-        Form {
-            Section(lang.t("settings.display.monitor")) {
-                Picker(lang.t("settings.display.position"), selection: Binding(
-                    get: { model.overlayDisplaySelectionID },
-                    set: { model.overlayDisplaySelectionID = $0 }
-                )) {
-                    Text(lang.t("settings.general.automatic")).tag(OverlayDisplayOption.automaticID)
-                    ForEach(model.overlayDisplayOptions) { option in
-                        Text(option.title)
-                            .tag(option.id)
-                            .disabled(!option.isAvailable)
-                    }
-                }
-            }
-
-            if let diag = model.overlayPlacementDiagnostics {
-                Section(lang.t("settings.display.diagnostics")) {
-                    LabeledContent(lang.t("settings.display.currentScreen"), value: diag.targetScreenName)
-                    LabeledContent(lang.t("settings.display.layoutMode"), value: diag.modeDescription)
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .navigationTitle(lang.t("settings.tab.display"))
     }
 }
 
@@ -273,8 +178,12 @@ struct SoundSettingsPane: View {
 
     private var lang: LanguageManager { model.lang }
 
+    @State private var customSounds = NotificationSoundService.customSounds()
+    @State private var isAdding = false
+    @State private var problem: String?
+
     private var availableSounds: [String] {
-        NotificationSoundService.availableSounds()
+        customSounds + NotificationSoundService.availableSounds()
     }
 
     var body: some View {
@@ -286,6 +195,15 @@ struct SoundSettingsPane: View {
                 ))
             }
 
+            Section {
+                Button(lang.t("settings.sound.add"), systemImage: "plus") { isAdding = true }
+                if let problem {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+            } footer: {
+                Text(lang.t("settings.sound.add.note", Int(NotificationSoundService.maximumDuration)))
+            }
+
             Section(lang.t("settings.sound.selectSound")) {
                 List(availableSounds, id: \.self) { name in
                     Button {
@@ -293,9 +211,26 @@ struct SoundSettingsPane: View {
                         NotificationSoundService.play(name)
                     } label: {
                         HStack {
-                            Text(name)
+                            Text(NotificationSoundService.displayName(name))
                                 .foregroundStyle(.primary)
                             Spacer()
+                            if customSounds.contains(name) {
+                                Button {
+                                    do {
+                                        try NotificationSoundService.remove(name)
+                                        problem = nil
+                                        if model.selectedSoundName == name { model.selectedSoundName = NotificationSoundService.defaultSoundName }
+                                    } catch {
+                                        problem = error.localizedDescription
+                                    }
+                                    customSounds = NotificationSoundService.customSounds()
+                                } label: {
+                                    Image(systemName: "trash").foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .help(lang.t("settings.sound.remove"))
+                                .accessibilityLabel(lang.t("settings.sound.remove"))
+                            }
                             if name == model.selectedSoundName {
                                 Image(systemName: "checkmark")
                                     .foregroundStyle(.blue)
@@ -310,6 +245,17 @@ struct SoundSettingsPane: View {
         }
         .formStyle(.grouped)
         .navigationTitle(lang.t("settings.tab.sound"))
+        .fileImporter(isPresented: $isAdding, allowedContentTypes: [.audio]) { result in
+            do {
+                let name = try NotificationSoundService.add(result.get())
+                customSounds = NotificationSoundService.customSounds()
+                model.selectedSoundName = name
+                NotificationSoundService.play(name)
+                problem = nil
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
     }
 }
 
@@ -321,80 +267,41 @@ struct AboutSettingsPane: View {
     private var lang: LanguageManager { model.lang }
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 8) {
-                Image(nsImage: NSApplication.shared.applicationIconImage)
-                    .resizable()
-                    .frame(width: 56, height: 56)
+        VStack(spacing: 6) {
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .frame(width: 128, height: 128)
+            Text(lang.t("app.name"))
+                .font(.system(size: 28, weight: .bold))
+            Text(lang.t("app.description"))
+                .foregroundStyle(.secondary)
+            if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+                Text(lang.t("settings.about.version", version))
+                    .font(.callout)
+                    .foregroundStyle(.tertiary)
+            }
 
-                Text(lang.t("app.name"))
-                    .font(.title.bold())
-
-                Text(lang.t("app.description"))
+            VStack(spacing: 6) {
+                Text(lang.t("settings.about.source"))
                     .foregroundStyle(.secondary)
-
-                if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
-                    Text(lang.t("settings.about.version", version))
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                }
-
-                Text(lang.t("settings.about.credit"))
+                Link("github.com/smit-bugasura/asura-notch", destination: URL(string: "https://github.com/smit-bugasura/asura-notch")!)
+                // Markdown: "Open Island" links to the original project.
+                Text(LocalizedStringKey(lang.t("settings.about.credit")))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-
-                Link("github.com/Octane0411/open-vibe-island", destination: URL(string: "https://github.com/Octane0411/open-vibe-island")!)
-                    .font(.caption)
+                    .padding(.top, 10)
             }
-            .padding(.top, 24)
-            .padding(.bottom, 20)
+            .padding(.top, 22)
 
-            Divider()
-
-            Form {
-                Section {
-                    aboutActionRow(
-                        title: lang.t("settings.about.quitApp"),
-                        systemImage: "rectangle.portrait.and.arrow.right",
-                        tint: Color(red: 1.0, green: 0.29, blue: 0.29),
-                        action: {
-                            model.quitApplication()
-                        }
-                    )
-                    .accessibilityIdentifier("settings.about.quitApp")
-                }
-            }
-            .formStyle(.grouped)
-
-            Spacer()
+            Button(lang.t("settings.about.quitApp")) { model.quitApplication() }
+                .controlSize(.large)
+                .padding(.top, 26)
+                .accessibilityIdentifier("settings.about.quitApp")
         }
-        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(lang.t("settings.tab.about"))
-    }
-
-    private func aboutActionRow(
-        title: String,
-        systemImage: String,
-        tint: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 13, weight: .medium))
-                    .frame(width: 18, alignment: .leading)
-
-                Text(title)
-                    .font(.system(size: 11.5, weight: .semibold))
-
-                Spacer()
-            }
-            .foregroundStyle(tint)
-            .padding(.vertical, 2)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -1193,7 +1100,7 @@ struct RemoteConnectionSection: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text(number)
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 16, height: 16)
                     .background(Circle().fill(.blue.opacity(0.7)))

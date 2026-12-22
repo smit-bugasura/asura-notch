@@ -7,7 +7,7 @@ copyright its authors and contributors, and is licensed under the GNU General Pu
 See `LICENSE`. The changes were made in December 2026, starting from commit `da67b31`; the Git history lists them.
 
 Main changes: the Asura mascot, a redesigned notch and settings, to-dos, music, next meeting, focus timer,
-daily recap, project colours, full replies in the session list, blocked web images, and no automatic updater.
+daily recap, project icons and colours, full replies in the session list, blocked web images, and no automatic updater.
 
 Asura Notch is not made or endorsed by the Open Island project.
 

@@ -27,8 +27,10 @@ enum TrackedEventIngress {
 /// What the closed island renders in the right slot. Chosen in the
 /// Personalization tab; the pill layout only varies by content width.
 enum NotchRightSlot: String, CaseIterable, Identifiable, Sendable {
+    case sign    // one sign for all sessions: working, needs you or done
     case count   // "×N" badge
     case agents  // colored dot stack, one per active agent tool
+    case usage   // how much of the 5-hour limit is used
     case none    // pill collapses — useful if you just want the bars
 
     var id: String { rawValue }
@@ -55,13 +57,14 @@ enum NotchAppearanceDisplayProfile: String, CaseIterable, Identifiable, Sendable
 }
 
 struct NotchAppearancePreferences: Equatable, Sendable {
-    var rightSlot: NotchRightSlot = .count
+    var rightSlot: NotchRightSlot = .sign
     var centerLabel: NotchCenterLabel = .agentAction
     var usageDisplay: NotchUsageDisplay = .compact
     var sessionStateIndicator: NotchSessionStateIndicator = .animatedDot
     var sessionGroup: NotchSessionGroup = .none
     var sessionSort: NotchSessionSort = .attention
     var completedStaleThreshold: NotchCompletedStaleThreshold = .fiveMinutes
+    var idleSessions: NotchIdleSessions = .oneLine
     var background: NotchBackgroundStyle = .graphite
 }
 
@@ -71,14 +74,26 @@ struct NotchAppearancePreferences: Equatable, Sendable {
 enum NotchBackgroundStyle: String, CaseIterable, Identifiable, Sendable {
     case graphite
     case black
+    /// See-through Liquid Glass once the notch opens. Closed, it stays black like the camera housing.
+    case glass
 
     var id: String { rawValue }
+
+    /// Glass needs macOS 26; before that it is black and Settings does not offer it.
+    static var available: [NotchBackgroundStyle] {
+        if #available(macOS 26, *) { allCases } else { [.graphite, .black] }
+    }
 
     var color: Color {
         switch self {
         case .graphite: V6Palette.ink
-        case .black:    Color.black
+        case .black, .glass: Color.black
         }
+    }
+
+    /// Stand-in for the small pictures in Settings.
+    var previewColor: Color {
+        self == .glass ? .black.opacity(0.42) : color
     }
 
     /// Hairline drawn around the opened surface. It separates graphite from
@@ -86,7 +101,7 @@ enum NotchBackgroundStyle: String, CaseIterable, Identifiable, Sendable {
     var openedEdgeStrokeOpacity: Double {
         switch self {
         case .graphite: 0.07
-        case .black:    0
+        case .black, .glass: 0
         }
     }
 }
@@ -105,11 +120,6 @@ enum NotchSessionStateIndicator: String, CaseIterable, Identifiable, Sendable {
     case tint
 
     var id: String { rawValue }
-
-    func timelineInterval(presence: NotchSessionPresence, isActionable: Bool) -> TimeInterval? {
-        guard self == .animatedDot else { return nil }
-        return presence == .running || isActionable ? 1.0 / 15.0 : nil
-    }
 }
 
 enum NotchSessionGroup: String, CaseIterable, Identifiable, Sendable {
@@ -124,6 +134,15 @@ enum NotchSessionGroup: String, CaseIterable, Identifiable, Sendable {
 enum NotchSessionSort: String, CaseIterable, Identifiable, Sendable {
     case attention
     case lastUpdate
+
+    var id: String { rawValue }
+}
+
+/// How the list shows sessions that have been quiet for a while.
+enum NotchIdleSessions: String, CaseIterable, Identifiable, Sendable {
+    case oneLine
+    case twoLines
+    case hidden
 
     var id: String { rawValue }
 }
@@ -144,6 +163,16 @@ enum NotchCompletedStaleThreshold: String, CaseIterable, Identifiable, Sendable 
         case .tenMinutes:    return 10 * 60
         case .twentyMinutes: return 20 * 60
         case .never:         return .infinity
+        }
+    }
+}
+
+extension Color {
+    static func usage(_ percent: Double) -> Color {
+        switch percent {
+        case 90...: .red.opacity(0.95)
+        case 70..<90: .orange.opacity(0.95)
+        default: .green.opacity(0.95)
         }
     }
 }

@@ -15,10 +15,31 @@ struct AsuraMoodTests {
         ("Edit", nil, AsuraMood.code), ("apply_patch", nil, .code), (nil, nil, .code),
         ("Read", nil, .read), ("Grep", nil, .search), ("WebFetch", nil, .search),
         ("Bash", "git status", .run), ("Bash", "swift test --filter A", .test), ("exec_command", "npm run latest", .run),
-        ("ExitPlanMode", nil, .plan), ("TodoWrite", nil, .plan),
+        ("ExitPlanMode", nil, .plan), ("TodoWrite", nil, .plan), ("mcp__Claude_Browser__computer", nil, .search),
     ] as [(String?, String?, AsuraMood)])
     func toolPicksTheEquipment(tool: String?, input: String?, expected: AsuraMood) {
         #expect(AsuraMood(toolName: tool, input: input) == expected)
+    }
+
+    @Test(arguments: [
+        ("Bash", "cd /a && swift test", "Run all tests", "Run all tests"),
+        ("Bash", "git status", nil, "git status"),
+        ("Edit", "/a/src/Login.tsx", "Login.tsx", "Editing Login.tsx"),
+        ("write_stdin", "yes", nil, "yes"),
+        ("read_file", "/a/hooks.md", nil, "Reading hooks.md"),
+        ("Grep", "func save", nil, "Searching for func save"),
+        ("WebFetch", "What changed?", "example.com", "Reading example.com"),
+        ("TodoWrite", #"{"todos":[]}"#, nil, "Planning"),
+        ("Skill", "docs", nil, "Skill docs"),
+        ("mcp__Claude_Browser__computer", #"{"action":"screenshot"}"#, nil, "Using the browser"),
+        ("mcp__files__publish_files", #"{"files":[]}"#, nil, "Publish Files"),
+    ] as [(String, String, String?, String)])
+    func activityReadsLikeASentence(tool: String, input: String, summary: String?, expected: String) {
+        var running = session("a", .running)
+        running.claudeMetadata = ClaudeSessionMetadata(currentTool: tool, currentToolInputPreview: input, currentToolSummary: summary)
+        let lang = LanguageManager()
+        lang.language = .en
+        #expect(running.activityText(in: lang) == expected)
     }
 
     @Test
@@ -47,14 +68,26 @@ struct AsuraMoodTests {
     @Test(arguments: AsuraMood.allCases)
     func everyMoodHasItsPictures(mood: AsuraMood) {
         for frame in AsuraLayerView.faceFrames(for: mood) {
-            #expect(AsuraLayerView.image(frame.name) != nil, "missing \(frame.name)")
+            #expect(AsuraLayerView.image(frame.name, height: 68) != nil, "missing \(frame.name)")
         }
         #expect(AsuraPreferences.art.contains(mood.defaultArt))
     }
 
     @Test(arguments: AsuraPreferences.art)
     func everyChoiceHasItsPicture(art: String) {
-        #expect(AsuraLayerView.image("asura-art-\(art)") != nil)
+        #expect(AsuraLayerView.image("asura-art-\(art)", height: 160) != nil)
+    }
+
+    /// Stars, glasses and half-closed eyes stay as drawn; every other picture looks around.
+    @Test(arguments: AsuraPreferences.art + ["face-1", "face-4", "face-7", "face-9"])
+    func openEyesCanLookAround(picture: String) {
+        guard AsuraLayerView.image("asura-eyes-\(picture)", height: 68) != nil else {
+            #expect(["pose-4", "pose-5", "pose-6", "pose-7", "pose-8", "item-1", "item-3", "item-4", "item-6"].contains(picture))
+            return
+        }
+        let eyes = AsuraLayerView.eyes(in: "asura-eyes-\(picture)")
+        #expect(eyes.count == (["pose-3", "face-4"].contains(picture) ? 1 : 2)) // These two wink.
+        #expect(eyes.allSatisfy { $0.reach.width > 0.01 && $0.reach.height > 0.005 })
     }
 
     @Test

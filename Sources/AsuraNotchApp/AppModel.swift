@@ -4,14 +4,6 @@ import Observation
 import AsuraNotchCore
 import SwiftUI
 
-extension Notification.Name {
-    /// Posted by `AppModel.showOnboarding()` to ask `SettingsView` to
-    /// switch to the Setup tab. Lets the empty-state CTAs deliver the
-    /// user to the right place without `SettingsView`'s `@State` having
-    /// to leak into `AppModel`.
-    static let asuraNotchSelectSetupTab = Notification.Name("asuraNotchSelectSetupTab")
-}
-
 @MainActor
 @Observable
 final class AppModel {
@@ -300,6 +292,7 @@ final class AppModel {
         }
     }
     let extras = NotchExtras()
+    let shortcuts = NotchShortcuts()
     var asura = AsuraPreferences() {
         didSet {
             guard hasFinishedInit, asura != oldValue else { return }
@@ -445,6 +438,11 @@ final class AppModel {
         set { updateAppearancePreferences(for: activeAppearanceProfile) { $0.completedStaleThreshold = newValue } }
     }
 
+    var notchIdleSessions: NotchIdleSessions {
+        get { appearancePreferences(for: activeAppearanceProfile).idleSessions }
+        set { updateAppearancePreferences(for: activeAppearanceProfile) { $0.idleSessions = newValue } }
+    }
+
     var notchBackgroundStyle: NotchBackgroundStyle {
         get { appearancePreferences(for: activeAppearanceProfile).background }
         set { updateAppearancePreferences(for: activeAppearanceProfile) { $0.background = newValue } }
@@ -452,6 +450,7 @@ final class AppModel {
 
     @ObservationIgnored
     var openSettingsWindow: (() -> Void)?
+    var isSettingsOpen = false
 
     @ObservationIgnored
     private var hasFinishedInit = false
@@ -499,6 +498,7 @@ final class AppModel {
         defaults.set(preferences.sessionGroup.rawValue, forKey: Self.appearanceDefaultsKey(profile, "sessionGroup"))
         defaults.set(preferences.sessionSort.rawValue, forKey: Self.appearanceDefaultsKey(profile, "sessionSort"))
         defaults.set(preferences.completedStaleThreshold.rawValue, forKey: Self.appearanceDefaultsKey(profile, "completedStaleThreshold"))
+        defaults.set(preferences.idleSessions.rawValue, forKey: Self.appearanceDefaultsKey(profile, "idleSessions"))
         defaults.set(preferences.background.rawValue, forKey: Self.appearanceDefaultsKey(profile, "background"))
     }
 
@@ -541,7 +541,7 @@ final class AppModel {
                 rawValue: defaults.string(forKey: appearanceDefaultsKey(profile, "rightSlot"))
                     ?? defaults.string(forKey: notchRightSlotDefaultsKey)
                     ?? ""
-            ) ?? .count,
+            ) ?? .sign,
             centerLabel: NotchCenterLabel(
                 rawValue: defaults.string(forKey: appearanceDefaultsKey(profile, "centerLabel"))
                     ?? defaults.string(forKey: notchCenterLabelDefaultsKey)
@@ -571,6 +571,10 @@ final class AppModel {
                     ?? defaults.string(forKey: legacyCompletedStaleThresholdDefaultsKey)
                     ?? ""
             ) ?? .fiveMinutes,
+            idleSessions: NotchIdleSessions(
+                rawValue: defaults.string(forKey: appearanceDefaultsKey(profile, "idleSessions"))
+                    ?? ""
+            ) ?? .oneLine,
             background: NotchBackgroundStyle(
                 rawValue: defaults.string(forKey: appearanceDefaultsKey(profile, "background"))
                     ?? ""
@@ -619,7 +623,7 @@ final class AppModel {
         launchAtLoginEnabled = LaunchAtLoginService.shared.isEnabled
         appearanceSettingsProfile = NotchAppearanceDisplayProfile(
             rawValue: UserDefaults.standard.string(forKey: Self.appearanceProfileSettingsDefaultsKey) ?? ""
-        ) ?? .topBar
+        ) ?? (NSScreen.screens.contains { $0.safeAreaInsets.top > 0 } ? .notch : .topBar)
         notchAppearancePreferences = Self.loadAppearancePreferences(for: .notch)
         topBarAppearancePreferences = Self.loadAppearancePreferences(for: .topBar)
         overlay.appModel = self
@@ -636,6 +640,9 @@ final class AppModel {
             self?.isSoundMuted ?? false
         }
 
+        hooks.onUsageRead = { [weak self] in
+            self?.extras.checkLimits()
+        }
         hooks.onStatusMessage = { [weak self] message in
             self?.lastActionMessage = message
         }
@@ -759,7 +766,10 @@ final class AppModel {
     }
 
     var notchSessionSections: [NotchSessionSection] {
-        let sessions = sortNotchSessions(surfacedSessions)
+        let threshold = completedStaleThreshold.seconds
+        let sessions = sortNotchSessions(surfacedSessions).filter {
+            notchIdleSessions != .hidden || !$0.isIdleInNotch(at: .now, threshold: threshold)
+        }
         switch notchSessionGroup {
         case .none:
             return [
@@ -903,10 +913,19 @@ final class AppModel {
         switch notchRightSlot {
         case .none:
             return nil
+        case .sign:
+            if liveAttentionCount > 0 { return .sign(.needsYou(liveAttentionCount)) }
+            if liveRunningCount > 0 { return .sign(.working(liveRunningCount)) }
+            guard let latest = surfacedSessions.max(by: { $0.updatedAt < $1.updatedAt }) else { return nil }
+            guard Date.now.timeIntervalSince(latest.updatedAt) <= AsuraMood.finishedDuration else { return .sign(.resting) }
+            return .sign(latest.lastTurnFailed ? .failed : .done)
         case .count:
             let n = sessions.count
             guard n > 0 else { return nil }
             return .count(n)
+        case .usage:
+            // Nothing to show until an agent has reported its usage once.
+            return usageLimits.first.map { .usage(Int($0.currentPercent(at: .now).rounded())) }
         case .agents:
             // Display order = order-of-first-observation-in-the-island. A
             // session that later flips visibility (e.g. attachment churn,
@@ -931,6 +950,39 @@ final class AppModel {
             }
             return cells.isEmpty ? nil : .agents(cells)
         }
+    }
+
+    /// Every known limit, Claude's 5-hour one first.
+    var usageLimits: [UsageLimit] {
+        var limits: [UsageLimit] = []
+        for (window, label) in [(claudeUsageSnapshot?.fiveHour, "5h"), (claudeUsageSnapshot?.sevenDay, "7d")] {
+            guard let window else { continue }
+            limits.append(UsageLimit(
+                id: "claude-\(label)", agent: "Claude", label: label, percent: window.usedPercentage, resetsAt: window.resetsAt
+            ))
+        }
+        if showCodexUsage, let windows = codexUsageSnapshot?.windows {
+            limits += windows.map {
+                UsageLimit(id: "codex-\($0.key)", agent: "Codex", label: $0.label, percent: $0.usedPercentage, resetsAt: $0.resetsAt)
+            }
+        }
+        return limits
+    }
+
+    /// The request on screen that ⌘Y, ⌘N and ⌘1–4 answer.
+    var shortcutTarget: ShortcutTarget? {
+        guard asura.features.contains(.shortcuts), notchStatus == .opened else { return nil }
+        let card = activeNotchCardSession
+        guard let session = card?.phase.requiresAttention == true
+            ? card : (notchOpenReason == .notification ? nil : notchListSessions.first { $0.phase.requiresAttention }) else { return nil }
+        if session.phase == .waitingForApproval, let request = session.permissionRequest, !request.requiresTerminalApproval {
+            return ShortcutTarget(sessionID: session.id, requestID: request.id, optionCount: nil)
+        }
+        if session.phase == .waitingForAnswer, let prompt = session.questionPrompt, session.tool != .antigravity {
+            let count = prompt.questions.first?.options.count ?? prompt.options.count
+            return ShortcutTarget(sessionID: session.id, requestID: prompt.id, optionCount: min(4, count))
+        }
+        return nil
     }
 
     private func stampAgentsGridObservationTickets(for sessions: [AgentSession]) {
@@ -1029,6 +1081,15 @@ final class AppModel {
         refreshOverlayDisplayConfiguration()
         ensureOverlayPanel()
         performBootAnimation()
+
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.asura.features.contains(.restart) else { return }
+                self.bridgeServer.releasePendingClaudeInteractions()
+            }
+        }
 
         do {
             try bridgeServer.start()
@@ -1160,6 +1221,7 @@ final class AppModel {
     var hasPendingNotificationAutoCollapse: Bool { overlay.hasPendingNotificationAutoCollapse }
 
     func showSettings() {
+        isSettingsOpen = true
         if let opener = openSettingsWindow {
             opener()
         } else {
@@ -1182,8 +1244,8 @@ final class AppModel {
     /// dedicated first-run onboarding window will replace this in a
     /// later PR; until then this is the canonical entry point.
     func showOnboarding() {
+        UserDefaults.standard.set(SettingsTab.setup.rawValue, forKey: SettingsTab.defaultsKey)
         showSettings()
-        NotificationCenter.default.post(name: .asuraNotchSelectSetupTab, object: nil)
     }
 
     func toggleSoundMuted() {
@@ -1274,6 +1336,9 @@ final class AppModel {
         case let .allowWithUpdates(updates):
             resolution = .allowOnce(updatedPermissions: updates)
             message = "Always allowing for \(session.title)."
+        case let .feedback(text):
+            resolution = .deny(message: text, interrupt: false)
+            message = "Sending your feedback to \(session.title)."
         }
 
         dismissNotificationSurfaceIfPresent(for: sessionID)
@@ -1617,7 +1682,8 @@ final class AppModel {
             score += 10_000
         }
 
-        if session.currentToolName?.isEmpty == false {
+        // A finished session may still name the tool it used last.
+        if session.phase != .completed, session.currentToolName?.isEmpty == false {
             score += 6_000
         }
 

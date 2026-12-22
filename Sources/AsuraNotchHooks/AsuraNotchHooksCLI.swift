@@ -53,6 +53,7 @@ struct AsuraNotchHooksCLI {
             let sourceString = rawSourceString(arguments: arguments)
             let decoder = JSONDecoder()
             let client = BridgeCommandClient(socketURL: BridgeSocketLocation.currentURL())
+            var projectFolder: String?
 
             switch source {
             case .codex:
@@ -65,6 +66,7 @@ struct AsuraNotchHooksCLI {
                     ? interactiveCodexHookTimeout
                     : 45
 
+                projectFolder = payload.cwd
                 guard let response = try? client.send(.processCodexHook(payload), timeout: timeout) else {
                     logStderr("bridge unavailable for codex hook (\(payload.hookEventName.rawValue))")
                     return
@@ -79,12 +81,24 @@ struct AsuraNotchHooksCLI {
                     .withRuntimeContext(environment: ProcessInfo.processInfo.environment)
                 payload.terminalApp = payload.terminalApp ?? HostAppResolver.hostAppName()
                 payload.hookSource = sourceString
+                payload.conversationName = payload.transcriptPath.flatMap(ClaudeTranscriptDiscovery.conversationName)
 
-                let timeout = payload.hookEventName == .permissionRequest
-                    ? interactiveClaudeHookTimeout
-                    : 45
+                let isRequest = payload.hookEventName == .permissionRequest
+                if isRequest, payload.toolName == "Write",
+                   case let .object(fields) = payload.toolInput, case let .string(path)? = fields["file_path"] {
+                    payload.fileExists = FileManager.default.fileExists(atPath: path)
+                    let size = try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int
+                    if let size, size <= 256 * 1_024 {
+                        payload.previousFileContent = try? String(contentsOfFile: path, encoding: .utf8)
+                    }
+                }
 
-                guard let response = try? client.send(.processClaudeHook(payload), timeout: timeout) else {
+                projectFolder = payload.cwd
+                let command = BridgeCommand.processClaudeHook(payload)
+                let response = isRequest
+                    ? try? client.sendSurvivingRestart(command, timeout: interactiveClaudeHookTimeout)
+                    : try? client.send(command, timeout: 45)
+                guard let response else {
                     logStderr("bridge unavailable for claude hook (\(payload.hookEventName.rawValue))")
                     return
                 }
@@ -99,6 +113,7 @@ struct AsuraNotchHooksCLI {
                     ? Self.interactiveClaudeHookTimeout
                     : 45
 
+                projectFolder = payload.cwd
                 guard let response = try? client.send(.processCursorHook(payload), timeout: timeout) else {
                     return
                 }
@@ -115,6 +130,7 @@ struct AsuraNotchHooksCLI {
                     .withRuntimeContext(environment: ProcessInfo.processInfo.environment)
                 payload.terminalApp = payload.terminalApp ?? HostAppResolver.hostAppName()
 
+                projectFolder = payload.cwd
                 _ = try? client.send(.processGeminiHook(payload), timeout: 45)
             case .antigravity:
                 let environment = ProcessInfo.processInfo.environment
@@ -144,6 +160,7 @@ struct AsuraNotchHooksCLI {
                     .withRuntimeContext(environment: ProcessInfo.processInfo.environment)
                 payload.terminalApp = payload.terminalApp ?? HostAppResolver.hostAppName()
 
+                projectFolder = payload.cwd
                 // Client timeout slightly under managed hook timeout (45s) so
                 // the hook can exit fail-open before Grok kills it.
                 if (try? client.send(.processGrokHook(payload), timeout: 40)) == nil {
@@ -161,10 +178,14 @@ struct AsuraNotchHooksCLI {
                     FileHandle.standardError.write(Data("\n".utf8))
                 }
 
+                projectFolder = payload.cwd
                 // Fire-and-forget: Hermes shell hooks treat any stdout as a
                 // directive response, so never write back (Gemini semantics).
                 _ = try? client.send(.processHermesHook(payload), timeout: 45)
             }
+
+            // Last, so the agent has its answer first.
+            if let projectFolder { try ProjectIcon.update(for: projectFolder) }
         } catch {
             // Hooks should fail open so the CLI continues working even if the bridge is unavailable.
             logStderr("hook failed: \(error)")

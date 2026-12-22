@@ -4,24 +4,26 @@
 
 /* Settings - Tab Labels */
 "settings.tab.general" = "General";
-"settings.tab.display" = "Display";
 "settings.tab.sound" = "Sound";
 "settings.tab.about" = "About";
 
 /* Settings - Section Headers */
-"settings.section.system" = "System";
 
 /* Settings - General */
-"settings.general.launchAtLogin" = "Launch at Login";
-"settings.general.monitor" = "Monitor";
+"settings.general.launchAtLogin" = "Open at login";
+"settings.general.monitor" = "Show the notch on";
 "settings.general.automatic" = "Automatic";
 "settings.general.behavior" = "Behavior";
-"settings.general.keepOpenUntilDecision" = "Keep open until approve or deny";
-"settings.general.showDockIcon" = "Show icon in Dock";
-"settings.general.hapticFeedback" = "Haptic feedback on hover";
-"settings.general.suppressFrontmostNotifications" = "Suppress notifications for focused sessions";
+"settings.general.keepOpenUntilDecision" = "Keep requests open";
+"settings.general.keepOpenUntilDecision.note" = "A click elsewhere closes the notch only after you answered.";
+"settings.general.showDockIcon" = "Show in the Dock";
+"settings.general.hapticFeedback" = "Trackpad tap";
+"settings.general.hapticFeedback.note" = "A light tap when the notch opens under your pointer.";
+"settings.general.suppressFrontmostNotifications" = "No cards for the session in front";
+"settings.general.suppressFrontmostNotifications.note" = "You are already looking at it.";
+"settings.general.completionReply" = "Answer on reply cards";
+"settings.general.completionReply.note" = "Adds a text field. Works in Ghostty and tmux.";
 "settings.general.showCodexUsage" = "Show Codex usage";
-"settings.general.completionReply" = "Reply from completion card";
 "settings.general.activated" = "Activated";
 "settings.general.updateAvailable" = "Update available";
 "settings.general.update" = "Update";
@@ -40,83 +42,72 @@
 "settings.general.languageTraditionalChinese" = "Chinese (Traditional)";
 
 /* Settings - Personalization (v6) */
-"settings.tab.appearance" = "Personalization";
-"settings.appearance.preview" = "Preview";
-"settings.appearance.state.idle" = "idle";
-"settings.appearance.state.running" = "running";
-"settings.appearance.state.waiting" = "waiting";
-"settings.appearance.state.auto.on" = "auto ✓";
-"settings.appearance.state.auto.off" = "auto";
-"settings.appearance.rightSlot.title" = "Right slot";
-"settings.appearance.rightSlot.note" = "What shows on the right of the closed island.";
+"settings.tab.appearance" = "Appearance";
+"settings.appearance.rightSlot.title" = "Right side";
+"settings.appearance.rightSlot.note" = "What you see to the right of the camera.";
+"settings.appearance.rightSlot.sign" = "Sign";
 "settings.appearance.rightSlot.count" = "Count";
 "settings.appearance.rightSlot.agents" = "Agents";
 "settings.appearance.rightSlot.none" = "None";
-"settings.appearance.centerLabel.title" = "Center label";
-"settings.appearance.centerLabel.note" = "External displays only — the physical notch covers this space on MacBook.";
-"settings.appearance.centerLabel.agentAction" = "Agent · action";
+"settings.appearance.centerLabel.title" = "Text in the middle";
+"settings.appearance.centerLabel.note" = "What is going on right now.";
+"settings.appearance.centerLabel.agentAction" = "Agent and action";
 "settings.appearance.centerLabel.sessionName" = "Session name";
 "settings.appearance.centerLabel.off" = "Off";
 "settings.appearance.background.title" = "Background";
-"settings.appearance.background.note" = "Pure black blends the island into the MacBook's physical notch.";
+"settings.appearance.background.note" = "Pure black blends into the MacBook's own notch. Glass lets your wallpaper shine through.";
 "settings.appearance.background.graphite" = "Graphite";
 "settings.appearance.background.black" = "Pure black";
-"settings.appearance.notchPart.title" = "Notch";
-"settings.appearance.sessionListPart.title" = "Session list";
-"settings.appearance.sessionPreview" = "Preview";
-"settings.appearance.profile.title" = "Display profile";
-"settings.appearance.profile.note" = "Choose which screen type you are configuring. Asura Notch applies the matching profile automatically when the overlay moves.";
+"settings.appearance.notchPart.title" = "Closed notch";
+"settings.appearance.sessionListPart.title" = "Open notch";
+"settings.appearance.profile.title" = "Screen";
+"settings.appearance.profile.note" = "Each kind of screen keeps its own look. Asura Notch picks the right one by itself.";
 "settings.appearance.profile.external.title" = "External display";
-"settings.appearance.profile.external.note" = "Top-bar fallback without the MacBook notch corners.";
 "settings.appearance.profile.macbook.title" = "MacBook notch";
-"settings.appearance.profile.macbook.note" = "Built-in notch surface with notch-aware geometry.";
-"settings.appearance.usageDisplay.title" = "Usage";
-"settings.appearance.usageDisplay.note" = "Controls whether the opened island shows compact agent usage.";
+"settings.appearance.usageDisplay.title" = "Usage limits";
+"settings.appearance.usageDisplay.note" = "How much of your Claude and Codex limits is used.";
 "settings.appearance.usageDisplay.hidden" = "Hidden";
-"settings.appearance.usageDisplay.compact" = "Compact";
-"settings.appearance.stateIndicator.title" = "Session state";
-"settings.appearance.stateIndicator.note" = "How rows show running, waiting, and completed state.";
-"settings.appearance.stateIndicator.animatedDot" = "Animated dot";
-"settings.appearance.stateIndicator.bar" = "Bar";
-"settings.appearance.stateIndicator.glyph" = "Glyph";
-"settings.appearance.stateIndicator.tint" = "Tint";
-"settings.appearance.sessionGroup.title" = "Session grouping";
-"settings.appearance.sessionGroup.note" = "Optional sections for the expanded session list.";
+"settings.appearance.usageDisplay.compact" = "Shown";
+"settings.appearance.stateIndicator.title" = "State of a session";
+"settings.appearance.stateIndicator.note" = "How a row shows that it waits, runs or is done.";
+"settings.appearance.stateIndicator.animatedDot" = "Pulsing dot";
+"settings.appearance.stateIndicator.bar" = "Bar at the side";
+"settings.appearance.stateIndicator.glyph" = "Badge on the icon";
+"settings.appearance.stateIndicator.tint" = "Coloured name";
+"settings.appearance.sessionGroup.title" = "Group by";
+"settings.appearance.sessionGroup.note" = "Puts a small title above each group.";
 "settings.appearance.sessionGroup.none" = "None";
 "settings.appearance.sessionGroup.state" = "State";
 "settings.appearance.sessionGroup.agent" = "Agent";
 "settings.appearance.sessionGroup.project" = "Project";
-"settings.appearance.sessionSort.title" = "Session sorting";
-"settings.appearance.sessionSort.note" = "Choose the default order inside the expanded list.";
-"settings.appearance.sessionSort.attention" = "Attention";
+"settings.appearance.sessionSort.title" = "Sort by";
+"settings.appearance.sessionSort.note" = "The order inside the list.";
+"settings.appearance.sessionSort.attention" = "What needs you";
 "settings.appearance.sessionSort.lastUpdate" = "Last update";
-"settings.appearance.staleThreshold.title" = "Done timeout";
-"settings.appearance.staleThreshold.note" = "Completed sessions move to the low-priority idle presentation after this time.";
+"settings.appearance.staleThreshold.title" = "Idle after";
+"settings.appearance.staleThreshold.note" = "How long a finished session stays large.";
 "settings.appearance.staleThreshold.twoMinutes" = "2 min";
 "settings.appearance.staleThreshold.fiveMinutes" = "5 min";
 "settings.appearance.staleThreshold.tenMinutes" = "10 min";
 "settings.appearance.staleThreshold.twentyMinutes" = "20 min";
 "settings.appearance.staleThreshold.never" = "Never";
+"settings.appearance.idle.title" = "Idle sessions";
+"settings.appearance.idle.note" = "Sessions that finished a while ago.";
+"settings.appearance.idle.oneLine" = "One line";
+"settings.appearance.idle.twoLines" = "Two lines";
+"settings.appearance.idle.hidden" = "Hidden";
 "settings.appearance.preview.permissionNeeded" = "Permission needed";
 "settings.appearance.preview.agentEditing" = "Claude · editing";
 "settings.appearance.preview.approveShellCommand" = "Approve shell command";
-"settings.appearance.preview.promptImplementPlan" = "You: implement the plan";
-"settings.appearance.preview.waitingForAnswer" = "Waiting for answer";
-"settings.appearance.preview.promptChooseNotificationCopy" = "You: choose notification copy";
-"settings.appearance.preview.editingSessionListPreview" = "Editing session list preview";
-"settings.appearance.preview.promptTightenSettingsUI" = "You: tighten the settings UI";
-"settings.appearance.preview.replyAvailable" = "Reply available";
-"settings.appearance.preview.promptSummarizeDesignBundle" = "You: summarize the design bundle";
+"settings.appearance.preview.promptImplementPlan" = "Implement the plan";
+"settings.appearance.preview.promptChooseNotificationCopy" = "Choose notification texts";
+"settings.appearance.preview.editingSessionListPreview" = "Editing Settings.tsx";
+"settings.appearance.preview.promptTightenSettingsUI" = "Tidy up the settings page";
+"settings.appearance.preview.replyAvailable" = "All notes are in one page now.";
+"settings.appearance.preview.promptSummarizeDesignBundle" = "Summarize the design notes";
 "settings.appearance.preview.completedEarlier" = "Completed earlier";
-"settings.appearance.preview.permissionBody" = "$ npm run build";
-"settings.appearance.preview.pickOrTypeAnswer" = "Pick or type an answer";
 
 /* Settings - Display */
-"settings.display.monitor" = "Monitor";
-"settings.display.position" = "Display Position";
-"settings.display.diagnostics" = "Diagnostics";
-"settings.display.currentScreen" = "Current Screen";
-"settings.display.layoutMode" = "Layout Mode";
 
 /* Settings - Sound */
 "settings.sound.notifications" = "Notification Sounds";
@@ -153,8 +144,10 @@
 
 /* Settings - About */
 "settings.about.version" = "Version %@";
-"settings.about.credit" = "Based on Open Island by Octane0411 and contributors, with changes. GPL v3.";
+"settings.about.credit" = "Based on [Open Island](https://github.com/Octane0411/open-vibe-island) by Octane0411 and contributors, with changes. GPL v3.";
+"settings.about.source" = "Source code and new versions";
 "settings.about.quitApp" = "Quit Asura Notch";
+"island.settings" = "Settings";
 "island.quit.confirmTitle" = "Quit Asura Notch?";
 "island.quit.confirmAction" = "Quit";
 "island.quit.confirmMessage" = "Are you sure you want to quit?";
@@ -171,19 +164,21 @@
 
 /* Island Panel - Session List */
 "island.sessionList.title" = "Sessions";
-"island.sessionOverview.total" = "total";
 "island.sessionOverview.waiting" = "waiting";
-"island.sessionOverview.waitingCompact" = "wait";
 "island.sessionOverview.running" = "running";
-"island.sessionOverview.runningCompact" = "run";
 "island.sessionOverview.done" = "done";
 "island.sessionOverview.idle" = "idle";
+"session.activity.browser" = "Using the browser";
+"session.activity.edit" = "Editing %@";
+"session.activity.read" = "Reading %@";
+"session.activity.search" = "Searching for %@";
 "island.section.sessions" = "Sessions";
 "island.section.needsApproval" = "Needs approval";
 "island.section.needsAnswer" = "Needs answer";
 "island.section.inProgress" = "In progress";
 "island.section.justDone" = "Just done";
 "island.section.idle" = "Idle";
+"island.age.now" = "now";
 "island.showAll" = "Show all %lld sessions";
 
 /* Island Panel - Approval */
@@ -267,9 +262,7 @@
 "asura.art.item-19" = "Book stack";
 "asura.art.item-20" = "Bright idea";
 "asura.settings.moments" = "Moments";
-"asura.settings.moments.note" = "Pick a moment to preview it and choose its look.";
-"asura.settings.look" = "Look for this moment";
-"asura.settings.look.note" = "Shown when the notch opens. The closed notch shows the matching face.";
+"asura.settings.moments.note" = "Click a moment to choose how he looks in it. The closed notch shows only his face.";
 "asura.settings.reset" = "Use the original looks";
 "asura.settings.options" = "Options";
 "asura.settings.enabled" = "Show Asura";
@@ -309,12 +302,19 @@
 "extras.feature.recap" = "Daily recap";
 "extras.feature.recap.note" = "How many tasks finished today and how long they ran.";
 "extras.feature.outfits" = "Project colours";
-"extras.feature.outfits.note" = "Each project gets its own colour on Asura and in the list.";
+"extras.feature.outfits.note" = "Each project gets its own colour in the list.";
+"extras.feature.icons" = "Project icons";
+"extras.feature.icons.note" = "Each project’s own icon instead of its first letter. Claude’s hook finds it in the project’s folder.";
 "extras.settings.privacy" = "Everything stays on this Mac. macOS asks for your permission when you turn on the to-do list, music or meetings.";
 "extras.settings.focusLength" = "Focus time";
 "extras.settings.breakLength" = "Break time";
 "extras.settings.minutes" = "%d minutes";
-"extras.settings.colors" = "Colour for each project";
+"extras.settings.projects" = "Icon and colour for each project";
+"extras.settings.icon.automatic" = "The project’s own icon";
+"extras.settings.icon.letter" = "First letter";
+"extras.settings.icon.custom" = "Choose a picture…";
+"extras.settings.icon.unreadable" = "This file is not a picture.";
+"extras.settings.musicGlow" = "Glow in the colour of the cover";
 "extras.settings.color" = "Colour %d";
 "extras.settings.noProjects" = "Projects appear here once a session is running.";
 "extras.focus.running" = "Focus";
@@ -322,11 +322,10 @@
 "extras.focus.startHelp" = "Start the focus timer";
 "extras.focus.stopHelp" = "Stop the timer";
 "extras.meeting.in" = "In %d min";
-"extras.recap.today" = "Today";
 "extras.meeting.none" = "No more meetings today";
 "extras.allow" = "Allow";
 "extras.allow.calendar" = "Allow Calendar";
-"extras.recap.line" = "%d done · %@";
+"extras.recap.done" = "%d done today";
 "extras.recap.help" = "Tasks finished today and how long they ran";
 "extras.todo.title" = "To do";
 "extras.todo.open" = "Open Reminders";
@@ -340,5 +339,52 @@
 "extras.music.previous" = "Previous song";
 "extras.music.playPause" = "Play or pause";
 "extras.music.next" = "Next song";
+
+/* Requests, alerts and background tasks */
+"settings.appearance.background.glass" = "Glass";
+"settings.appearance.rightSlot.usage" = "Usage";
+"settings.sound.add" = "Add your own sound…";
+"settings.sound.add.note" = "Any sound file up to %d seconds. Asura Notch keeps its own copy.";
+"settings.sound.remove" = "Remove this sound";
+"settings.sound.unreadable" = "This file cannot be played as a sound.";
+"settings.sound.tooLong" = "Please choose a sound of %d seconds or less.";
+"extras.settings.requests" = "Requests";
+"extras.settings.extras" = "Extras";
+"extras.feature.diff" = "Show the change";
+"extras.feature.diff.note" = "See the added and removed lines before you allow an edit.";
+"extras.feature.plans" = "Read plans";
+"extras.feature.plans.note" = "Read Claude’s whole plan in the notch, approve it or send feedback.";
+"extras.feature.shortcuts" = "Keyboard shortcuts";
+"extras.feature.shortcuts.note" = "⌘Y allows, ⌘N denies, ⌘1–4 picks an answer. Only while a request is on screen, in any app.";
+"extras.feature.restart" = "Keep requests after a restart";
+"extras.feature.restart.note" = "Claude’s waiting requests come back when Asura Notch reopens within 2 minutes.";
+"extras.feature.usageAlerts" = "Limit alerts";
+"extras.feature.usageAlerts.note" = "A short message when a limit is nearly used, used up or reset.";
+"extras.feature.tasks" = "Background tasks";
+"extras.feature.tasks.note" = "Dev servers and other commands Claude left running, with Open and Stop.";
+"extras.settings.shortcutError" = "macOS did not accept a shortcut (error %d). Another app may be using it.";
+"extras.settings.alertLevel" = "At %d%%";
+"extras.settings.alertPreview" = "Show an example";
+"extras.settings.alertNote" = "You are always told when a limit is used up and when it resets. The numbers come from Claude and Codex on this Mac.";
+"diff.replacesFile" = "This replaces the whole file. The old text is not shown.";
+"diff.hidden" = "%d more lines are not shown here.";
+"plan.title" = "%@’s plan";
+"plan.feedback" = "What should change?";
+"plan.send" = "Send feedback";
+"plan.keepPlanning" = "Keep planning";
+"plan.approve" = "Approve";
+"plan.approveEdits" = "Approve + allow edits";
+"plan.approveEdits.help" = "Approve the plan and allow file edits in this session without asking.";
+"tasks.background.open" = "Open";
+"tasks.background.log" = "Output";
+"tasks.background.stop" = "Stop";
+"tasks.background.confirm" = "Stop now?";
+"tasks.background.stopping" = "Stopping…";
+"usage.limit.5h" = "5-hour limit";
+"usage.limit.7d" = "Weekly limit";
+"usage.alert.level" = "%@: %d%% used";
+"usage.alert.usedUp" = "%@: limit used up";
+"usage.alert.reset" = "%@: limit has reset";
+"usage.alert.resetsIn" = "resets in %@";
 
 /* Window Titles */

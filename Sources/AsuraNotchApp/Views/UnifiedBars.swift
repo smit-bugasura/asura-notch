@@ -13,10 +13,6 @@ struct UnifiedBars: View {
         case running    // active — static tall wave frame
         case waiting    // pause — static outer bars, middle hidden
 
-        var timelineInterval: TimeInterval? {
-            nil
-        }
-
         var usesLayerAnimation: Bool {
             switch self {
             case .idle:

@@ -8,6 +8,29 @@ public final class BridgeCommandClient: @unchecked Sendable {
         self.socketURL = socketURL
     }
 
+    /// For a request the user still has to answer: when the app quits before
+    /// answering, wait for it to come back and ask again. An app that was not
+    /// running in the first place fails at once, so the agent is never held up.
+    public func sendSurvivingRestart(
+        _ command: BridgeCommand,
+        timeout: TimeInterval,
+        restartWindow: TimeInterval = 120
+    ) throws -> BridgeResponse? {
+        var response = try send(command, timeout: timeout)
+        var deadline = Date.now.addingTimeInterval(restartWindow)
+        while response == nil, Date.now < deadline {
+            Thread.sleep(forTimeInterval: 1)
+            do {
+                response = try send(command, timeout: timeout)
+                // It was back and quit again.
+                deadline = Date.now.addingTimeInterval(restartWindow)
+            } catch BridgeTransportError.systemCallFailed("connect", _) {
+                continue
+            }
+        }
+        return response
+    }
+
     public func send(
         _ command: BridgeCommand,
         timeout: TimeInterval = 45

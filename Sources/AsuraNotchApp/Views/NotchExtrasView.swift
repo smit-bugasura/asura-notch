@@ -1,18 +1,104 @@
 import AppKit
 import SwiftUI
 
-/// Timer, next meeting, recap, to-dos and music, between Asura and the sessions.
+/// Timer, next meeting and recap as plain figures beside Asura.
+struct NotchStats: View {
+    var model: AppModel
+    @State private var isFocusHovered = false
+
+    private var extras: NotchExtras { model.extras }
+    private var lang: LanguageManager { model.lang }
+    /// The narrow panel has room for one figure and the timer's button.
+    private var isNarrow: Bool { model.asura.panelWidth == .compact }
+
+    var body: some View {
+        let features = model.asura.features
+        HStack(spacing: 18) {
+            if features.contains(.meeting) { meeting }
+            if features.contains(.recap), !(isNarrow && features.contains(.meeting)) { recap }
+            if features.contains(.focus) { focus }
+        }
+        .fixedSize()
+    }
+
+    private var focus: some View {
+        Button {
+            extras.focus == nil ? extras.startFocus() : extras.stopFocus()
+        } label: {
+            HStack(spacing: 10) {
+                if let focus = extras.focus {
+                    figure(lang.t(focus.isBreak ? "extras.focus.break" : "extras.focus.running")) {
+                        Text(timerInterval: focus.start...focus.end, countsDown: true)
+                            .frame(width: 48, alignment: .trailing)
+                    }
+                } else if !isNarrow {
+                    figure(lang.t("extras.focus.running")) { Text(verbatim: "\(model.asura.focusMinutes):00") }
+                }
+                Image(systemName: extras.focus == nil ? "play.fill" : "stop.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(.white.opacity(isFocusHovered ? 0.24 : 0.12), in: Circle())
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(QuietButtonStyle(rest: 1))
+        .onHover { isFocusHovered = $0 }
+        .animation(.easeOut(duration: 0.15), value: isFocusHovered)
+        .help(lang.t(extras.focus == nil ? "extras.focus.startHelp" : "extras.focus.stopHelp"))
+    }
+
+    @ViewBuilder
+    private var meeting: some View {
+        if !extras.calendarAccess {
+            Button { extras.requestAccess(to: .event) } label: {
+                figure(lang.t("extras.feature.meeting")) { Text(lang.t("extras.allow.calendar")) }
+            }
+            .buttonStyle(QuietButtonStyle(rest: 0.85))
+        } else if let meeting = extras.meeting {
+            let minutes = max(1, Int((meeting.start.timeIntervalSince(extras.clock) / 60).rounded(.up)))
+            figure(
+                minutes < 60 ? lang.t("extras.meeting.in", minutes) : meeting.start.formatted(date: .omitted, time: .shortened),
+                isUrgent: minutes <= 5
+            ) {
+                Text(meeting.title).truncationMode(.tail)
+            }
+            .frame(maxWidth: isNarrow ? 104 : 130, alignment: .trailing)
+            .help(meeting.title)
+        } else {
+            figure(lang.t("extras.feature.meeting")) { Text(verbatim: "–") }
+                .help(lang.t("extras.meeting.none"))
+        }
+    }
+
+    private var recap: some View {
+        let today = extras.today
+        return figure(lang.t("extras.recap.done", today.finished)) {
+            Text(Duration.seconds(today.seconds).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))
+        }
+        .help(lang.t("extras.recap.help"))
+    }
+
+    private func figure<Value: View>(_ caption: String, isUrgent: Bool = false, @ViewBuilder value: () -> Value) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            value()
+                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.96))
+            Text(caption)
+                .font(.system(size: 11.5).monospacedDigit())
+                .foregroundStyle(isUrgent ? NotchDesignPalette.Status.waitingAggregate : .white.opacity(0.5))
+        }
+        .lineLimit(1)
+    }
+}
+
+/// To-dos and music, between Asura and the sessions.
 struct NotchExtrasView: View {
-    static let chipFeatures: Set<NotchFeature> = [.focus, .meeting, .recap]
     static let cardFeatures: Set<NotchFeature> = [.todo, .music]
-    private static let chipHeight: CGFloat = 54
-    private static let cardHeight: CGFloat = 124
 
     /// Fixed for a set of features, so the panel never jumps while it is open.
     static func height(for features: Set<NotchFeature>) -> CGFloat {
-        let chips = features.isDisjoint(with: chipFeatures) ? 0 : chipHeight + 8
-        let cards = features.isDisjoint(with: cardFeatures) ? 0 : cardHeight + 8
-        return chips + cards == 0 ? 0 : chips + cards + 8
+        features.isDisjoint(with: cardFeatures) ? 0 : 124
     }
 
     var model: AppModel
@@ -24,113 +110,18 @@ struct NotchExtrasView: View {
 
     var body: some View {
         if Self.height(for: features) > 0 {
-            VStack(spacing: 8) {
-                if !features.isDisjoint(with: Self.chipFeatures) {
-                    HStack(spacing: 8) {
-                        if features.contains(.focus) { focusChip }
-                        if features.contains(.meeting) { meetingChip }
-                        if features.contains(.recap) { recapChip }
-                    }
-                    .frame(height: Self.chipHeight)
+            HStack(alignment: .top, spacing: 20) {
+                if features.contains(.todo) { todoCard }
+                if features.isSuperset(of: Self.cardFeatures) {
+                    Rectangle().fill(.white.opacity(0.08)).frame(width: 1)
                 }
-                if !features.isDisjoint(with: Self.cardFeatures) {
-                    HStack(spacing: 8) {
-                        if features.contains(.todo) { todoCard }
-                        if features.contains(.music) { musicCard }
-                    }
-                    .frame(height: Self.cardHeight)
-                }
+                if features.contains(.music) { musicCard }
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, 14)
+            .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
             .padding(.horizontal, sideInset)
             .frame(height: Self.height(for: features))
         }
-    }
-
-    // MARK: - Tiles
-
-    private var focusChip: some View {
-        Button {
-            extras.focus == nil ? extras.startFocus() : extras.stopFocus()
-        } label: {
-            if let focus = extras.focus {
-                tile(
-                    icon: focus.isBreak ? "cup.and.saucer.fill" : "stop.fill",
-                    color: focus.isBreak ? .green : .red,
-                    caption: lang.t(focus.isBreak ? "extras.focus.break" : "extras.focus.running")
-                ) {
-                    Text(timerInterval: focus.start...focus.end, countsDown: true).monospacedDigit()
-                }
-            } else {
-                tile(icon: "play.fill", color: .red, caption: lang.t("extras.feature.focus")) {
-                    Text(lang.t("extras.settings.minutes", model.asura.focusMinutes))
-                }
-            }
-        }
-        .buttonStyle(PressableStyle())
-        .help(lang.t(extras.focus == nil ? "extras.focus.startHelp" : "extras.focus.stopHelp"))
-    }
-
-    @ViewBuilder
-    private var meetingChip: some View {
-        if !extras.calendarAccess {
-            Button { extras.requestAccess(to: .event) } label: {
-                tile(icon: "calendar", color: .blue, caption: lang.t("extras.feature.meeting")) {
-                    Text(lang.t("extras.allow.calendar"))
-                }
-            }
-            .buttonStyle(PressableStyle())
-        } else if let meeting = extras.meeting {
-            let minutes = max(1, Int((meeting.start.timeIntervalSince(extras.clock) / 60).rounded(.up)))
-            tile(
-                icon: "calendar",
-                color: minutes <= 5 ? .orange : .blue,
-                caption: minutes < 60
-                    ? lang.t("extras.meeting.in", minutes)
-                    : meeting.start.formatted(date: .omitted, time: .shortened)
-            ) {
-                Text(meeting.title)
-            }
-            .help(meeting.title)
-        } else {
-            tile(icon: "calendar", color: .blue, caption: lang.t("extras.feature.meeting")) {
-                Text(lang.t("extras.meeting.none"))
-            }
-        }
-    }
-
-    private var recapChip: some View {
-        let today = extras.today
-        return tile(icon: "checkmark", color: .green, caption: lang.t("extras.recap.today")) {
-            Text(lang.t(
-                "extras.recap.line",
-                today.finished,
-                Duration.seconds(today.seconds).formatted(.units(allowed: [.hours, .minutes], width: .narrow))
-            ))
-        }
-        .help(lang.t("extras.recap.help"))
-    }
-
-    private func tile<Value: View>(
-        icon: String, color: Color, caption: String, @ViewBuilder value: () -> Value
-    ) -> some View {
-        HStack(spacing: 10) {
-            ColorIcon(systemName: icon, color: color, size: 32)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(caption)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.55))
-                value()
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-            }
-            .lineLimit(1)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 11)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.06)))
-        .contentShape(Rectangle())
     }
 
     // MARK: - To-do card
@@ -139,19 +130,19 @@ struct NotchExtrasView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(lang.t("extras.todo.title"))
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.5))
                 Spacer()
                 Button {
                     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.reminders") {
                         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
                     }
                 } label: {
-                    Image(systemName: "arrow.up.forward.app")
+                    Image(systemName: "arrow.up.forward")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(.white)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(QuietButtonStyle(rest: 0.5))
                 .help(lang.t("extras.todo.open"))
                 .accessibilityLabel(lang.t("extras.todo.open"))
             }
@@ -172,26 +163,23 @@ struct NotchExtrasView: View {
                             Button { extras.toggle(todo) } label: {
                                 HStack(spacing: 7) {
                                     Image(systemName: todo.isDone ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 15, weight: .medium))
-                                        .foregroundStyle(todo.isDone ? .green : .orange)
+                                        .font(.system(size: 15))
+                                        .foregroundStyle(.white.opacity(todo.isDone ? 0.35 : 0.6))
                                     Text(todo.title)
-                                        .font(.system(size: 13, weight: .medium))
+                                        .font(.system(size: 13))
                                         .strikethrough(todo.isDone)
-                                        .foregroundStyle(V6Palette.paper.opacity(todo.isDone ? 0.4 : 0.9))
+                                        .foregroundStyle(.white.opacity(todo.isDone ? 0.35 : 0.92))
                                         .lineLimit(1)
                                     Spacer(minLength: 4)
                                     if let due = todo.due, due < .now, !Calendar.current.isDateInToday(due) {
                                         Text(lang.t("extras.todo.late"))
-                                            .font(.system(size: 10, weight: .bold))
-                                            .foregroundStyle(.orange)
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 2)
-                                            .background(Capsule().fill(.orange.opacity(0.18)))
+                                            .font(.system(size: 11.5))
+                                            .foregroundStyle(NotchDesignPalette.Status.waitingAggregate)
                                     }
                                 }
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(QuietButtonStyle(rest: 0.85))
                             .accessibilityAddTraits(todo.isDone ? .isSelected : [])
                         }
                     }
@@ -199,39 +187,36 @@ struct NotchExtrasView: View {
                 .scrollIndicators(.never)
             }
         }
-        .modifier(CardStyle())
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     // MARK: - Music card
 
     private var musicCard: some View {
-        HStack(spacing: 14) {
+        let playerColor: Color = extras.nowPlaying?.bundleID == NotchExtras.spotifyBundleID ? .green : .pink
+        return HStack(spacing: 14) {
             Group {
                 if let artwork = extras.artwork {
                     Image(nsImage: artwork).resizable().scaledToFill()
                 } else {
-                    LinearGradient(
-                        colors: extras.nowPlaying?.bundleID == NotchExtras.spotifyBundleID ? [.green, .teal] : [.pink, .orange],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    )
-                    .overlay {
+                    Rectangle().fill(.white.opacity(0.08)).overlay {
                         Image(systemName: "music.note")
-                            .font(.system(size: 34, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.95))
+                            .font(.system(size: 32, weight: .semibold))
+                            .foregroundStyle(playerColor)
                     }
                 }
             }
-            .frame(width: 100, height: 100)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .frame(width: 88, height: 88)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(extras.nowPlaying?.title ?? lang.t("extras.music.none"))
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Text(extras.musicError ?? extras.nowPlaying?.artist ?? lang.t("extras.music.hint"))
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(extras.musicError == nil ? .white.opacity(0.6) : .orange)
                     .lineLimit(extras.musicError == nil ? 1 : 2)
                 Spacer(minLength: 0)
@@ -243,23 +228,39 @@ struct NotchExtrasView: View {
                     )
                     musicButton("forward.fill", "extras.music.next", command: "next track")
                 }
-                .frame(maxWidth: .infinity)
+                .padding(.leading, -7)
             }
-            .padding(.vertical, 3)
+            .padding(.vertical, 1)
         }
-        .modifier(CardStyle())
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(alignment: .topLeading) {
+            if model.asura.musicGlows, let track = extras.nowPlaying {
+                let color = extras.artwork == nil ? playerColor : extras.artworkColor ?? .white
+                // Fades out long before its edge, so it reads as light and not as a box.
+                RadialGradient(
+                    stops: [(0, 0.38), (0.2, 0.26), (0.4, 0.14), (0.6, 0.06), (0.8, 0.015), (1, 0)].map {
+                        Gradient.Stop(color: color.opacity($0.1), location: $0.0)
+                    },
+                    center: .center, startRadius: 0, endRadius: 210
+                )
+                .frame(width: 420, height: 420)
+                .offset(x: 44 - 210, y: 44 - 210)
+                .opacity(track.isPlaying ? 1 : 0.5)
+                .animation(.easeInOut(duration: 0.6), value: track.isPlaying)
+                .allowsHitTesting(false)
+            }
+        }
     }
 
     private func musicButton(_ icon: String, _ key: String, command: String, isMain: Bool = false) -> some View {
         Button { extras.music(command) } label: {
             Image(systemName: icon)
-                .font(.system(size: isMain ? 17 : 15, weight: .bold))
-                .foregroundStyle(isMain ? .black : .white)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(.white.opacity(isMain ? 1 : 0)))
-                .contentShape(Circle())
+                .font(.system(size: isMain ? 22 : 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 34)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle())
+        .buttonStyle(QuietButtonStyle(rest: isMain ? 0.92 : 0.65))
         .help(lang.t(key))
         .accessibilityLabel(lang.t(key))
     }
@@ -274,23 +275,21 @@ struct NotchExtrasView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-
-    private struct CardStyle: ViewModifier {
-        func body(content: Content) -> some View {
-            content
-                .padding(12)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.06)))
-        }
-    }
 }
 
-private struct PressableStyle: ButtonStyle {
+/// A button without a frame. It lights up under the pointer and gives way when pressed.
+struct QuietButtonStyle: ButtonStyle {
+    /// How bright it is without the pointer.
+    let rest: Double
+    @State private var isHovered = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .opacity(configuration.isPressed ? 0.8 : isHovered ? 1 : rest)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.15), value: isHovered)
+            .onHover { isHovered = $0 }
     }
 }
 
@@ -310,12 +309,11 @@ struct ColorIcon: View {
     }
 }
 
-/// Asura's face in the closed notch, with the focus ring and project colour.
+/// Asura's face in the closed notch, with the focus ring.
 struct AsuraFaceBadge: View {
     let mood: AsuraMood
     let size: CGFloat
     let animated: Bool
-    let projectColor: Color?
     let focus: FocusTimer?
 
     var body: some View {
@@ -334,14 +332,6 @@ struct AsuraFaceBadge: View {
                         }
                         .padding(1)
                     }
-                }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if let projectColor {
-                    Circle()
-                        .fill(projectColor)
-                        .stroke(.black, lineWidth: 1.5)
-                        .frame(width: 9, height: 9)
                 }
             }
     }

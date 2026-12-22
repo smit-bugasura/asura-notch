@@ -1,17 +1,36 @@
-import Foundation
+import AppKit
 import Testing
 @testable import AsuraNotchApp
 
 struct PerformancePolicyTests {
+    /// An endless SwiftUI animation redraws its whole window on every screen refresh,
+    /// even a hidden window. One such animation once used half a CPU core all day.
     @Test
-    func idleUnifiedBarsDoesNotRequireAnimationTimeline() {
-        #expect(UnifiedBars.Mode.idle.timelineInterval == nil)
+    func endlessMovementUsesCoreAnimation() throws {
+        let app = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/AsuraNotchApp").standardized
+        let files = try #require(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }
+        let swiftFiles = files.filter { $0.pathExtension == "swift" }
+        #expect(swiftFiles.count > 20)
+        for file in swiftFiles {
+            let code = try String(contentsOf: file, encoding: .utf8)
+            #expect(!code.contains(".repeatForever") && !code.contains("TimelineView(.animation"), "\(file.lastPathComponent)")
+        }
     }
 
+    @MainActor
     @Test
-    func activeUnifiedBarsDoNotRequireAnimationTimeline() {
-        #expect(UnifiedBars.Mode.running.timelineInterval == nil)
-        #expect(UnifiedBars.Mode.waiting.timelineInterval == nil)
+    func settingsPagesExistOnlyWhileTheirWindowIsOpen() {
+        let delegate = AsuraNotchAppDelegate()
+        let window = NSWindow(), other = NSWindow()
+        window.identifier = NSUserInterfaceItemIdentifier("settings")
+        #expect(!delegate.model.isSettingsOpen)
+
+        delegate.settingsWindowChanged(Notification(name: NSWindow.didBecomeKeyNotification, object: window))
+        #expect(delegate.model.isSettingsOpen)
+        delegate.settingsWindowChanged(Notification(name: NSWindow.willCloseNotification, object: other))
+        #expect(delegate.model.isSettingsOpen)
+        delegate.settingsWindowChanged(Notification(name: NSWindow.willCloseNotification, object: window))
+        #expect(!delegate.model.isSettingsOpen)
     }
 
     @Test
@@ -71,25 +90,5 @@ struct PerformancePolicyTests {
             hasTrackedLiveSessions: true,
             hadTrackedLiveSessions: false
         ))
-    }
-
-    @Test
-    func inactiveSessionDotDoesNotRequireAnimationTimeline() {
-        #expect(NotchSessionStateIndicator.animatedDot.timelineInterval(
-            presence: .inactive,
-            isActionable: false
-        ) == nil)
-        #expect(NotchSessionStateIndicator.animatedDot.timelineInterval(
-            presence: .active,
-            isActionable: false
-        ) == nil)
-        #expect(NotchSessionStateIndicator.animatedDot.timelineInterval(
-            presence: .running,
-            isActionable: false
-        ) == 1.0 / 15.0)
-        #expect(NotchSessionStateIndicator.animatedDot.timelineInterval(
-            presence: .inactive,
-            isActionable: true
-        ) == 1.0 / 15.0)
     }
 }

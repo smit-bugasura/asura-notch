@@ -22,8 +22,10 @@ enum AgentGridCell: Equatable {
 /// `notchRightSlot` preference; the view side is agnostic to which
 /// setting produced it.
 enum NotchRightSlotContent: Equatable {
+    case sign(NotchSign)
     case count(Int)              // "×N" badge
     case agents([AgentGridCell]) // balanced grid, one tile per session
+    case usage(Int)              // percent of the 5-hour limit
 }
 
 // MARK: - Right-slot renderers
@@ -33,14 +35,31 @@ struct V6RightSlotView: View {
 
     var body: some View {
         switch content {
+        case .sign(let sign):
+            NotchSignView(sign: sign)
         case .count(let n):
             Text("×\(n)")
-                .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                .font(.system(size: 11, weight: .semibold).monospacedDigit())
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(V6Palette.paper.opacity(0.72))
         case .agents(let cells):
             AgentsGridBody(cells: cells)
+        case .usage(let percent):
+            VStack(spacing: 3) {
+                Text("\(percent)%")
+                    .font(.system(size: 11, weight: .bold).monospacedDigit())
+                    .foregroundStyle(V6Palette.paper.opacity(0.9))
+                Capsule()
+                    .fill(.white.opacity(0.18))
+                    .frame(width: 24, height: 3)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(Color.usage(Double(percent)))
+                            .frame(width: 24 * CGFloat(min(100, max(0, percent))) / 100)
+                    }
+            }
+            .lineLimit(1)
+            .fixedSize()
         }
     }
 
@@ -50,10 +69,14 @@ struct V6RightSlotView: View {
     /// without HStack compression forcing a wrap.
     static func intrinsicWidth(of content: NotchRightSlotContent) -> CGFloat {
         switch content {
+        case .sign:
+            return NotchSignView.size
         case .count(let n):
             let digits = Double(max(1, String(n).count))
             // "×" + digits at 11pt mono ≈ 7.2pt/char.
             return CGFloat(14.4 + max(0.0, digits - 1.0) * 7.2)
+        case .usage(let percent):
+            return percent >= 100 ? 33 : 27
         case .agents(let cells):
             let n = cells.count
             guard n > 0 else { return 0 }
@@ -151,14 +174,15 @@ private struct AgentsGridTileView: View {
                     .fill(color.opacity(0.22))
                     .frame(width: size, height: size)
             case .waiting:
-                AgentsGridWaitingTile(color: color, size: size, radius: radius)
+                PulsingTile(color: color, radius: radius)
+                    .frame(width: size, height: size)
             }
         case .overflow(let n):
             ZStack {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(V6Palette.paper.opacity(0.14))
                 Text("+\(n)")
-                    .font(.system(size: max(5, size * 0.55), weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: max(5, size * 0.55), weight: .bold).monospacedDigit())
                     .foregroundStyle(V6Palette.paper)
             }
             .frame(width: size, height: size)
@@ -166,22 +190,45 @@ private struct AgentsGridTileView: View {
     }
 }
 
-private struct AgentsGridWaitingTile: View {
+/// Pulses with Core Animation: an endless SwiftUI animation would redraw the
+/// whole window on every screen refresh.
+struct PulsingTile: NSViewRepresentable {
     let color: Color
-    let size: CGFloat
     let radius: CGFloat
-    @State private var pulse = false
 
-    var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(color)
-            .frame(width: size, height: size)
-            .opacity(pulse ? 1.0 : 0.35)
-            .onAppear {
-                withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) {
-                    pulse = true
-                }
-            }
+    func makeNSView(context: Context) -> TileView { TileView() }
+
+    func updateNSView(_ nsView: TileView, context: Context) {
+        nsView.layer?.backgroundColor = NSColor(color).cgColor
+        nsView.layer?.cornerRadius = radius
+    }
+
+    final class TileView: NSView {
+        override init(frame frameRect: NSRect) {
+            super.init(frame: frameRect)
+            wantsLayer = true
+            layer?.cornerCurve = .continuous
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            let pulse = CABasicAnimation(keyPath: "opacity")
+            pulse.fromValue = 0.35
+            pulse.toValue = 1
+            pulse.duration = 0.9
+            pulse.autoreverses = true
+            pulse.repeatCount = .infinity
+            pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            pulse.isRemovedOnCompletion = false
+            pulse.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 24)
+            layer?.add(pulse, forKey: "pulse")
+        }
     }
 }
 
@@ -192,7 +239,7 @@ struct V6CenterLabelView: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 11.5, weight: .medium, design: .rounded).monospacedDigit())
+            .font(.system(size: 11.5, weight: .medium).monospacedDigit())
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(V6Palette.paper)
@@ -229,7 +276,6 @@ struct V6ClosedPill: View {
     /// Nil keeps the bars.
     var asuraMood: AsuraMood?
     var asuraAnimated = true
-    var projectColor: Color?
     var focus: FocusTimer?
 
     var body: some View {
@@ -248,24 +294,28 @@ struct V6ClosedPill: View {
     // label) and the right-slot content so they never touch at small widths.
     private static let innerGap: CGFloat = 6
 
+    /// Room on each side of the camera housing.
+    private static let wingWidth: CGFloat = 44
+
     var resolvedWidth: CGFloat {
         switch layout {
         case .external:
-            let glyphWidth: CGFloat = 24
+            let glyphWidth: CGFloat = asuraMood == nil ? 24 : height
             let labelWidth = label.map { V6CenterLabelView.intrinsicWidth(of: $0) } ?? 0
             let rightWidth = rightSlot.map { V6RightSlotView.intrinsicWidth(of: $0) } ?? 0
             let labelBlock = label == nil ? 0 : 6 + labelWidth
             let rightBlock = rightSlot == nil ? 0 : Self.innerGap + rightWidth
             return max(minWidth, pad * 2 + glyphWidth + labelBlock + rightBlock)
         case .macbook:
-            return 44 + physicalNotchWidth + 44
+            return Self.wingWidth + physicalNotchWidth + Self.wingWidth
         }
     }
 
     // MARK: External (fluid)
 
     private var externalBody: some View {
-        let glyphW: CGFloat = 24
+        // Asura's face is wider than the bars.
+        let glyphWidth: CGFloat = asuraMood == nil ? 24 : height
 
         return ZStack {
             V6ClosedPillShape()
@@ -274,12 +324,12 @@ struct V6ClosedPill: View {
             HStack(spacing: 0) {
                 Group {
                     if let asuraMood {
-                        AsuraFaceBadge(mood: asuraMood, size: 30, animated: asuraAnimated, projectColor: projectColor, focus: focus)
+                        AsuraFaceBadge(mood: asuraMood, size: height - 2, animated: asuraAnimated, focus: focus)
                     } else {
                         UnifiedBars(mode: mode, size: 24)
                     }
                 }
-                .frame(width: glyphW, height: 24)
+                .frame(width: glyphWidth, height: 24)
 
                 if let label {
                     V6CenterLabelView(text: label)
@@ -314,26 +364,23 @@ struct V6ClosedPill: View {
             V6ClosedPillShape()
                 .fill(background)
 
+            // Both sides sit in the middle of their wing beside the camera housing.
             HStack(spacing: 0) {
                 Group {
                     if let asuraMood {
-                        // Centered in the 44pt wing beside the camera housing, so the
-                        // face can be larger than the bars without going under it.
-                        AsuraFaceBadge(mood: asuraMood, size: 34, animated: asuraAnimated, projectColor: projectColor, focus: focus)
-                            .offset(x: 22 - (pad + 12))
+                        AsuraFaceBadge(mood: asuraMood, size: 32, animated: asuraAnimated, focus: focus)
                     } else {
                         UnifiedBars(mode: mode, size: 24)
                     }
                 }
-                .frame(width: 24, height: 24)
+                .frame(width: Self.wingWidth)
 
                 Spacer(minLength: 0)
 
                 if let rightSlot {
-                    V6RightSlotView(content: rightSlot)
+                    V6RightSlotView(content: rightSlot).frame(width: Self.wingWidth)
                 }
             }
-            .padding(.horizontal, pad)
         }
         .frame(width: resolvedWidth, height: height)
     }
@@ -345,13 +392,17 @@ enum V6ClosedLayout: Equatable {
 }
 
 private enum RightSlotKey: Hashable {
+    case sign
     case count(Int)
     case agents(Int)
+    case usage(Int)
 
     init(_ content: NotchRightSlotContent) {
         switch content {
+        case .sign:            self = .sign
         case .count(let n):    self = .count(n)
         case .agents(let cs):  self = .agents(cs.count)
+        case .usage(let p):    self = .usage(p)
         }
     }
 }
@@ -368,7 +419,6 @@ struct NotchPreviewPill: View {
     let physicalNotchWidth: CGFloat
     var background: Color = V6Palette.ink
     var showsAsura = false
-    let now: Date
 
     var body: some View {
         V6ClosedPill(

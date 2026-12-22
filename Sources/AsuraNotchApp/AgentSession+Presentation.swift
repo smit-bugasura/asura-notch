@@ -164,9 +164,8 @@ extension AgentSession {
     }
 
     var spotlightHeadlinePromptText: String? {
-        // Headline shows the initial prompt (session topic), not the latest.
-        // The latest prompt is shown separately in the "You:" line.
-        initialPromptText ?? latestPromptText
+        // Claude's own name for the conversation, or else what it began with. Not the latest prompt.
+        claudeMetadata?.conversationName ?? initialPromptText ?? latestPromptText
     }
 
     var spotlightPromptText: String? {
@@ -296,22 +295,15 @@ extension AgentSession {
         return spotlightPromptText != nil || lastAssistantMessageText?.trimmedForSurface.isEmpty == false
     }
 
-    var spotlightAgeBadge: String {
-        let age = max(0, Int(Date.now.timeIntervalSince(notchActivityDate)))
-
-        if age < 60 {
-            return "<1m"
+    /// The time since `date` in its shortest form: "now", "4m", "2h", "3d".
+    static func shortAge(of date: Date, at now: Date, in lang: LanguageManager) -> String {
+        let age = max(0, Int(now.timeIntervalSince(date)))
+        switch age {
+        case ..<60: return lang.t("island.age.now")
+        case ..<3_600: return "\(age / 60)m"
+        case ..<86_400: return "\(age / 3_600)h"
+        default: return "\(age / 86_400)d"
         }
-
-        if age < 3_600 {
-            return "\(max(1, age / 60))m"
-        }
-
-        if age < 86_400 {
-            return "\(max(1, age / 3_600))h"
-        }
-
-        return "\(max(1, age / 86_400))d"
     }
 
     func notchPresence(at referenceDate: Date) -> NotchSessionPresence {
@@ -328,6 +320,14 @@ extension AgentSession {
         }
 
         return .inactive
+    }
+
+    /// Finished a while ago: the list shows it in a quieter way.
+    func isIdleInNotch(at referenceDate: Date, threshold: TimeInterval) -> Bool {
+        phase == .completed && (
+            isStaleCompletedForNotch(at: referenceDate, threshold: threshold)
+                || notchPresence(at: referenceDate) == .inactive
+        )
     }
 
     /// v8 UI-only staleness: keep `SessionPhase.completed` unchanged, but
@@ -353,6 +353,37 @@ extension AgentSession {
         }
 
         return "\(label) \(preview)"
+    }
+
+    /// What the agent is doing now, in plain words: "Editing Login.tsx", not a path or data.
+    func activityText(in lang: LanguageManager) -> String? {
+        guard phase == .running, let tool = currentToolName?.trimmedForSurface, !tool.isEmpty else {
+            return spotlightActivityLineText
+        }
+        if ["browser", "chrome"].contains(where: tool.lowercased().contains) {
+            return lang.t("session.activity.browser")
+        }
+
+        // Tools of a connected service are called mcp__service__tool.
+        let name = tool.components(separatedBy: "__").last ?? tool, mood = AsuraMood(toolName: name, input: nil)
+        let summary = claudeMetadata?.currentToolSummary
+        let text = summary ?? currentCommandPreviewText?.trimmedForSurface ?? ""
+        let isReadable = !text.isEmpty && !text.hasPrefix("{") && !text.hasPrefix("[")
+
+        switch mood {
+        case .read where isReadable:
+            return lang.t("session.activity.read", URL(filePath: text).lastPathComponent)
+        case .search where isReadable:
+            return lang.t(name.lowercased().contains("fetch") ? "session.activity.read" : "session.activity.search", text)
+        case .code where isReadable && ["edit", "write", "patch"].contains(where: name.lowercased().contains):
+            return lang.t("session.activity.edit", URL(filePath: text).lastPathComponent)
+        case .code:
+            // Any other tool: a whole sentence speaks for itself, a single word needs the tool's name.
+            let label = Self.currentToolDisplayName(for: name)
+            return !isReadable ? label : summary?.contains(" ") == true ? text : "\(label) \(text)"
+        default:
+            return isReadable ? text : lang.t("asura.mood.\(mood.rawValue)")
+        }
     }
 
     var displayCurrentToolName: String? {

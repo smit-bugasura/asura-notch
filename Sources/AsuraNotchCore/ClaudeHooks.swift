@@ -178,11 +178,15 @@ public struct ClaudeTaskInfo: Equatable, Codable, Sendable, Identifiable {
 
 public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
     public var transcriptPath: String?
+    /// The short name in Claude's own list of sessions.
+    public var conversationName: String?
     public var initialUserPrompt: String?
     public var lastUserPrompt: String?
     public var lastAssistantMessage: String?
     public var currentTool: String?
     public var currentToolInputPreview: String?
+    /// What the call is for in a few words: Claude's own description, or the name of the file.
+    public var currentToolSummary: String?
     public var model: String?
     public var startupSource: ClaudeSessionStartSource?
     public var permissionMode: ClaudePermissionMode?
@@ -194,11 +198,13 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
 
     public init(
         transcriptPath: String? = nil,
+        conversationName: String? = nil,
         initialUserPrompt: String? = nil,
         lastUserPrompt: String? = nil,
         lastAssistantMessage: String? = nil,
         currentTool: String? = nil,
         currentToolInputPreview: String? = nil,
+        currentToolSummary: String? = nil,
         model: String? = nil,
         startupSource: ClaudeSessionStartSource? = nil,
         permissionMode: ClaudePermissionMode? = nil,
@@ -209,11 +215,13 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
         activeTasks: [ClaudeTaskInfo] = []
     ) {
         self.transcriptPath = transcriptPath
+        self.conversationName = conversationName
         self.initialUserPrompt = initialUserPrompt
         self.lastUserPrompt = lastUserPrompt
         self.lastAssistantMessage = lastAssistantMessage
         self.currentTool = currentTool
         self.currentToolInputPreview = currentToolInputPreview
+        self.currentToolSummary = currentToolSummary
         self.model = model
         self.startupSource = startupSource
         self.permissionMode = permissionMode
@@ -226,11 +234,13 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
 
     public var isEmpty: Bool {
         transcriptPath == nil
+            && conversationName == nil
             && initialUserPrompt == nil
             && lastUserPrompt == nil
             && lastAssistantMessage == nil
             && currentTool == nil
             && currentToolInputPreview == nil
+            && currentToolSummary == nil
             && model == nil
             && startupSource == nil
             && permissionMode == nil
@@ -309,6 +319,14 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
     /// dispatch to the correct `AgentTool`.
     public var hookSource: String?
 
+    /// Text of the file a Write would replace. The hook reads it, because it already
+    /// runs with the agent's access; the app would make macOS ask for permission.
+    public var previousFileContent: String?
+    public var fileExists: Bool?
+
+    /// The short name in Claude's own list of sessions. The hook reads it from the transcript.
+    public var conversationName: String?
+
     private enum CodingKeys: String, CodingKey {
         case cwd
         case hookEventName = "hook_event_name"
@@ -342,6 +360,9 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
         case terminalTitle = "terminal_title"
         case warpPaneUUID = "warp_pane_uuid"
         case remote
+        case previousFileContent = "previous_file_content"
+        case fileExists = "file_exists"
+        case conversationName = "conversation_name"
     }
 
     public init(
@@ -636,11 +657,13 @@ public extension ClaudeHookPayload {
     var defaultClaudeMetadata: ClaudeSessionMetadata {
         ClaudeSessionMetadata(
             transcriptPath: transcriptPath ?? agentTranscriptPath,
+            conversationName: conversationName,
             initialUserPrompt: prompt ?? promptPreview,
             lastUserPrompt: prompt ?? promptPreview,
             lastAssistantMessage: lastAssistantMessage ?? assistantMessagePreview,
             currentTool: toolName,
             currentToolInputPreview: toolInputPreview,
+            currentToolSummary: toolSummary,
             model: model,
             startupSource: source,
             permissionMode: permissionMode,
@@ -719,6 +742,13 @@ public extension ClaudeHookPayload {
             }
         }
         return clipped(stringValue(for: toolInput))
+    }
+
+    var toolSummary: String? {
+        guard case let .object(input) = toolInput else { return nil }
+        if let description = clipped(input["description"]?.stringValue) { return description }
+        if let file = (input["file_path"] ?? input["notebook_path"])?.stringValue { return URL(filePath: file).lastPathComponent }
+        return (input["url"]?.stringValue).flatMap { URL(string: $0)?.host() }
     }
 
     var toolResponsePreview: String? {
@@ -862,6 +892,13 @@ public extension ClaudeHookPayload {
         }
 
         return "\(agent) needs permission to continue."
+    }
+
+    var planText: String? {
+        guard toolName == "ExitPlanMode", case let .object(fields) = toolInput,
+              case let .string(plan)? = fields["plan"],
+              !plan.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return plan
     }
 
     var permissionAffectedPath: String {

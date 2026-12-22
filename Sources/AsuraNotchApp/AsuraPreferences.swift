@@ -32,12 +32,25 @@ struct AsuraPreferences: Equatable, Codable {
     var customArt: [String: String] = [:]
 
     /// To-dos, meetings and music start off, because macOS asks for permission first.
-    var features: Set<NotchFeature> = [.focus, .usage, .recap, .outfits]
+    /// Background tasks start off, because finding them means looking at running programs.
+    static let defaultFeatures: Set<NotchFeature> = [
+        .focus, .usage, .recap, .outfits, .icons, .diff, .plans, .shortcuts, .restart, .usageAlerts,
+    ]
+    var features = defaultFeatures
+    /// Every feature this version has. Saved, so a later version can tell a new
+    /// feature from one the user switched off.
+    private var knownFeatures = Set(NotchFeature.allCases)
+    /// Percentages that show an alert. Used up and reset always do.
+    static let alertLevelChoices = [50, 80, 90, 95]
+    var alertLevels: Set<Int> = [80]
     var panelWidth: NotchPanelWidth = .wide
     var focusMinutes = 25
     var breakMinutes = 5
+    /// The music glows in the colour of its cover.
+    var musicGlows = true
     /// Palette positions the user picked; other projects get one from their name.
     var projectColors: [String: Int] = [:]
+    var projectPictures: [String: ProjectPicture.Choice] = [:]
 
     static let projectPalette: [Color] = [.blue, .green, .yellow, .pink, .purple, .cyan, .mint, .white]
 
@@ -61,14 +74,20 @@ struct AsuraPreferences: Equatable, Codable {
         replyCardSeconds = try values.decodeIfPresent(Int.self, forKey: .replyCardSeconds) ?? 30
         customArt = try values.decodeIfPresent([String: String].self, forKey: .customArt) ?? [:]
         if let saved = try values.decodeIfPresent([String].self, forKey: .features) {
+            let known = try values.decodeIfPresent([String].self, forKey: .knownFeatures)
+                ?? ["todo", "music", "meeting", "focus", "usage", "recap", "outfits"]
             features = Set(saved.compactMap(NotchFeature.init))
+                .union(Self.defaultFeatures.filter { !known.contains($0.rawValue) })
         }
+        alertLevels = try values.decodeIfPresent(Set<Int>.self, forKey: .alertLevels) ?? [80]
         if let saved = try values.decodeIfPresent(String.self, forKey: .panelWidth) {
             panelWidth = NotchPanelWidth(rawValue: saved) ?? .wide
         }
         focusMinutes = try values.decodeIfPresent(Int.self, forKey: .focusMinutes) ?? 25
         breakMinutes = try values.decodeIfPresent(Int.self, forKey: .breakMinutes) ?? 5
         projectColors = try values.decodeIfPresent([String: Int].self, forKey: .projectColors) ?? [:]
+        projectPictures = try values.decodeIfPresent([String: ProjectPicture.Choice].self, forKey: .projectPictures) ?? [:]
+        musicGlows = try values.decodeIfPresent(Bool.self, forKey: .musicGlows) ?? true
     }
 
     var showsStage: Bool { isEnabled && showsFullBody }

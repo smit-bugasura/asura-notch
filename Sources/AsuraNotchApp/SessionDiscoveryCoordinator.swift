@@ -443,11 +443,14 @@ final class SessionDiscoveryCoordinator {
 
         let merged = ClaudeSessionMetadata(
             transcriptPath: discovered.transcriptPath ?? existing.transcriptPath,
+            conversationName: discovered.conversationName ?? existing.conversationName,
             initialUserPrompt: existing.initialUserPrompt ?? discovered.initialUserPrompt ?? discovered.lastUserPrompt,
             lastUserPrompt: discovered.lastUserPrompt ?? existing.lastUserPrompt,
             lastAssistantMessage: discovered.lastAssistantMessage ?? existing.lastAssistantMessage,
             currentTool: discovered.currentTool ?? existing.currentTool,
             currentToolInputPreview: discovered.currentToolInputPreview ?? existing.currentToolInputPreview,
+            currentToolSummary: [nil, existing.currentToolInputPreview].contains(discovered.currentToolInputPreview)
+                ? existing.currentToolSummary : nil,
             model: discovered.model ?? existing.model,
             startupSource: discovered.startupSource ?? existing.startupSource,
             permissionMode: discovered.permissionMode ?? existing.permissionMode,

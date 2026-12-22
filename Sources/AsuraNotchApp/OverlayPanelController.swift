@@ -13,11 +13,9 @@ final class OverlayPanelController {
     private static let openedContentBottomPadding: CGFloat = 0
     /// Must match `NotchPanelView.maxSessionListHeight` — the AutoHeightScrollView cap.
     private static let maxSessionListHeight: CGFloat = 560
-    private static let maxVisibleSessionRows: Int = 6
-    private static let openedRowSpacing: CGFloat = 0
-    // Content padding top + scroll padding + v8 list header/footer + bottom inset.
-    // Rows are now full-width scan rows, so the old inter-card spacing is gone.
-    private static let openedContentVerticalInsets: CGFloat = 84
+    static let maxVisibleSessionRows: Int = 10
+    // Header 56, its line, the gap above the rows, the footer and the outer padding.
+    private static let openedContentVerticalInsets: CGFloat = 78
     private static let notificationMeasuredContentPadding: CGFloat = 8
     private static let notificationEstimatedVerticalInsets: CGFloat = 36
     private static let openedEmptyStateHeight: CGFloat = 108
@@ -463,7 +461,7 @@ final class OverlayPanelController {
     /// Always returns the maximum (opened) panel size so the window never
     /// needs to resize.  All visual transitions are driven purely by SwiftUI
     /// inside this fixed-size window.
-    private func panelSize(for model: AppModel?, on screen: NSScreen) -> CGSize {
+    func panelSize(for model: AppModel?, on screen: NSScreen) -> CGSize {
         let insets = panelShadowInsets
 
         guard let model else {
@@ -505,11 +503,12 @@ final class OverlayPanelController {
 
     private func openedContentHeight(for model: AppModel) -> CGFloat {
         let now = Date.now
-        let visibleSessions = openedVisibleSessions(
-            sessions: model.notchListSessions
-        )
+        let sections = model.notchSessionSections
+        let allSessions = sections.flatMap(\.sessions)
+        let visibleSessions = allSessions.prefix(Self.maxVisibleSessionRows)
 
         if visibleSessions.isEmpty {
+            // Also when the only sessions are idle ones that Settings hides.
             return Self.openedEmptyStateHeight + NotchExtrasView.height(for: model.asura.features)
         }
 
@@ -527,28 +526,32 @@ final class OverlayPanelController {
             // a measurement→reposition cycle.
             if let actionableID,
                let session = model.state.session(id: actionableID) {
-                let rowHeight = session.estimatedNotchRowHeight(at: now)
-                let bodyHeight = actionableBodyHeight(for: session, model: model)
-                let stageHeight = model.asura.showsStage ? NotchPanelView.asuraStageHeight : 0
-                return rowHeight + bodyHeight + Self.notificationEstimatedVerticalInsets + stageHeight
+                // The Asura stage takes the place of the session's own line.
+                let headerHeight = model.asura.showsStage
+                    ? NotchPanelView.asuraStageHeight
+                    : session.estimatedNotchRowHeight(at: now, in: model)
+                return headerHeight + actionableBodyHeight(for: session, model: model) + Self.notificationEstimatedVerticalInsets
             }
             return 300
         }
 
         let rowHeights = visibleSessions.map { session -> CGFloat in
-            if session.id == actionableID {
-                return session.estimatedNotchRowHeight(at: now)
-                    + actionableBodyHeight(for: session, model: model)
-            }
-            return session.estimatedNotchRowHeight(at: now)
+            let height = session.estimatedNotchRowHeight(at: now, in: model)
+                + BackgroundTasksView.height(for: model.extras.tasks(for: session, now: now).count)
+            // A row that waits for the user always shows its request.
+            return session.id == actionableID || session.phase.requiresAttention
+                ? height + actionableBodyHeight(for: session, model: model)
+                : height
         }
 
         let replyHeight = visibleSessions.contains { $0.id == model.expandedReplySessionID }
             ? model.expandedReplyHeight
             : 0
-        let rowsHeight = rowHeights.reduce(CGFloat.zero, +) + replyHeight
-        let spacingHeight = CGFloat(max(0, rowHeights.count - 1)) * Self.openedRowSpacing
-        let listHeight = rowsHeight + spacingHeight
+        // Half of the next row peeks out, so you see that there is more.
+        let peek: CGFloat = allSessions.count > visibleSessions.count ? 18 : 0
+        // Every group has a title above its rows.
+        let titles: CGFloat = model.notchSessionGroup == .none ? 0 : 24 * CGFloat(sections.count)
+        let listHeight = rowHeights.reduce(CGFloat.zero, +) + replyHeight + titles + peek
         // Cap to match AutoHeightScrollView's maxHeight in NotchPanelView.
         // The extras take their room from the list's cap, so a full panel still fits the screen.
         let extrasHeight = NotchExtrasView.height(for: model.asura.features)
@@ -564,9 +567,21 @@ final class OverlayPanelController {
     private func actionableBodyHeight(for session: AgentSession, model: AppModel) -> CGFloat {
         switch session.phase {
         case .waitingForApproval:
+            if let plan = session.permissionRequest?.plan, model.asura.features.contains(.plans) {
+                let textHeight = (plan as NSString).boundingRect(
+                    with: NSSize(width: Self.preferredNotificationPanelWidth - 96, height: .greatestFiniteMagnitude),
+                    options: [.usesLineFragmentOrigin, .usesFontLeading],
+                    attributes: [.font: NSFont.systemFont(ofSize: 13.5, weight: .medium)]
+                ).height
+                // The text, the feedback field, the buttons and the gaps between them.
+                return min(340, ceil(textHeight)) + 108
+            }
+            if let change = session.permissionRequest?.change, model.asura.features.contains(.diff) {
+                return 98 + min(248, CGFloat(change.lines.count) * 18 + 8)
+            }
             return 118
         case .waitingForAnswer:
-            return questionCardHeight(for: session.questionPrompt) - 44
+            return questionCardHeight(for: session.questionPrompt)
         case .completed:
             return completionBodyHeight(for: session, model: model)
         case .running:
@@ -576,13 +591,13 @@ final class OverlayPanelController {
 
     /// Height of the inline completion expansion area (not the old full-card height).
     private func completionBodyHeight(for session: AgentSession, model: AppModel) -> CGFloat {
-        let headerHeight: CGFloat = 44
+        let bottomGap: CGFloat = 12
 
         let text = (session.completionAssistantMessageText ?? session.summary)
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard !text.isEmpty else {
-            return headerHeight
+            return bottomGap
         }
 
         let availableWidth = Self.preferredNotificationPanelWidth - 96
@@ -595,7 +610,7 @@ final class OverlayPanelController {
         let markdownHeight = min(260, ceil(textSize.height) + 20)
         // Reply input: divider (1) + input bar padding+content (~52)
         let replyInputHeight: CGFloat = TerminalTextSender.canReply(to: session, enabled: model.completionReplyEnabled) ? 53 : 0
-        return headerHeight + 1 + markdownHeight + replyInputHeight
+        return bottomGap + markdownHeight + replyInputHeight
     }
 
     /// Estimates the question card height based on prompt content (question count,
@@ -619,31 +634,21 @@ final class OverlayPanelController {
             return Self.questionCardBaseHeight
         }
 
-        // Card chrome: outer padding + submit button.
-        // When the prompt title is suppressed (single question whose title
-        // matches the question text), reduce chrome because the body carries it.
-        let titleSuppressed = questions.count == 1
-            && prompt.title == questions.first?.question
-        let chromeHeight: CGFloat = titleSuppressed ? 82 : 102
-        var contentHeight: CGFloat = 0
-
+        // Answer field, submit button and the gaps around them.
+        var estimated: CGFloat = 104
+        if questions.count > 1 || prompt.title != questions.first?.question {
+            estimated += 29 // the prompt's own title
+        }
         for question in questions {
             if questions.count > 1 {
-                contentHeight += 16 // header
+                estimated += 24 // header
             }
-            contentHeight += 20 // question text
-            contentHeight += CGFloat(question.options.count) * 38 // option rows
+            let options = question.options.map { $0.description.isEmpty ? CGFloat(36) : 53 }
+            estimated += 27 + options.reduce(0, +) - 4
         }
+        estimated += CGFloat(max(0, questions.count - 1)) * 8
 
-        // Inter-question spacing (only between questions, not after the last).
-        contentHeight += CGFloat(max(0, questions.count - 1)) * 10
-
-        let estimated = chromeHeight + contentHeight
         return min(Self.questionCardMaxHeight, max(Self.questionCardBaseHeight, estimated))
-    }
-
-    private func openedVisibleSessions(sessions: [AgentSession]) -> [AgentSession] {
-        Array(sessions.prefix(Self.maxVisibleSessionRows))
     }
 
     // MARK: - Stray clicks on a closed island
