@@ -4,7 +4,7 @@
 
 ## English
 
-Open Island ("the App") is a companion app for AI coding agents. We are committed to protecting your privacy.
+Asura Notch ("the App") is a companion app for AI coding agents. We are committed to protecting your privacy.
 
 ### Data Collection
 
@@ -23,14 +23,13 @@ The App stores minimal preferences (e.g., notification settings, pairing token) 
 
 ### Contact
 
-If you have any questions about this privacy policy, please open an issue at:
-https://github.com/Octane0411/open-vibe-island/issues
+If you have any questions about this privacy policy, please open an issue in this repository.
 
 ---
 
 ## 中文
 
-Open Island（"本应用"）是一款 AI 编程助手的配套应用。我们致力于保护您的隐私。
+Asura Notch（"本应用"）是一款 AI 编程助手的配套应用。我们致力于保护您的隐私。
 
 ### 数据收集
 

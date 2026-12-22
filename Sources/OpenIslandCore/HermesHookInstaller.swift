@@ -33,7 +33,7 @@ public enum HermesHookInstallerError: Error, LocalizedError {
         case .invalidConfigYAML:
             "The existing Hermes config.yaml is not valid YAML."
         case .unsupportedYAMLStructure:
-            "The Hermes config.yaml uses a hooks structure Open Island cannot safely edit."
+            "The Hermes config.yaml uses a hooks structure Asura Notch cannot safely edit."
         }
     }
 }

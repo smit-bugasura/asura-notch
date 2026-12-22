@@ -3,14 +3,14 @@
 set -euo pipefail
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
-    echo "Open Island packaging runs only on macOS." >&2
+    echo "Asura Notch packaging runs only on macOS." >&2
     exit 1
 fi
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-app_name="${OPEN_ISLAND_APP_NAME:-Open Island}"
-bundle_identifier="${OPEN_ISLAND_BUNDLE_ID:-app.openisland.dev}"
-version="${OPEN_ISLAND_VERSION:-0.1.0}"
+app_name="${OPEN_ISLAND_APP_NAME:-Asura Notch}"
+bundle_identifier="${OPEN_ISLAND_BUNDLE_ID:-app.asuranotch.AsuraNotch}"
+version="${OPEN_ISLAND_VERSION:-1.0.0}"
 build_number="${OPEN_ISLAND_BUILD_NUMBER:-$(git -C "$repo_root" rev-list --count HEAD 2>/dev/null || echo 1)}"
 package_root="${OPEN_ISLAND_PACKAGE_ROOT:-$repo_root/output/package}"
 bundle_dir="${OPEN_ISLAND_BUNDLE_DIR:-$package_root/$app_name.app}"
@@ -19,8 +19,6 @@ dmg_path="${OPEN_ISLAND_DMG_PATH:-$package_root/$app_name.dmg}"
 signing_identity="${OPEN_ISLAND_SIGN_IDENTITY:-}"
 notary_profile="${OPEN_ISLAND_NOTARY_PROFILE:-}"
 
-brand_script="$repo_root/scripts/generate_brand_icons.py"
-dmg_bg_script="$repo_root/scripts/generate_dmg_background.py"
 entitlements_path="$repo_root/config/packaging/OpenIslandApp.entitlements"
 
 cd "$repo_root"
@@ -38,40 +36,15 @@ build_bin_dir="$(swift build -c release "${arch_flags[@]}" --show-bin-path)"
 app_binary="$build_bin_dir/OpenIslandApp"
 hooks_binary="$build_bin_dir/OpenIslandHooks"
 setup_binary="$build_bin_dir/OpenIslandSetup"
-brand_icon="$repo_root/Assets/Brand/OpenIsland.icns"
-
-# Package the committed brand assets instead of re-rendering them: the icon
-# generator rewrites tracked PNGs whenever the local Pillow encodes them
-# differently, and the DMG background depends on whichever fonts the machine
-# has (see scripts/launch-dev-app.sh). Opt in when the brand source changed.
-dmg_background="$repo_root/Assets/Brand/dmg-background.png"
-if [[ "${OPEN_ISLAND_REGENERATE_BRAND_ASSETS:-false}" == "true" ]]; then
-    python3 "$brand_script"
-    python3 "$dmg_bg_script"
-else
-    for asset in "$brand_icon" "$dmg_background"; do
-        if [[ ! -f "$asset" ]]; then
-            echo "Missing $asset — run scripts/generate_brand_icons.py and scripts/generate_dmg_background.py, or set OPEN_ISLAND_REGENERATE_BRAND_ASSETS=true" >&2
-            exit 1
-        fi
-    done
-fi
+brand_icon="$repo_root/Assets/Brand/AsuraNotch.icns"
 
 rm -rf "$bundle_dir" "$zip_path" "$dmg_path"
-mkdir -p "$bundle_dir/Contents/MacOS" "$bundle_dir/Contents/Helpers" "$bundle_dir/Contents/Resources" "$bundle_dir/Contents/Frameworks"
+mkdir -p "$bundle_dir/Contents/MacOS" "$bundle_dir/Contents/Helpers" "$bundle_dir/Contents/Resources"
 
 cp "$app_binary" "$bundle_dir/Contents/MacOS/OpenIslandApp"
 cp "$hooks_binary" "$bundle_dir/Contents/Helpers/OpenIslandHooks"
 cp "$setup_binary" "$bundle_dir/Contents/Helpers/OpenIslandSetup"
-cp "$brand_icon" "$bundle_dir/Contents/Resources/OpenIsland.icns"
-
-# Copy Sparkle.framework for auto-update support.
-sparkle_framework="$repo_root/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
-if [[ -d "$sparkle_framework" ]]; then
-    cp -R "$sparkle_framework" "$bundle_dir/Contents/Frameworks/"
-else
-    echo "WARNING: Sparkle.framework not found at $sparkle_framework — run 'swift package resolve' first." >&2
-fi
+cp "$brand_icon" "$bundle_dir/Contents/Resources/AsuraNotch.icns"
 
 # Copy SPM resource bundle into Contents/Resources/ so the .app root stays
 # clean for code signing (no unsealed contents). Our custom
@@ -88,9 +61,6 @@ chmod +x \
     "$bundle_dir/Contents/Helpers/OpenIslandHooks" \
     "$bundle_dir/Contents/Helpers/OpenIslandSetup"
 
-# Add rpath so the binary can find Sparkle.framework in Contents/Frameworks/.
-install_name_tool -add_rpath @loader_path/../Frameworks "$bundle_dir/Contents/MacOS/OpenIslandApp" 2>/dev/null || true
-
 cat > "$bundle_dir/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -103,7 +73,7 @@ cat > "$bundle_dir/Contents/Info.plist" <<EOF
     <key>CFBundleExecutable</key>
     <string>OpenIslandApp</string>
     <key>CFBundleIconFile</key>
-    <string>OpenIsland</string>
+    <string>AsuraNotch</string>
     <key>CFBundleIdentifier</key>
     <string>$bundle_identifier</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -119,7 +89,7 @@ cat > "$bundle_dir/Contents/Info.plist" <<EOF
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Open Island uses this to jump back to your terminal sessions and to control your music app.</string>
+    <string>Asura Notch uses this to jump back to your terminal sessions and to control your music app.</string>
     <key>NSRemindersFullAccessUsageDescription</key>
     <string>Shows today's reminders in the notch and lets you tick them off. Nothing leaves this Mac.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
@@ -128,10 +98,6 @@ cat > "$bundle_dir/Contents/Info.plist" <<EOF
     <true/>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
-    <key>SUFeedURL</key>
-    <string>https://raw.githubusercontent.com/Octane0411/open-vibe-island/main/appcast.xml</string>
-    <key>SUPublicEDKey</key>
-    <string>${OPEN_ISLAND_EDDSA_PUBLIC_KEY:-3IF8txq9RRNanzE2FNhyGRcwhslTucCcJHpTkpxcgBQ=}</string>
 </dict>
 </plist>
 EOF
@@ -144,7 +110,7 @@ for required in \
     "Contents/MacOS/OpenIslandApp" \
     "Contents/Helpers/OpenIslandHooks" \
     "Contents/Helpers/OpenIslandSetup" \
-    "Contents/Resources/OpenIsland.icns" \
+    "Contents/Resources/AsuraNotch.icns" \
     "Contents/Resources/OpenIsland_OpenIslandApp.bundle" \
 ; do
     if [[ ! -e "$bundle_dir/$required" ]]; then
@@ -188,22 +154,7 @@ else
     echo "WARNING: smoke test skipped — binary not found at $smoke_binary" >&2
 fi
 
-sparkle_fw="$bundle_dir/Contents/Frameworks/Sparkle.framework"
-
 if [[ -n "$signing_identity" ]]; then
-    # Sign nested code objects inside-out: Sparkle internals → helpers → app.
-
-    if [[ -d "$sparkle_fw" ]]; then
-        for xpc in "$sparkle_fw"/Versions/B/XPCServices/*.xpc; do
-            [[ -d "$xpc" ]] && codesign --force --options runtime --timestamp --sign "$signing_identity" "$xpc"
-        done
-        [[ -f "$sparkle_fw/Versions/B/Autoupdate" ]] && \
-            codesign --force --options runtime --timestamp --sign "$signing_identity" "$sparkle_fw/Versions/B/Autoupdate"
-        [[ -d "$sparkle_fw/Versions/B/Updater.app" ]] && \
-            codesign --force --options runtime --timestamp --sign "$signing_identity" "$sparkle_fw/Versions/B/Updater.app"
-        codesign --force --options runtime --timestamp --sign "$signing_identity" "$sparkle_fw"
-    fi
-
     codesign --force --options runtime --timestamp --sign "$signing_identity" \
         "$bundle_dir/Contents/Helpers/OpenIslandHooks"
     codesign --force --options runtime --timestamp --sign "$signing_identity" \
@@ -219,16 +170,11 @@ if [[ -n "$signing_identity" ]]; then
 
     codesign --verify --deep --strict --verbose=2 "$bundle_dir"
 else
-    # Ad-hoc sign so macOS accepts the embedded Sparkle.framework.
-    if [[ -d "$sparkle_fw" ]]; then
-        for xpc in "$sparkle_fw"/Versions/B/XPCServices/*.xpc; do
-            [[ -d "$xpc" ]] && codesign --force --sign - "$xpc" 2>/dev/null || true
-        done
-        codesign --force --sign - "$sparkle_fw" 2>/dev/null || true
-    fi
-    codesign --force --sign - "$bundle_dir/Contents/Helpers/OpenIslandHooks" 2>/dev/null || true
-    codesign --force --sign - "$bundle_dir/Contents/Helpers/OpenIslandSetup" 2>/dev/null || true
-    codesign --force --sign - "$bundle_dir" 2>/dev/null || true
+    # Ad-hoc signature: fine on this Mac, but Gatekeeper warns on other Macs.
+    codesign --force --sign - "$bundle_dir/Contents/Helpers/OpenIslandHooks"
+    codesign --force --sign - "$bundle_dir/Contents/Helpers/OpenIslandSetup"
+    codesign --force --sign - --entitlements "$entitlements_path" "$bundle_dir"
+    codesign --verify --deep --strict "$bundle_dir"
 fi
 
 ditto -c -k --keepParent "$bundle_dir" "$zip_path"
@@ -241,25 +187,23 @@ if [[ -n "$signing_identity" && -n "$notary_profile" ]]; then
     ditto -c -k --keepParent "$bundle_dir" "$zip_path"
 fi
 
-# --- Styled DMG creation ---
-dmg_bg="$repo_root/Assets/Brand/dmg-background@2x.png"
-
-create-dmg \
-    --volname "$app_name" \
-    --background "$dmg_bg" \
-    --window-pos 200 120 \
-    --window-size 660 400 \
-    --icon-size 96 \
-    --text-size 13 \
-    --icon "$app_name.app" 180 210 \
-    --hide-extension "$app_name.app" \
-    --app-drop-link 480 210 \
-    --no-internet-enable \
-    "$dmg_path" \
-    "$bundle_dir"
+# --- DMG (optional: brew install create-dmg) ---
+if command -v create-dmg >/dev/null; then
+    create-dmg \
+        --volname "$app_name" \
+        --window-size 660 400 \
+        --icon-size 96 \
+        --icon "$app_name.app" 180 210 \
+        --app-drop-link 480 210 \
+        --no-internet-enable \
+        "$dmg_path" \
+        "$bundle_dir"
+else
+    echo "create-dmg not found: made the zip only."
+fi
 
 # Sign the DMG itself (required before notarization)
-if [[ -n "$signing_identity" ]]; then
+if [[ -f "$dmg_path" && -n "$signing_identity" ]]; then
     codesign \
         --force \
         --sign "$signing_identity" \
@@ -268,18 +212,18 @@ if [[ -n "$signing_identity" ]]; then
 fi
 
 # Notarize and staple the DMG
-if [[ -n "$signing_identity" && -n "$notary_profile" ]]; then
+if [[ -f "$dmg_path" && -n "$signing_identity" && -n "$notary_profile" ]]; then
     xcrun notarytool submit "$dmg_path" --keychain-profile "$notary_profile" --wait
     xcrun stapler staple -v "$dmg_path"
 fi
 
 echo "Bundle: $bundle_dir"
 echo "Archive: $zip_path"
-echo "DMG: $dmg_path"
+[[ ! -f "$dmg_path" ]] || echo "DMG: $dmg_path"
 if [[ -n "$signing_identity" ]]; then
     echo "Signed with identity: $signing_identity"
 else
-    echo "No signing identity configured; produced an unsigned local bundle."
+    echo "No signing identity configured; made an ad-hoc signed local bundle."
 fi
 
 if [[ -n "$notary_profile" ]]; then

@@ -59,7 +59,6 @@ CLI coding agents are powerful, but they pull attention away from the editor and
 - **Session discovery** — auto-discover from local transcripts, persist across launches
 - **Process discovery** — match active agents via `ps`/`lsof`
 - **DMG packaging** — signing, notarization, GitHub Actions release workflow
-- **Auto-update** — Sparkle-based automatic updates with appcast
 
 ## Success Criteria
 

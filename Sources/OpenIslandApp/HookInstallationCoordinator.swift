@@ -286,11 +286,11 @@ final class HookInstallationCoordinator {
         }
 
         if status.managedStatusLineNeedsRepair {
-            return "Open Island detected a missing managed Claude status line script and will repair it automatically."
+            return "Asura Notch detected a missing managed Claude status line script and will repair it automatically."
         }
 
         if status.hasConflictingStatusLine {
-            return "Open Island will not overwrite an existing Claude status line automatically."
+            return "Asura Notch will not overwrite an existing Claude status line automatically."
         }
 
         return "Install a managed Claude status line to cache 5h and 7d usage locally."

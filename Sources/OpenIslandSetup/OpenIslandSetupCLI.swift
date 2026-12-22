@@ -204,7 +204,7 @@ private struct SetupCommand {
         let manager = CodexHookInstallationManager(codexDirectory: codexDirectory)
         let status = try manager.install(hooksBinaryURL: hooksBinary)
 
-        print("Installed Open Island Codex hooks.")
+        print("Installed Asura Notch Codex hooks.")
         print("Codex dir: \(status.codexDirectory.path)")
         print("Hooks binary: \(hooksBinary.path)")
         if status.manifest?.enabledCodexHooksFeature == true {
@@ -218,7 +218,7 @@ private struct SetupCommand {
         let manager = CodexHookInstallationManager(codexDirectory: codexDirectory)
         let status = try manager.uninstall()
 
-        print("Removed Open Island Codex hooks.")
+        print("Removed Asura Notch Codex hooks.")
         print("Codex dir: \(status.codexDirectory.path)")
         if FileManager.default.fileExists(atPath: status.hooksURL.path) {
             print("Preserved unrelated hooks.json entries.")
@@ -251,11 +251,11 @@ private struct SetupCommand {
         let manager = ClaudeHookInstallationManager(claudeDirectory: claudeDirectory)
         let status = try manager.install(hooksBinaryURL: hooksBinary)
 
-        print("Installed Open Island Claude hooks.")
+        print("Installed Asura Notch Claude hooks.")
         print("Claude dir: \(status.claudeDirectory.path)")
         print("Hooks binary: \(hooksBinary.path)")
         if status.hasClaudeIslandHooks {
-            print("Note: claude-island hooks are still present alongside Open Island hooks.")
+            print("Note: claude-island hooks are still present alongside Asura Notch hooks.")
         }
     }
 
@@ -263,7 +263,7 @@ private struct SetupCommand {
         let manager = ClaudeHookInstallationManager(claudeDirectory: claudeDirectory)
         let status = try manager.uninstall()
 
-        print("Removed Open Island Claude hooks.")
+        print("Removed Asura Notch Claude hooks.")
         print("Claude dir: \(status.claudeDirectory.path)")
         if status.hasClaudeIslandHooks {
             print("Preserved claude-island hooks.")
@@ -296,7 +296,7 @@ private struct SetupCommand {
         let manager = KimiHookInstallationManager(kimiDirectory: kimiDirectory)
         let status = try manager.install(hooksBinaryURL: hooksBinary)
 
-        print("Installed Open Island Kimi hooks.")
+        print("Installed Asura Notch Kimi hooks.")
         print("Kimi dir: \(status.kimiDirectory.path)")
         print("Hooks binary: \(hooksBinary.path)")
     }
@@ -305,7 +305,7 @@ private struct SetupCommand {
         let manager = KimiHookInstallationManager(kimiDirectory: kimiDirectory)
         let status = try manager.uninstall()
 
-        print("Removed Open Island Kimi hooks.")
+        print("Removed Asura Notch Kimi hooks.")
         print("Kimi dir: \(status.kimiDirectory.path)")
         if FileManager.default.fileExists(atPath: status.configURL.path) {
             print("Preserved unrelated [[hooks]] entries in config.toml.")
@@ -337,7 +337,7 @@ private struct SetupCommand {
         let manager = GrokHookInstallationManager(grokDirectory: grokDirectory)
         let status = try manager.install(hooksBinaryURL: hooksBinary)
 
-        print("Installed Open Island Grok hooks.")
+        print("Installed Asura Notch Grok hooks.")
         print("Grok dir: \(status.grokDirectory.path)")
         print("Hooks file: \(status.hooksURL.path)")
         print("Hooks binary: \(hooksBinary.path)")
@@ -347,7 +347,7 @@ private struct SetupCommand {
         let manager = GrokHookInstallationManager(grokDirectory: grokDirectory)
         let status = try manager.uninstall()
 
-        print("Removed Open Island Grok hooks.")
+        print("Removed Asura Notch Grok hooks.")
         print("Grok dir: \(status.grokDirectory.path)")
         if FileManager.default.fileExists(atPath: status.hooksURL.path) {
             print("Note: hooks file still present.")
@@ -380,7 +380,7 @@ private struct SetupCommand {
         let manager = ZCodeHookInstallationManager(zcodeDirectory: zcodeDirectory)
         let status = try manager.install(hooksBinaryURL: hooksBinary)
 
-        print("Installed Open Island ZCode hooks.")
+        print("Installed Asura Notch ZCode hooks.")
         print("ZCode dir: \(status.zcodeDirectory.path)")
         print("Config file: \(status.configURL.path)")
         if let resolvedBinaryURL = status.hooksBinaryURL {
@@ -392,7 +392,7 @@ private struct SetupCommand {
         let manager = ZCodeHookInstallationManager(zcodeDirectory: zcodeDirectory)
         let status = try manager.uninstall()
 
-        print("Removed Open Island ZCode hooks.")
+        print("Removed Asura Notch ZCode hooks.")
         print("ZCode dir: \(status.zcodeDirectory.path)")
         if FileManager.default.fileExists(atPath: status.configURL.path) {
             print("Preserved unrelated hooks entries in config.json.")
@@ -425,7 +425,7 @@ private struct SetupCommand {
         let manager = HermesHookInstallationManager(hermesDirectory: hermesDirectory)
         let status = try manager.install(hooksBinaryURL: hooksBinary)
 
-        print("Installed Open Island Hermes hooks.")
+        print("Installed Asura Notch Hermes hooks.")
         print("Hermes dir: \(status.hermesDirectory.path)")
         print("Config: \(status.configURL.path)")
         print("Hooks binary: \(hooksBinary.path)")
@@ -435,7 +435,7 @@ private struct SetupCommand {
         let manager = HermesHookInstallationManager(hermesDirectory: hermesDirectory)
         let status = try manager.uninstall()
 
-        print("Removed Open Island Hermes hooks.")
+        print("Removed Asura Notch Hermes hooks.")
         print("Hermes dir: \(status.hermesDirectory.path)")
         print("Config: \(status.configURL.path)")
         if status.managedHooksPresent {
@@ -466,7 +466,7 @@ private struct SetupCommand {
         let manager = AntigravityHookInstallationManager(configDirectory: antigravityConfigDirectory)
         let status = try manager.install(hooksBinaryURL: hooksBinary)
 
-        print("Installed Open Island Antigravity hooks.")
+        print("Installed Asura Notch Antigravity hooks.")
         print("Config dir: \(status.configDirectory.path)")
         print("Hooks file: \(status.hooksURL.path)")
         print("Hooks binary: \(status.hooksBinaryURL?.path ?? hooksBinary.path)")
@@ -476,7 +476,7 @@ private struct SetupCommand {
         let manager = AntigravityHookInstallationManager(configDirectory: antigravityConfigDirectory)
         let status = try manager.uninstall()
 
-        print("Removed Open Island Antigravity hooks.")
+        print("Removed Asura Notch Antigravity hooks.")
         print("Config dir: \(status.configDirectory.path)")
         print("Hooks file: \(status.hooksURL.path)")
         if FileManager.default.fileExists(atPath: status.hooksURL.path) {

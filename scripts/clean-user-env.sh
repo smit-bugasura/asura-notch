@@ -226,7 +226,7 @@ clean_path ~/Applications/Open\ Island\ Dev.app
 # --- UserDefaults ---
 echo "--- UserDefaults ---"
 # Find the bundle ID used by the app
-for bid in app.openisland.dev app.vibeisland.dev; do
+for bid in app.asuranotch.AsuraNotch app.asuranotch.dev app.openisland.dev app.vibeisland.dev; do
     plist=~/Library/Preferences/${bid}.plist
     if [[ -e "$plist" ]]; then
         if $DRY_RUN; then

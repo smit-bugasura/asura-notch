@@ -14,8 +14,8 @@ done
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 brand_script="$repo_root/scripts/generate_brand_icons.py"
-brand_icon="$repo_root/Assets/Brand/OpenIsland.icns"
-bundle_dir="$HOME/Applications/Open Island Dev.app"
+brand_icon="$repo_root/Assets/Brand/AsuraNotch.icns"
+bundle_dir="$HOME/Applications/Asura Notch Dev.app"
 plist_path="$bundle_dir/Contents/Info.plist"
 bundle_binary="$bundle_dir/Contents/MacOS/OpenIslandApp"
 
@@ -49,18 +49,15 @@ fi
 mkdir -p "$bundle_dir/Contents/MacOS" "$bundle_dir/Contents/Helpers" "$bundle_dir/Contents/Resources" "$bundle_dir/Contents/Frameworks"
 
 # Kill any running instance before copying so the binary isn't locked.
-osascript -e 'tell application "Open Island Dev" to quit' 2>/dev/null || true
-pkill -9 -f "Open Island Dev" 2>/dev/null || true
+osascript -e 'tell application "Asura Notch Dev" to quit' 2>/dev/null || true
+pkill -9 -f "Asura Notch Dev" 2>/dev/null || true
 sleep 2
 
 command cp "$app_binary" "$bundle_binary"
 command cp "$hooks_binary" "$bundle_dir/Contents/Helpers/OpenIslandHooks"
 command cp "$setup_binary" "$bundle_dir/Contents/Helpers/OpenIslandSetup"
-command cp "$brand_icon" "$bundle_dir/Contents/Resources/OpenIsland.icns"
+command cp "$brand_icon" "$bundle_dir/Contents/Resources/AsuraNotch.icns"
 chmod +x "$bundle_binary" "$bundle_dir/Contents/Helpers/OpenIslandHooks" "$bundle_dir/Contents/Helpers/OpenIslandSetup"
-
-# Add rpath so the binary can find Sparkle.framework in Contents/Frameworks/.
-install_name_tool -add_rpath @loader_path/../Frameworks "$bundle_binary" 2>/dev/null || true
 
 # Copy SPM resource bundle to .app root — SPM's generated Bundle.module accessor
 # searches Bundle.main.bundleURL (the .app root), NOT Contents/Resources/.
@@ -68,13 +65,6 @@ resource_bundle="$build_root/OpenIsland_OpenIslandApp.bundle"
 if [ -d "$resource_bundle" ]; then
     rm -rf "$bundle_dir/OpenIsland_OpenIslandApp.bundle"
     command cp -R "$resource_bundle" "$bundle_dir/"
-fi
-
-# Copy Sparkle.framework for auto-update support.
-sparkle_framework="$repo_root/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
-if [ -d "$sparkle_framework" ]; then
-    rm -rf "$bundle_dir/Contents/Frameworks/Sparkle.framework"
-    command cp -R "$sparkle_framework" "$bundle_dir/Contents/Frameworks/"
 fi
 
 cat > "$plist_path" <<EOF
@@ -87,13 +77,13 @@ cat > "$plist_path" <<EOF
     <key>CFBundleExecutable</key>
     <string>OpenIslandApp</string>
     <key>CFBundleIdentifier</key>
-    <string>app.openisland.dev</string>
+    <string>app.asuranotch.dev</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleIconFile</key>
-    <string>OpenIsland</string>
+    <string>AsuraNotch</string>
     <key>CFBundleName</key>
-    <string>Open Island Dev</string>
+    <string>Asura Notch Dev</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -103,7 +93,7 @@ cat > "$plist_path" <<EOF
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Open Island uses this to jump back to your terminal sessions and to control your music app.</string>
+    <string>Asura Notch uses this to jump back to your terminal sessions and to control your music app.</string>
     <key>NSRemindersFullAccessUsageDescription</key>
     <string>Shows today's reminders in the notch and lets you tick them off. Nothing leaves this Mac.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
@@ -112,10 +102,6 @@ cat > "$plist_path" <<EOF
     <true/>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
-    <key>SUFeedURL</key>
-    <string>https://raw.githubusercontent.com/Octane0411/open-vibe-island/main/appcast.xml</string>
-    <key>SUPublicEDKey</key>
-    <string>3IF8txq9RRNanzE2FNhyGRcwhslTucCcJHpTkpxcgBQ=</string>
 </dict>
 </plist>
 EOF
@@ -146,8 +132,8 @@ fi
 # identity locally with zero Apple Developer Program involvement.
 sign_identity="-"
 if security find-identity -p codesigning -v "$HOME/Library/Keychains/login.keychain-db" 2>/dev/null \
-       | grep -q '"Open Island Dev Local"'; then
-    sign_identity="Open Island Dev Local"
+       | grep -q '"Asura Notch Dev Local"'; then
+    sign_identity="Asura Notch Dev Local"
 else
     echo
     echo "⚠ Using ad-hoc signing. macOS TCC grants (Accessibility, Automation)"

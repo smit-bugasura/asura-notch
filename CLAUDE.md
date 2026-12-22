@@ -2,7 +2,7 @@
 
 ## Project
 
-Open Island — native macOS companion for AI coding agents. Sits in the notch / top bar, monitors local sessions, surfaces permission and question events, and jumps back to the right terminal/IDE. Local-first, no server.
+Asura Notch — a modified version of [Open Island](https://github.com/Octane0411/open-vibe-island) (GPL v3). Native macOS companion for AI coding agents. Sits in the notch / top bar, monitors local sessions, surfaces permission and question events, and jumps back to the right terminal/IDE. Local-first, no server.
 
 - **Target product** (closed-source baseline): https://vibeisland.app/
 - **OSS reference** (design ideas only, not a spec): https://github.com/farouqaldori/claude-island
@@ -31,9 +31,9 @@ swift build -c release --product OpenIslandHooks
 
 For Xcode: open `Package.swift`.
 
-## Dev app (Open Island Dev.app)
+## Dev app (Asura Notch Dev.app)
 
-`~/Applications/Open Island Dev.app` is a wrapper around the repo build, not a separate product.
+`~/Applications/Asura Notch Dev.app` is a wrapper around the repo build, not a separate product.
 
 - **Launch**: `zsh scripts/launch-dev-app.sh` — never just `open -na`, the bundle goes stale.
 - **One-time signing**: `zsh scripts/setup-dev-signing.sh` — without this every rebuild changes cdhash and silently invalidates TCC grants (Accessibility, Automation). Required for any AX-touching feature (precision jump, keystroke/menu injection).
@@ -61,10 +61,9 @@ The project is past MVP and welcomes new ideas and creative directions, but the 
 
 ## Release
 
-- Triggered by pushing a `v*` tag to `main`. CI builds, signs, notarizes, publishes the DMG. Don't create the GitHub release manually — edit the draft CI produces.
-- Before tagging: `git fetch origin main` and review every merged PR since the last tag. Don't trust memory.
-- Bilingual required (English + 简体中文). Template: `.github/RELEASE_TEMPLATE.md`. Entry format: `- **Category**: English (#PR)\n  中文 (#PR)`. External contributors get `— Thanks @user` on the English line.
-- Title: `Open Island vX.Y.Z — Short English Title`. Installation section bilingual.
+- No release automation yet. `zsh scripts/package-app.sh` makes the app and a zip in `output/package/`.
+- Targets, the hooks binary and `Application Support/OpenIsland` keep their Open Island names: installed agent hooks point at them.
+- Asura artwork is Bugasura's and is not GPL. See `NOTICE.md`.
 
 ## Conventions
 
