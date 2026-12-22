@@ -41,7 +41,7 @@ It works with Claude Code, Codex, Cursor, Gemini CLI, OpenCode and the other age
 
 ## Privacy
 
-No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app. To show a session's name, the hook helper reads it from the end of Claude's own log of that session. To show project icons, it looks for an icon file in the project once a day and copies it to the app's folder on your Mac. Turn that off in Settings → Features → Project icons.
+No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app. To show a session's name, the hook helper reads it from the end of Claude's own log of that session. To show your Claude limits, the app reads the last usage numbers Claude saved in `~/.claude.json`, and nothing else from that file. To show project icons, it looks for an icon file in the project once a day and copies it to the app's folder on your Mac. Turn that off in Settings → Features → Project icons.
 
 ## Build it
 
