@@ -1445,10 +1445,9 @@ private struct NotchSessionRow: View {
             // One plain line, without Markdown marks.
             detail: detail?.replacing(#/[`*#]+/#, with: "").split(whereSeparator: \.isWhitespace).joined(separator: " "),
             warning: clash.map {
-                lang.t(
-                    "sameFile.warning", URL(filePath: $0.path).lastPathComponent,
-                    other?.spotlightHeadlinePromptText ?? other?.spotlightWorkspaceName ?? lang.t("sameFile.other")
-                )
+                let file = URL(filePath: $0.path).lastPathComponent
+                guard let name = other?.spotlightHeadlinePromptText else { return lang.t("sameFile.warning.unnamed", file) }
+                return lang.t("sameFile.warning", file, name)
             },
             projectColor: projectColor,
             projectPicture: model.extras.projectPicture(

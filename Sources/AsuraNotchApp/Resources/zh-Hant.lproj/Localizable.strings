@@ -430,4 +430,4 @@
 "extras.feature.sameFile.note" = "兩個正在工作的工作階段修改同一個檔案時提醒你。適用於 Claude Code 和 Cursor。";
 "notice.sameFile" = "重複修改";
 "sameFile.warning" = "「%2$@」也在修改 %1$@";
-"sameFile.other" = "另一個工作階段";
+"sameFile.warning.unnamed" = "另一個工作階段也在修改 %@";

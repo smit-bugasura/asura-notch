@@ -431,4 +431,4 @@
 "extras.feature.sameFile.note" = "两个正在工作的会话修改同一个文件时提醒你。适用于 Claude Code 和 Cursor。";
 "notice.sameFile" = "重复修改";
 "sameFile.warning" = "“%2$@”也在修改 %1$@";
-"sameFile.other" = "另一个会话";
+"sameFile.warning.unnamed" = "另一个会话也在修改 %@";

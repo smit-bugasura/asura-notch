@@ -429,6 +429,6 @@
 /* Two sessions, one file */
 "extras.feature.sameFile" = "Same-file warning";
 "extras.feature.sameFile.note" = "Tells you when two sessions that are both working change the same file. For Claude Code and Cursor.";
-"notice.sameFile" = "Edited twice";
+"notice.sameFile" = "2 agents editing";
 "sameFile.warning" = "%1$@ is also being changed by “%2$@”";
-"sameFile.other" = "another session";
+"sameFile.warning.unnamed" = "%@ is also being changed by another session";
