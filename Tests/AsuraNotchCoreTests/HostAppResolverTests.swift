@@ -15,6 +15,18 @@ struct HostAppResolverTests {
     }
 
     @Test
+    func sessionAppIsTheOneThatStartedTheAgent() {
+        // An app nobody listed.
+        #expect(HostAppResolver.sessionApp(detected: nil, tty: nil, host: "Future Code") == "Future Code")
+        // Opened from Ghostty, whose variables leaked in.
+        #expect(HostAppResolver.sessionApp(detected: "Ghostty", tty: nil, host: "Future Code") == "Future Code")
+        // Real terminals, and apps with their own markers, stay as they are.
+        #expect(HostAppResolver.sessionApp(detected: "Ghostty", tty: "/dev/ttys001", host: "Future Code") == "Ghostty")
+        #expect(HostAppResolver.sessionApp(detected: "iTerm", tty: nil, host: "iTerm2") == "iTerm")
+        #expect(HostAppResolver.sessionApp(detected: "T3 Code", tty: nil, host: "T3 Code (Beta)") == "T3 Code")
+    }
+
+    @Test
     func appNamePrefersInfoPlistOverBundleFolderName() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

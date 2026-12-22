@@ -261,6 +261,7 @@ struct TerminalJumpService {
 
     private let applicationResolver: ApplicationResolver
     private let appRunningChecker: AppRunningChecker
+    private let runningAppFinder: (String) -> String?
     private let openAction: OpenAction
     private let appleScriptRunner: AppleScriptRunner
     private let processRunner: ProcessRunner
@@ -275,6 +276,9 @@ struct TerminalJumpService {
         },
         appRunningChecker: @escaping AppRunningChecker = { bundleIdentifier in
             NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).isEmpty == false
+        },
+        runningAppFinder: @escaping (String) -> String? = { name in
+            NSWorkspace.shared.runningApplications.first { $0.localizedName == name }?.bundleIdentifier
         },
         openAction: @escaping OpenAction = Self.defaultOpenAction(arguments:),
         appleScriptRunner: @escaping AppleScriptRunner = Self.defaultAppleScriptRunner(script:),
@@ -292,6 +296,7 @@ struct TerminalJumpService {
     ) {
         self.applicationResolver = applicationResolver
         self.appRunningChecker = appRunningChecker
+        self.runningAppFinder = runningAppFinder
         self.openAction = openAction
         self.appleScriptRunner = appleScriptRunner
         self.processRunner = processRunner
@@ -345,9 +350,14 @@ struct TerminalJumpService {
             }
         }
 
-        if let hostAppName = unrecognizedHostAppName(target.terminalApp),
-           (try? openAction(["-a", hostAppName])) != nil {
-            return "Activated \(hostAppName)."
+        if let hostAppName = unrecognizedHostAppName(target.terminalApp) {
+            // The running app itself, because its file can have another name than its window.
+            if let bundleIdentifier = runningAppFinder(hostAppName), (try? openAction(["-b", bundleIdentifier])) != nil {
+                return "Activated \(hostAppName)."
+            }
+            if (try? openAction(["-a", hostAppName])) != nil {
+                return "Activated \(hostAppName)."
+            }
         }
 
         let normalizedPreferredName = normalizeTerminalAppName(target.terminalApp)
@@ -1432,14 +1442,16 @@ struct TerminalJumpService {
         }
     }
 
+    /// Whether the app has its own handling here, or is the "Unknown" placeholder.
+    static func isKnown(_ name: String) -> Bool {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return name == "unknown" || knownApps.contains { $0.displayName.lowercased() == name || $0.aliases.contains(name) }
+    }
+
     /// A host app named by the hook's process-ancestry fallback rather than a terminal we integrate with.
     private func unrecognizedHostAppName(_ preferredName: String) -> String? {
         let normalized = normalizeTerminalAppName(preferredName)
-        guard !normalized.isEmpty, normalized != "unknown", normalized != "zellij",
-              !Self.knownApps.contains(where: { $0.displayName.lowercased() == normalized || $0.aliases.contains(normalized) })
-        else {
-            return nil
-        }
+        guard !normalized.isEmpty, normalized != "zellij", !Self.isKnown(preferredName) else { return nil }
         return preferredName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

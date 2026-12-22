@@ -465,6 +465,21 @@ struct TerminalJumpServiceTests {
     }
 
     @Test
+    func newAppIsFoundAmongTheRunningOnes() throws {
+        let openedArguments = OpenedArgumentsBox()
+        let service = TerminalJumpService(
+            runningAppFinder: { $0 == "Future Code" ? "com.example.future" : nil },
+            openAction: { openedArguments.values.append($0) }
+        )
+
+        _ = try service.jump(
+            to: JumpTarget(terminalApp: "Future Code", workspaceName: "my-project", paneTitle: "", workingDirectory: "/tmp")
+        )
+
+        #expect(openedArguments.values == [["-b", "com.example.future"]])
+    }
+
+    @Test
     func hostAppThatCannotBeOpenedNeverOpensAnotherTerminal() throws {
         let openedArguments = OpenedArgumentsBox()
         let service = TerminalJumpService(
