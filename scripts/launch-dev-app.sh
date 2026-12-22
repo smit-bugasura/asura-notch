@@ -14,18 +14,18 @@ repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 brand_icon="$repo_root/Assets/Brand/AsuraNotch.icns"
 bundle_dir="$HOME/Applications/Asura Notch Dev.app"
 plist_path="$bundle_dir/Contents/Info.plist"
-bundle_binary="$bundle_dir/Contents/MacOS/OpenIslandApp"
+bundle_binary="$bundle_dir/Contents/MacOS/AsuraNotchApp"
 
 cd "$repo_root"
 
-swift build -c debug --product OpenIslandApp
-swift build -c debug --product OpenIslandHooks
-swift build -c debug --product OpenIslandSetup
+swift build -c debug --product AsuraNotchApp
+swift build -c debug --product AsuraNotchHooks
+swift build -c debug --product AsuraNotchSetup
 
 build_root="$(swift build -c debug --show-bin-path)"
-app_binary="$build_root/OpenIslandApp"
-hooks_binary="$build_root/OpenIslandHooks"
-setup_binary="$build_root/OpenIslandSetup"
+app_binary="$build_root/AsuraNotchApp"
+hooks_binary="$build_root/AsuraNotchHooks"
+setup_binary="$build_root/AsuraNotchSetup"
 
 if [ "$skip_setup" = false ]; then
   "$setup_binary" install --hooks-binary "$hooks_binary"
@@ -39,16 +39,16 @@ pkill -9 -f "Asura Notch Dev" 2>/dev/null || true
 sleep 2
 
 command cp "$app_binary" "$bundle_binary"
-command cp "$hooks_binary" "$bundle_dir/Contents/Helpers/OpenIslandHooks"
-command cp "$setup_binary" "$bundle_dir/Contents/Helpers/OpenIslandSetup"
+command cp "$hooks_binary" "$bundle_dir/Contents/Helpers/AsuraNotchHooks"
+command cp "$setup_binary" "$bundle_dir/Contents/Helpers/AsuraNotchSetup"
 command cp "$brand_icon" "$bundle_dir/Contents/Resources/AsuraNotch.icns"
-chmod +x "$bundle_binary" "$bundle_dir/Contents/Helpers/OpenIslandHooks" "$bundle_dir/Contents/Helpers/OpenIslandSetup"
+chmod +x "$bundle_binary" "$bundle_dir/Contents/Helpers/AsuraNotchHooks" "$bundle_dir/Contents/Helpers/AsuraNotchSetup"
 
 # Copy SPM resource bundle to .app root — SPM's generated Bundle.module accessor
 # searches Bundle.main.bundleURL (the .app root), NOT Contents/Resources/.
-resource_bundle="$build_root/OpenIsland_OpenIslandApp.bundle"
+resource_bundle="$build_root/AsuraNotch_AsuraNotchApp.bundle"
 if [ -d "$resource_bundle" ]; then
-    rm -rf "$bundle_dir/OpenIsland_OpenIslandApp.bundle"
+    rm -rf "$bundle_dir/AsuraNotch_AsuraNotchApp.bundle"
     command cp -R "$resource_bundle" "$bundle_dir/"
 fi
 
@@ -60,7 +60,7 @@ cat > "$plist_path" <<EOF
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>OpenIslandApp</string>
+    <string>AsuraNotchApp</string>
     <key>CFBundleIdentifier</key>
     <string>app.asuranotch.dev</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -97,7 +97,7 @@ EOF
 # Bundle.module falls back to the hardcoded .build/ path, so
 # localization still works. (Release builds use package-app.sh which
 # has its own resource bundle handling.)
-resource_bundle_name="OpenIsland_OpenIslandApp.bundle"
+resource_bundle_name="AsuraNotch_AsuraNotchApp.bundle"
 root_bundle="$bundle_dir/$resource_bundle_name"
 resources_bundle="$bundle_dir/Contents/Resources/$resource_bundle_name"
 if [ -d "$root_bundle" ] && [ ! -L "$root_bundle" ]; then

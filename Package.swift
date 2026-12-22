@@ -3,27 +3,27 @@
 import PackageDescription
 
 let package = Package(
-    name: "OpenIsland",
+    name: "AsuraNotch",
     defaultLocalization: "en",
     platforms: [
         .macOS(.v14),
     ],
     products: [
         .library(
-            name: "OpenIslandCore",
-            targets: ["OpenIslandCore"]
+            name: "AsuraNotchCore",
+            targets: ["AsuraNotchCore"]
         ),
         .executable(
-            name: "OpenIslandHooks",
-            targets: ["OpenIslandHooks"]
+            name: "AsuraNotchHooks",
+            targets: ["AsuraNotchHooks"]
         ),
         .executable(
-            name: "OpenIslandSetup",
-            targets: ["OpenIslandSetup"]
+            name: "AsuraNotchSetup",
+            targets: ["AsuraNotchSetup"]
         ),
         .executable(
-            name: "OpenIslandApp",
-            targets: ["OpenIslandApp"]
+            name: "AsuraNotchApp",
+            targets: ["AsuraNotchApp"]
         ),
     ],
     dependencies: [
@@ -31,20 +31,20 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "OpenIslandCore"
+            name: "AsuraNotchCore"
         ),
         .executableTarget(
-            name: "OpenIslandHooks",
-            dependencies: ["OpenIslandCore"]
+            name: "AsuraNotchHooks",
+            dependencies: ["AsuraNotchCore"]
         ),
         .executableTarget(
-            name: "OpenIslandSetup",
-            dependencies: ["OpenIslandCore"]
+            name: "AsuraNotchSetup",
+            dependencies: ["AsuraNotchCore"]
         ),
         .executableTarget(
-            name: "OpenIslandApp",
+            name: "AsuraNotchApp",
             dependencies: [
-                "OpenIslandCore",
+                "AsuraNotchCore",
                 .product(name: "MarkdownUI", package: "swift-markdown-ui"),
             ],
             resources: [
@@ -52,12 +52,12 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "OpenIslandCoreTests",
-            dependencies: ["OpenIslandCore"]
+            name: "AsuraNotchCoreTests",
+            dependencies: ["AsuraNotchCore"]
         ),
         .testTarget(
-            name: "OpenIslandAppTests",
-            dependencies: ["OpenIslandApp", "OpenIslandCore"]
+            name: "AsuraNotchAppTests",
+            dependencies: ["AsuraNotchApp", "AsuraNotchCore"]
         ),
     ]
 )

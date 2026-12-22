@@ -9,14 +9,14 @@ Asura Notch — a modified version of [Open Island](https://github.com/Octane041
 
 ## Architecture
 
-One Swift package (`OpenIsland`), four targets:
+One Swift package (`AsuraNotch`), four targets:
 
-- **OpenIslandApp** — SwiftUI + AppKit shell. `AppModel` owns state.
-- **OpenIslandCore** — Models, bridge transport (Unix socket, NDJSON), hook installers, session discovery & registry.
-- **OpenIslandHooks** — CLI invoked by agent hooks. Forwards stdin payload → bridge.
-- **OpenIslandSetup** — Installer CLI for agent config files.
+- **AsuraNotchApp** — SwiftUI + AppKit shell. `AppModel` owns state.
+- **AsuraNotchCore** — Models, bridge transport (Unix socket, NDJSON), hook installers, session discovery & registry.
+- **AsuraNotchHooks** — CLI invoked by agent hooks. Forwards stdin payload → bridge.
+- **AsuraNotchSetup** — Installer CLI for agent config files.
 
-Data flow: `agent hook → OpenIslandHooks (stdin) → Unix socket → BridgeServer → AppModel → UI`. On launch: registry restore → JSONL transcript discovery → reconcile with active processes → live bridge.
+Data flow: `agent hook → AsuraNotchHooks (stdin) → Unix socket → BridgeServer → AppModel → UI`. On launch: registry restore → JSONL transcript discovery → reconcile with active processes → live bridge.
 
 Requires macOS 14+, Swift 6.2.
 
@@ -25,8 +25,8 @@ Requires macOS 14+, Swift 6.2.
 ```bash
 swift build
 swift test
-swift run OpenIslandApp                            # canonical dev runtime
-swift build -c release --product OpenIslandHooks
+swift run AsuraNotchApp                            # canonical dev runtime
+swift build -c release --product AsuraNotchHooks
 ```
 
 For Xcode: open `Package.swift`.
@@ -60,8 +60,8 @@ The project is past MVP and welcomes new ideas and creative directions, but the 
 
 ## Release
 
-- No release automation yet. `zsh scripts/package-app.sh` makes the app and a zip in `output/package/`.
-- Targets, the hooks binary and `Application Support/OpenIsland` keep their Open Island names: installed agent hooks point at them.
+- No release automation yet. `zsh scripts/package-app.sh` makes the app, a zip and a DMG in `output/package/`.
+- Open Island names left in the code are deliberate: they find and replace hooks and status lines an old Open Island install left behind. Saved-setting keys starting `appearance.island.` stay too, or users lose their settings.
 - Asura artwork is Bugasura's and is not GPL. See `NOTICE.md`.
 
 ## Conventions
@@ -74,10 +74,10 @@ The project is past MVP and welcomes new ideas and creative directions, but the 
 
 ## Key files
 
-- `Sources/OpenIslandApp/AppModel.swift` — central state, session management, bridge lifecycle
-- `Sources/OpenIslandCore/SessionState.swift` — pure reducer
-- `Sources/OpenIslandCore/AgentEvent.swift` — event enum driving all transitions
-- `Sources/OpenIslandCore/BridgeTransport.swift` + `BridgeServer.swift` — socket protocol & dispatch
-- `Sources/OpenIslandCore/{Claude,Codex,Gemini,Kimi,Cursor}Hooks.swift` etc. — per-agent hook payload models
-- `Sources/OpenIslandHooks/main.swift` — hook CLI entry
+- `Sources/AsuraNotchApp/AppModel.swift` — central state, session management, bridge lifecycle
+- `Sources/AsuraNotchCore/SessionState.swift` — pure reducer
+- `Sources/AsuraNotchCore/AgentEvent.swift` — event enum driving all transitions
+- `Sources/AsuraNotchCore/BridgeTransport.swift` + `BridgeServer.swift` — socket protocol & dispatch
+- `Sources/AsuraNotchCore/{Claude,Codex,Gemini,Kimi,Cursor}Hooks.swift` etc. — per-agent hook payload models
+- `Sources/AsuraNotchHooks/AsuraNotchHooksCLI.swift` — hook CLI entry
 - `docs/architecture.md`, `docs/hooks.md` — design and hook reference

@@ -13,10 +13,10 @@ import { fileURLToPath } from "url";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const pluginPath = resolve(
-  process.argv[2] || join(repoRoot, "Sources/OpenIslandApp/Resources/open-island-opencode.js"),
+  process.argv[2] || join(repoRoot, "Sources/AsuraNotchApp/Resources/asura-notch-opencode.js"),
 );
 
-const workDir = mkdtempSync(join(tmpdir(), "open-island-plugin-test-"));
+const workDir = mkdtempSync(join(tmpdir(), "asura-notch-plugin-test-"));
 const socketPath = join(workDir, "bridge.sock");
 const stateHome = join(workDir, "state");
 const modulePath = join(workDir, "plugin.mjs");
@@ -181,12 +181,12 @@ async function run() {
   );
 
   process.env.XDG_STATE_HOME = stateHome;
-  process.env.OPEN_ISLAND_SOCKET_PATH = socketPath;
+  process.env.ASURA_NOTCH_SOCKET_PATH = socketPath;
   process.env.TERM_PROGRAM = "ghostty";
   process.env.GHOSTTY_RESOURCES_DIR = "/Applications/Ghostty.app/Contents/Resources/ghostty";
 
   const plugin = (await import(`file://${modulePath}`)).default;
-  check("default export id", plugin.id === "open-island", plugin.id);
+  check("default export id", plugin.id === "asura-notch", plugin.id);
   check("default export setup", typeof plugin.setup === "function");
   check("default export server (OpenCode 1.x)", typeof plugin.server === "function");
 

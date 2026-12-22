@@ -1,6 +1,6 @@
 # Hook System
 
-OpenIsland receives lifecycle events from managed hook CLIs and runtime extensions. Codex, Claude-family agents, Gemini CLI, Antigravity, Grok Build, Kimi CLI, and ZCode invoke `OpenIslandHooks`; Pi and Oh My Pi load a TypeScript extension. Both paths forward typed payloads to the app over its Unix socket. Hook sources that support blocking can receive directives on stdout; Pi-family extensions are fire-and-forget.
+AsuraNotch receives lifecycle events from managed hook CLIs and runtime extensions. Codex, Claude-family agents, Gemini CLI, Antigravity, Grok Build, Kimi CLI, and ZCode invoke `AsuraNotchHooks`; Pi and Oh My Pi load a TypeScript extension. Both paths forward typed payloads to the app over its Unix socket. Hook sources that support blocking can receive directives on stdout; Pi-family extensions are fire-and-forget.
 
 ## Architecture
 
@@ -8,7 +8,7 @@ OpenIsland receives lifecycle events from managed hook CLIs and runtime extensio
 Managed hook agent                     Pi / Oh My Pi
   │ stdin: JSON payload                  │ runtime ExtensionAPI events
   ▼                                      ▼
-OpenIslandHooks CLI                   open-island.ts
+AsuraNotchHooks CLI                   asura-notch.ts
   │                                      │
   └──────────── Unix socket ──────────────┘
                          │
@@ -16,26 +16,26 @@ OpenIslandHooks CLI                   open-island.ts
               BridgeServer → AppModel → UI
 
 ```
-Blocking hook sources receive a `BridgeResponse` through `OpenIslandHooks` stdout. Pi-family extension events do not block the agent.
+Blocking hook sources receive a `BridgeResponse` through `AsuraNotchHooks` stdout. Pi-family extension events do not block the agent.
 
 **Fail-open principle**: if the bridge is unavailable, managed hook processes exit without writing to stdout and Pi-family extensions ignore socket errors, so the agent continues running unchanged.
 
 ## Skip Hooks For Delegated Control
 
-Set `OPEN_ISLAND_SKIP_HOOKS=1` on a child agent process when another local controller intentionally owns permission handling for that run. The hook CLI exits immediately without reading or forwarding the payload, so the agent continues without Open Island UI intervention.
+Set `ASURA_NOTCH_SKIP_HOOKS=1` on a child agent process when another local controller intentionally owns permission handling for that run. The hook CLI exits immediately without reading or forwarding the payload, so the agent continues without Asura Notch UI intervention.
 
-`VIBE_ISLAND_SKIP=1` is also recognized as a legacy compatibility alias.
+`OPEN_ISLAND_SKIP=1` is also recognized as a legacy compatibility alias.
 
-This is meant for per-process launches. Do not set it globally unless you want Open Island hooks disabled for every agent started from that environment.
+This is meant for per-process launches. Do not set it globally unless you want Asura Notch hooks disabled for every agent started from that environment.
 
-**Entry point**: [`Sources/OpenIslandHooks/main.swift`](../Sources/OpenIslandHooks/main.swift)
+**Entry point**: [`Sources/AsuraNotchHooks/main.swift`](../Sources/AsuraNotchHooks/main.swift)
 
 ---
 
 ## Codex Hooks (`--source codex`)
 
 **Payload type**: `CodexHookPayload`
-**Source**: [`Sources/OpenIslandCore/CodexHooks.swift`](../Sources/OpenIslandCore/CodexHooks.swift)
+**Source**: [`Sources/AsuraNotchCore/CodexHooks.swift`](../Sources/AsuraNotchCore/CodexHooks.swift)
 
 ### Events
 
@@ -50,11 +50,11 @@ This is meant for per-process launches. Do not set it globally unless you want O
 
 ### Default managed installation
 
-The managed Codex hook installer (`CodexHookInstaller`) installs `SessionStart`, `UserPromptSubmit`, `PermissionRequest`, and `Stop` by default. This keeps the lifecycle hooks low-noise while still allowing OpenIsland to broker Codex's first-class approval requests. Per-command `PreToolUse` / `PostToolUse` hooks remain opt-in because they can add terminal log noise.
+The managed Codex hook installer (`CodexHookInstaller`) installs `SessionStart`, `UserPromptSubmit`, `PermissionRequest`, and `Stop` by default. This keeps the lifecycle hooks low-noise while still allowing AsuraNotch to broker Codex's first-class approval requests. Per-command `PreToolUse` / `PostToolUse` hooks remain opt-in because they can add terminal log noise.
 
 The installer chooses the Codex hook feature flag that the local Codex CLI advertises. Newer Codex builds use `[features].hooks = true`; older builds use the legacy `[features].codex_hooks = true`. Status checks recognize both keys, and managed installs migrate between them when the local Codex version changes.
 
-After hooks are installed or changed, Codex may require a manual trust review before running them. Open `/hooks` inside Codex CLI and approve the expected Open Island hook entries. This approval gate belongs to Codex and is not bypassed by Open Island.
+After hooks are installed or changed, Codex may require a manual trust review before running them. Open `/hooks` inside Codex CLI and approve the expected Asura Notch hook entries. This approval gate belongs to Codex and is not bypassed by Asura Notch.
 
 The `CodexHookPayload` model and `BridgeServer` can parse richer events (`PreToolUse`, `PostToolUse`) when they are present in the hook payload, and will surface them in the UI if received. However, these per-tool lifecycle events are **not** installed by the managed installer and must be configured manually if desired.
 
@@ -115,7 +115,7 @@ so upgrading also repairs cached context-only prompts.
 The app can block a command by writing this to stdout:
 
 ```json
-{"decision": "block", "reason": "Blocked by Open Island"}
+{"decision": "block", "reason": "Blocked by Asura Notch"}
 ```
 
 #### `PermissionRequest`
@@ -158,7 +158,7 @@ All other Codex events require no stdout response.
 ## Claude Code Hooks (`--source claude`)
 
 **Payload type**: `ClaudeHookPayload`
-**Source**: [`Sources/OpenIslandCore/ClaudeHooks.swift`](../Sources/OpenIslandCore/ClaudeHooks.swift)
+**Source**: [`Sources/AsuraNotchCore/ClaudeHooks.swift`](../Sources/AsuraNotchCore/ClaudeHooks.swift)
 
 ### Events
 
@@ -280,11 +280,11 @@ Setting `interrupt: true` terminates the current agent turn immediately.
 ## Gemini CLI Hooks (`--source gemini`)
 
 **Payload type**: `GeminiHookPayload`
-**Source**: [`Sources/OpenIslandCore/GeminiHooks.swift`](../Sources/OpenIslandCore/GeminiHooks.swift)
+**Source**: [`Sources/AsuraNotchCore/GeminiHooks.swift`](../Sources/AsuraNotchCore/GeminiHooks.swift)
 
 ### Events
 
-| `hook_event_name` | When it fires | Current OpenIsland behavior |
+| `hook_event_name` | When it fires | Current AsuraNotch behavior |
 |---|---|---|
 | `SessionStart` | Session starts or resumes | Creates or restores the Gemini session, title, jump target, and transcript metadata |
 | `BeforeAgent` | Gemini starts handling a prompt / turn | Marks the session running, updates prompt text, refreshes terminal metadata |
@@ -316,7 +316,7 @@ Setting `interrupt: true` terminates the current agent turn immediately.
 
 ### Current feature coverage
 
-- Session lifecycle ingestion for Gemini CLI via `OpenIslandHooks --source gemini`
+- Session lifecycle ingestion for Gemini CLI via `AsuraNotchHooks --source gemini`
 - Session list and island visibility updates from Gemini hook events
 - Prompt / response metadata capture for completion cards and session details
 - Terminal jump metadata enrichment for Terminal.app, iTerm2, Ghostty, and other supported terminals
@@ -324,8 +324,8 @@ Setting `interrupt: true` terminates the current agent turn immediately.
 
 ### Current limitations
 
-- Gemini hooks are currently treated as fire-and-forget. OpenIsland does not send Gemini-specific approval or modification directives back to stdout.
-- Gemini hook payloads sometimes include a duplicated copy of the final response body, often with whitespace-only differences. OpenIsland applies a best-effort compatibility pass before rendering completion content, but the result is not guaranteed to be perfect for every response shape.
+- Gemini hooks are currently treated as fire-and-forget. AsuraNotch does not send Gemini-specific approval or modification directives back to stdout.
+- Gemini hook payloads sometimes include a duplicated copy of the final response body, often with whitespace-only differences. AsuraNotch applies a best-effort compatibility pass before rendering completion content, but the result is not guaranteed to be perfect for every response shape.
 - Gemini support is currently limited to the hook events and UI/session behaviors listed above. It does not yet match the richer permission / interaction flows available for Claude Code or OpenCode.
 
 ---
@@ -333,13 +333,13 @@ Setting `interrupt: true` terminates the current agent turn immediately.
 ## Antigravity Hooks (`--source antigravity`)
 
 **Payload type**: `AntigravityHookPayload`
-**Sources**: [`Sources/OpenIslandCore/AntigravityHooks.swift`](../Sources/OpenIslandCore/AntigravityHooks.swift), [`Sources/OpenIslandCore/AntigravityHookInstallationManager.swift`](../Sources/OpenIslandCore/AntigravityHookInstallationManager.swift), [`Sources/OpenIslandCore/AntigravityReplyReader.swift`](../Sources/OpenIslandCore/AntigravityReplyReader.swift)
+**Sources**: [`Sources/AsuraNotchCore/AntigravityHooks.swift`](../Sources/AsuraNotchCore/AntigravityHooks.swift), [`Sources/AsuraNotchCore/AntigravityHookInstallationManager.swift`](../Sources/AsuraNotchCore/AntigravityHookInstallationManager.swift), [`Sources/AsuraNotchCore/AntigravityReplyReader.swift`](../Sources/AsuraNotchCore/AntigravityReplyReader.swift)
 
-Google Antigravity loads global named hook definitions from `~/.gemini/config/hooks.json` across all three runtime surfaces — **Antigravity Desktop App** (`~/.gemini/antigravity`), **Antigravity CLI (`agy`)** (`~/.gemini/antigravity-cli`), and **Antigravity IDE** (`~/.gemini/antigravity-ide`). Open Island manages a single top-level key named `"open-island-antigravity"`, backs up `hooks.json` before modifying it, preserves all other user hook definitions, and refuses to rewrite HuJSON files that contain comments or trailing commas.
+Google Antigravity loads global named hook definitions from `~/.gemini/config/hooks.json` across all three runtime surfaces — **Antigravity Desktop App** (`~/.gemini/antigravity`), **Antigravity CLI (`agy`)** (`~/.gemini/antigravity-cli`), and **Antigravity IDE** (`~/.gemini/antigravity-ide`). Asura Notch manages a single top-level key named `"asura-notch-antigravity"`, backs up `hooks.json` before modifying it, preserves all other user hook definitions, and refuses to rewrite HuJSON files that contain comments or trailing commas.
 
 ### Events (managed install)
 
-| Event | Matcher | Stdout pass-through | Current OpenIsland behavior |
+| Event | Matcher | Stdout pass-through | Current AsuraNotch behavior |
 |---|---|---|---|
 | `SessionStart` | — (flat) | `{}` | Creates or re-opens the Antigravity session with workspace, surface, and jump target |
 | `PreInvocation` | — (flat) | `{}` | Marks the turn running, records the latest prompt (unwrapping `<USER_REQUEST>` if present), model name, and `initialNumSteps` for reply correlation |
@@ -351,7 +351,7 @@ Google Antigravity loads global named hook definitions from `~/.gemini/config/ho
 
 ### Surface detection & jump-back
 
-Open Island identifies the surface from `transcriptPath` / `artifactDirectoryPath` (falling back to `ANTIGRAVITY_APP_DATA_DIR`, bundle identifier `com.google.antigravity` / `com.google.antigravity.ide`, or terminal environment variables):
+Asura Notch identifies the surface from `transcriptPath` / `artifactDirectoryPath` (falling back to `ANTIGRAVITY_APP_DATA_DIR`, bundle identifier `com.google.antigravity` / `com.google.antigravity.ide`, or terminal environment variables):
 
 - **Desktop (`Antigravity.app`)**: Skips AppleScript terminal probing for minimal latency; clicking a session activates `com.google.antigravity`.
 - **CLI (`agy`)**: Enriches terminal app, TTY, session ID, title, and `tmux` target so clicking returns to the originating terminal/pane.
@@ -365,14 +365,14 @@ Recent sessions are persisted in `antigravity-session-registry.json` for 24-hour
 
 ### Fail-open stdout contract
 
-`OpenIslandHooks --source antigravity --event <Event>` always emits a valid pass-through JSON object on stdout — including when Open Island is not running, the local socket times out (1.5 s client cap inside a 5 s hook timeout), decoding fails, or `OPEN_ISLAND_SKIP_HOOKS=1` is set — so Antigravity continues normally without reporting a hook error.
+`AsuraNotchHooks --source antigravity --event <Event>` always emits a valid pass-through JSON object on stdout — including when Asura Notch is not running, the local socket times out (1.5 s client cap inside a 5 s hook timeout), decoding fails, or `ASURA_NOTCH_SKIP_HOOKS=1` is set — so Antigravity continues normally without reporting a hook error.
 
 ### Install / uninstall
 
 ```bash
-swift run OpenIslandSetup installAntigravity
-swift run OpenIslandSetup statusAntigravity
-swift run OpenIslandSetup uninstallAntigravity
+swift run AsuraNotchSetup installAntigravity
+swift run AsuraNotchSetup statusAntigravity
+swift run AsuraNotchSetup uninstallAntigravity
 ```
 
 Or use **Settings → Setup → Antigravity** in the app.
@@ -383,18 +383,18 @@ Or use **Settings → Setup → Antigravity** in the app.
 
 **Payload type**: `PiHookPayload`
 
-**Sources**: [`Sources/OpenIslandCore/PiHooks.swift`](../Sources/OpenIslandCore/PiHooks.swift), [`Sources/OpenIslandApp/Resources/open-island-pi.ts`](../Sources/OpenIslandApp/Resources/open-island-pi.ts)
+**Sources**: [`Sources/AsuraNotchCore/PiHooks.swift`](../Sources/AsuraNotchCore/PiHooks.swift), [`Sources/AsuraNotchApp/Resources/asura-notch-pi.ts`](../Sources/AsuraNotchApp/Resources/asura-notch-pi.ts)
 
-Open Island installs one bundled extension per runtime:
+Asura Notch installs one bundled extension per runtime:
 
-- Pi: `~/.pi/agent/extensions/open-island.ts`
-- Oh My Pi: `~/.omp/agent/extensions/open-island.ts`
+- Pi: `~/.pi/agent/extensions/asura-notch.ts`
+- Oh My Pi: `~/.omp/agent/extensions/asura-notch.ts`
 
-The setup UI installs, refreshes, reveals, and uninstalls each extension independently. The installer writes only `open-island.ts` plus its Open Island ownership manifest; uninstall leaves other user extensions untouched.
+The setup UI installs, refreshes, reveals, and uninstalls each extension independently. The installer writes only `asura-notch.ts` plus its Asura Notch ownership manifest; uninstall leaves other user extensions untouched.
 
 ### Event coverage
 
-| Open Island event | Pi event | Oh My Pi event | Behavior |
+| Asura Notch event | Pi event | Oh My Pi event | Behavior |
 |---|---|---|---|
 | `SessionStart` | `session_start` | `session_start` | Creates the typed Pi/OMP session with model, transcript, working-directory, and terminal metadata |
 | `UserPromptSubmit` | `before_agent_start` | `before_agent_start` | Updates the latest user prompt and marks the session running |
@@ -404,11 +404,11 @@ The setup UI installs, refreshes, reveals, and uninstalls each extension indepen
 | `Heartbeat` | 15-second session timer | 15-second session timer | Refreshes only per-session liveness; it does not change turn phase, summary, tool, or message metadata |
 | `SessionEnd` | `session_shutdown` | `session_shutdown` | Ends the tracked session immediately; reload shutdowns stop the timer without ending the session |
 
-Jump-back metadata (terminal app, terminal session ID, TTY) is read from the agent process environment at event time; the extension does not forward terminal variables into child shell commands. When a prompt starts it sets `OPEN_ISLAND_ACTIVE=1` in the agent process environment, so commands the agent spawns can tell that Open Island is tracking the session. If the socket is unavailable, connection errors are ignored and agent execution continues. Pi and Oh My Pi liveness is keyed by `session_id`: heartbeat keeps or restores that specific session, a 45-second heartbeat timeout hides it after an abnormal exit, and generic process polling does not keep Pi/OMP sessions alive.
+Jump-back metadata (terminal app, terminal session ID, TTY) is read from the agent process environment at event time; the extension does not forward terminal variables into child shell commands. When a prompt starts it sets `ASURA_NOTCH_ACTIVE=1` in the agent process environment, so commands the agent spawns can tell that Asura Notch is tracking the session. If the socket is unavailable, connection errors are ignored and agent execution continues. Pi and Oh My Pi liveness is keyed by `session_id`: heartbeat keeps or restores that specific session, a 45-second heartbeat timeout hides it after an abnormal exit, and generic process polling does not keep Pi/OMP sessions alive.
 
 ### Current limitations
 
-- Pi and Oh My Pi extension events are fire-and-forget. Open Island does not block, approve, deny, or rewrite tool calls through these integrations.
+- Pi and Oh My Pi extension events are fire-and-forget. Asura Notch does not block, approve, deny, or rewrite tool calls through these integrations.
 - Runtime event objects are intentionally decoded defensively because Pi and Oh My Pi expose overlapping lifecycle concepts with some different event names.
 
 ---
@@ -432,15 +432,15 @@ Jump-back metadata (terminal app, terminal session ID, TTY) is read from the age
 ## Grok Build Hooks (`--source grok`)
 
 **Payload type**: `GrokHookPayload`
-**Source**: [`Sources/OpenIslandCore/GrokHooks.swift`](../Sources/OpenIslandCore/GrokHooks.swift)
+**Source**: [`Sources/AsuraNotchCore/GrokHooks.swift`](../Sources/AsuraNotchCore/GrokHooks.swift)
 
-Grok Build (Grok CLI / Grok TUI) discovers hooks from `~/.grok/hooks/*.json`. Open Island writes a dedicated managed file at `~/.grok/hooks/open-island.json`.
+Grok Build (Grok CLI / Grok TUI) discovers hooks from `~/.grok/hooks/*.json`. Asura Notch writes a dedicated managed file at `~/.grok/hooks/asura-notch.json`.
 
 ### Events (managed install)
 
-All of the following are registered in `~/.grok/hooks/open-island.json` by the managed installer:
+All of the following are registered in `~/.grok/hooks/asura-notch.json` by the managed installer:
 
-| Event | Matcher | Current OpenIsland behavior |
+| Event | Matcher | Current AsuraNotch behavior |
 |---|---|---|
 | `SessionStart` | — | Creates / re-opens the Grok session, title, and jump target |
 | `SessionEnd` | — | Marks the hook-managed session ended (`isSessionEnd`) |
@@ -456,12 +456,12 @@ All of the following are registered in `~/.grok/hooks/open-island.json` by the m
 | `PermissionDenied` | — | Activity update; session stays running. Fires for both a user **Reject** (a `StopCancelled` with `permission_rejected` follows and settles the turn) and a configured **PolicyDeny** rule (the model is told the tool was skipped and keeps working) |
 | `PreCompact` / `PostCompact` | — | Activity updates |
 
-Managed status is **healthy only when every event above** is present with an Open Island Grok command. A Vibe Island-only command does **not** count as installed.
+Managed status is **healthy only when every event above** is present with an Asura Notch Grok command. An Open Island-only command does **not** count as installed.
 
 ### Lifecycle / liveness notes
 
 - Non-`SessionStart` events on an **already ended** session are acknowledged and ignored (no resurrection).
-- Process discovery cannot recover Grok session UUIDs. While a `grok` process is alive, Open Island keeps non-ended Grok sessions in the process-alive set (TTY/CWD match when unique; otherwise a conservative “any Grok process” fallback similar to Kimi). Explicit `SessionEnd` still ends the session.
+- Process discovery cannot recover Grok session UUIDs. While a `grok` process is alive, Asura Notch keeps non-ended Grok sessions in the process-alive set (TTY/CWD match when unique; otherwise a conservative “any Grok process” fallback similar to Kimi). Explicit `SessionEnd` still ends the session.
 
 ### Wire format notes
 
@@ -470,26 +470,26 @@ Managed status is **healthy only when every event above** is present with an Ope
 - Envelopes may carry `promptId`; it is decoded as `promptID` but not acted on yet (reserved for ignoring stale-prompt reports).
 - `StopCancelled` carries `reason` (`user_interrupt`, `permission_rejected`, `permission_cancelled`, `max_turns`, `no_progress`, `unknown`), `cancelledBy` (`user` / `runtime` / `unknown`) and optional `cancelTrigger` / `reasonDetails` / `lastAssistantMessage`.
 - PreToolUse decision format (not used by the managed install yet): `{"decision":"allow"}` / `{"decision":"deny","reason":"..."}`.
-- Sessions also land under `~/.grok/sessions/<url-encoded-cwd>/<session-id>/` for offline discovery (not yet scanned by Open Island).
+- Sessions also land under `~/.grok/sessions/<url-encoded-cwd>/<session-id>/` for offline discovery (not yet scanned by Asura Notch).
 
 ### Install / uninstall
 
 ```bash
-swift run OpenIslandSetup installGrok
-swift run OpenIslandSetup statusGrok
-swift run OpenIslandSetup uninstallGrok
+swift run AsuraNotchSetup installGrok
+swift run AsuraNotchSetup statusGrok
+swift run AsuraNotchSetup uninstallGrok
 ```
 
 Or use **Settings → Setup → Grok Build** in the app.
 
-> If commercial Vibe Island is also installed, both may write under `~/.grok/hooks/`. Prefer one controller at a time.
+> If Open Island is also installed, both may write under `~/.grok/hooks/`. Prefer one controller at a time.
 
 ---
 
 ## ZCode Hooks (`--source zcode`)
 
 **Payload type**: `ClaudeHookPayload` (shared with Claude Code)
-**Source**: [`Sources/OpenIslandCore/ZCodeHookInstaller.swift`](../Sources/OpenIslandCore/ZCodeHookInstaller.swift)
+**Source**: [`Sources/AsuraNotchCore/ZCodeHookInstaller.swift`](../Sources/AsuraNotchCore/ZCodeHookInstaller.swift)
 
 ZCode (ZCode Desktop, `ZCode.app`) reads configuration-file hooks from the top-level `hooks` block of `~/.zcode/cli/config.json`, shaped as `{ enabled?, events: { <Event>: [group] } }`. Configuration-file hooks are **disabled by default**; the managed installer sets `hooks.enabled: true` alongside its event registrations.
 
@@ -499,7 +499,7 @@ ZCode's hook payloads are Claude Code compatible on stdin (snake_case `hook_even
 
 The managed v1 install is intentionally low-noise — the Codex lifecycle set minus `PermissionRequest`:
 
-| Event | Matcher | Current OpenIsland behavior |
+| Event | Matcher | Current AsuraNotch behavior |
 |---|---|---|
 | `SessionStart` | — | Creates / re-opens the ZCode session, title, and jump target |
 | `UserPromptSubmit` | — | Updates the session prompt / activity |
@@ -510,18 +510,18 @@ ZCode additionally supports blocking events (`PreToolUse`, `PermissionRequest`, 
 ### Lifecycle / liveness notes
 
 - ZCode is an Electron desktop app: all sessions share one `ZCode.app` process. Process discovery matches the app process (and its embedded engine at `…/ZCode.app/Contents/Resources/glm/zcode.cjs`) and reports a single snapshot; per-session liveness is hook-driven.
-- While any zcode process is alive, Open Island keeps tracked ZCode sessions in the process-alive set (same conservative fallback as Kimi).
-- `transcript_path` in ZCode payloads points at a hook-runtime temporary file that is deleted after the hook completes; Open Island does not depend on it.
+- While any zcode process is alive, Asura Notch keeps tracked ZCode sessions in the process-alive set (same conservative fallback as Kimi).
+- `transcript_path` in ZCode payloads points at a hook-runtime temporary file that is deleted after the hook completes; Asura Notch does not depend on it.
 ## Hermes Agent Hooks (`--source hermes`)
 
 **Payload type**: `HermesHookPayload`
-**Source**: [`Sources/OpenIslandCore/HermesHooks.swift`](../Sources/OpenIslandCore/HermesHooks.swift)
+**Source**: [`Sources/AsuraNotchCore/HermesHooks.swift`](../Sources/AsuraNotchCore/HermesHooks.swift)
 
-Hermes Agent discovers shell hooks from the `hooks:` block in `~/.hermes/config.yaml` and runs each entry via `shlex.split` with `shell=False`, piping a JSON payload to stdin. Open Island appends one entry per managed event; user-authored hooks (for example a `post_tool_call` regression script) are preserved verbatim.
+Hermes Agent discovers shell hooks from the `hooks:` block in `~/.hermes/config.yaml` and runs each entry via `shlex.split` with `shell=False`, piping a JSON payload to stdin. Asura Notch appends one entry per managed event; user-authored hooks (for example a `post_tool_call` regression script) are preserved verbatim.
 
 ### Events (managed install)
 
-| Event | Current OpenIsland behavior |
+| Event | Current AsuraNotch behavior |
 |---|---|
 | `on_session_start` | Creates or re-opens the Hermes session with model/platform metadata |
 | `post_llm_call` | Turn completion: marks the session completed and emits a completion card with the last user message and assistant response |
@@ -545,7 +545,7 @@ Hermes Agent discovers shell hooks from the `hooks:` block in `~/.hermes/config.
 
 ### Wire format notes
 
-- Hermes runs hooks with `shlex.split` + `shell=False`, so the managed command is quoted in two layers: the binary path takes a shell single quote (`'…/OpenIslandHooks'`), and the whole entry is wrapped in a YAML single-quoted scalar — `command: '''…/OpenIslandHooks'' --source hermes'`. After YAML decoding, `shlex.split` yields the binary as `argv[0]` and `--source hermes` as separate arguments; paths containing spaces or apostrophes survive both layers.
+- Hermes runs hooks with `shlex.split` + `shell=False`, so the managed command is quoted in two layers: the binary path takes a shell single quote (`'…/AsuraNotchHooks'`), and the whole entry is wrapped in a YAML single-quoted scalar — `command: '''…/AsuraNotchHooks'' --source hermes'`. After YAML decoding, `shlex.split` yields the binary as `argv[0]` and `--source hermes` as separate arguments; paths containing spaces or apostrophes survive both layers.
 - Hooks are fire-and-forget: the CLI never writes to stdout (any stdout would be parsed as a directive response). Hook failures log to stderr and fail open.
 - Because every managed event fires on both CLI and gateway sessions, the bridge timeout is the standard 45 s; there is no blocking/interactive path.
 
@@ -557,20 +557,20 @@ Hermes Agent discovers shell hooks from the `hooks:` block in `~/.hermes/config.
 ### Install / uninstall
 
 ```bash
-swift run OpenIslandSetup installZcode
-swift run OpenIslandSetup statusZcode
-swift run OpenIslandSetup uninstallZcode
+swift run AsuraNotchSetup installZcode
+swift run AsuraNotchSetup statusZcode
+swift run AsuraNotchSetup uninstallZcode
 ```
 
 Or use **Settings → Setup → ZCode** in the app. Uninstall removes managed event entries (and `hooks.enabled` when nothing else remains) while preserving user-authored hook groups in the same file.
-swift run OpenIslandSetup installHermes    # write hooks block into ~/.hermes/config.yaml
-swift run OpenIslandSetup statusHermes     # report whether managed hooks are present
-swift run OpenIslandSetup uninstallHermes  # remove managed entries, preserve user-authored hooks
+swift run AsuraNotchSetup installHermes    # write hooks block into ~/.hermes/config.yaml
+swift run AsuraNotchSetup statusHermes     # report whether managed hooks are present
+swift run AsuraNotchSetup uninstallHermes  # remove managed entries, preserve user-authored hooks
 ```
 
 Or use **Settings → Setup → Hermes** in the app.
 
-> After install, Hermes asks for first-use consent per `(event, command)` pair; approve once (or set `hooks_auto_accept: true`, which Open Island does not change). The status hint in the notch disappears once the managed hooks block is detected in `~/.hermes/config.yaml`.
+> After install, Hermes asks for first-use consent per `(event, command)` pair; approve once (or set `hooks_auto_accept: true`, which Asura Notch does not change). The status hint in the notch disappears once the managed hooks block is detected in `~/.hermes/config.yaml`.
 
 ---
 
@@ -596,19 +596,19 @@ For iTerm, Terminal, and Ghostty the process additionally runs an AppleScript qu
 
 | File | Responsibility |
 |---|---|
-| [`Sources/OpenIslandHooks/OpenIslandHooksCLI.swift`](../Sources/OpenIslandHooks/OpenIslandHooksCLI.swift) | Hook CLI entry point — routes to Codex, Claude, Gemini, Grok, … |
-| [`Sources/OpenIslandCore/CodexHooks.swift`](../Sources/OpenIslandCore/CodexHooks.swift) | Codex payload model, output encoder, terminal detection |
-| [`Sources/OpenIslandCore/ClaudeHooks.swift`](../Sources/OpenIslandCore/ClaudeHooks.swift) | Claude Code payload model, directive types, output encoder |
-| [`Sources/OpenIslandCore/GeminiHooks.swift`](../Sources/OpenIslandCore/GeminiHooks.swift) | Gemini CLI payload model, terminal detection, metadata helpers |
-| [`Sources/OpenIslandCore/AntigravityHooks.swift`](../Sources/OpenIslandCore/AntigravityHooks.swift) | Antigravity payload model (Desktop / CLI / IDE), surface detection, `ask_question` HITL card |
-| [`Sources/OpenIslandCore/AntigravityHookInstallationManager.swift`](../Sources/OpenIslandCore/AntigravityHookInstallationManager.swift) | Manages `"open-island-antigravity"` inside `~/.gemini/config/hooks.json` |
-| [`Sources/OpenIslandCore/AntigravityReplyReader.swift`](../Sources/OpenIslandCore/AntigravityReplyReader.swift) | Bounded, symlink-safe tail reader and turn correlator for Antigravity transcripts |
-| [`Sources/OpenIslandCore/AntigravitySessionRegistry.swift`](../Sources/OpenIslandCore/AntigravitySessionRegistry.swift) | Persists recent Antigravity sessions for 24-hour restart recovery |
-| [`Sources/OpenIslandCore/GrokHooks.swift`](../Sources/OpenIslandCore/GrokHooks.swift) | Grok Build payload model, terminal detection, lifecycle summaries |
-| [`Sources/OpenIslandCore/GrokHookInstaller.swift`](../Sources/OpenIslandCore/GrokHookInstaller.swift) | Writes `~/.grok/hooks/open-island.json` |
-| [`Sources/OpenIslandCore/PiHooks.swift`](../Sources/OpenIslandCore/PiHooks.swift) | Pi/OMP payload model and session metadata helpers |
-| [`Sources/OpenIslandCore/PiExtensionInstallationManager.swift`](../Sources/OpenIslandCore/PiExtensionInstallationManager.swift) | Installs and removes the runtime-specific TypeScript extension |
-| [`Sources/OpenIslandCore/PiSessionRegistry.swift`](../Sources/OpenIslandCore/PiSessionRegistry.swift) | Persists recent Pi and OMP sessions |
-| [`Sources/OpenIslandApp/Resources/open-island-pi.ts`](../Sources/OpenIslandApp/Resources/open-island-pi.ts) | Shared Pi/OMP runtime extension |
-| [`Sources/OpenIslandCore/BridgeServer.swift`](../Sources/OpenIslandCore/BridgeServer.swift) | Unix socket server — handles incoming hook payloads |
-| [`Sources/OpenIslandCore/BridgeTransport.swift`](../Sources/OpenIslandCore/BridgeTransport.swift) | Protocol codec and envelope types |
+| [`Sources/AsuraNotchHooks/AsuraNotchHooksCLI.swift`](../Sources/AsuraNotchHooks/AsuraNotchHooksCLI.swift) | Hook CLI entry point — routes to Codex, Claude, Gemini, Grok, … |
+| [`Sources/AsuraNotchCore/CodexHooks.swift`](../Sources/AsuraNotchCore/CodexHooks.swift) | Codex payload model, output encoder, terminal detection |
+| [`Sources/AsuraNotchCore/ClaudeHooks.swift`](../Sources/AsuraNotchCore/ClaudeHooks.swift) | Claude Code payload model, directive types, output encoder |
+| [`Sources/AsuraNotchCore/GeminiHooks.swift`](../Sources/AsuraNotchCore/GeminiHooks.swift) | Gemini CLI payload model, terminal detection, metadata helpers |
+| [`Sources/AsuraNotchCore/AntigravityHooks.swift`](../Sources/AsuraNotchCore/AntigravityHooks.swift) | Antigravity payload model (Desktop / CLI / IDE), surface detection, `ask_question` HITL card |
+| [`Sources/AsuraNotchCore/AntigravityHookInstallationManager.swift`](../Sources/AsuraNotchCore/AntigravityHookInstallationManager.swift) | Manages `"asura-notch-antigravity"` inside `~/.gemini/config/hooks.json` |
+| [`Sources/AsuraNotchCore/AntigravityReplyReader.swift`](../Sources/AsuraNotchCore/AntigravityReplyReader.swift) | Bounded, symlink-safe tail reader and turn correlator for Antigravity transcripts |
+| [`Sources/AsuraNotchCore/AntigravitySessionRegistry.swift`](../Sources/AsuraNotchCore/AntigravitySessionRegistry.swift) | Persists recent Antigravity sessions for 24-hour restart recovery |
+| [`Sources/AsuraNotchCore/GrokHooks.swift`](../Sources/AsuraNotchCore/GrokHooks.swift) | Grok Build payload model, terminal detection, lifecycle summaries |
+| [`Sources/AsuraNotchCore/GrokHookInstaller.swift`](../Sources/AsuraNotchCore/GrokHookInstaller.swift) | Writes `~/.grok/hooks/asura-notch.json` |
+| [`Sources/AsuraNotchCore/PiHooks.swift`](../Sources/AsuraNotchCore/PiHooks.swift) | Pi/OMP payload model and session metadata helpers |
+| [`Sources/AsuraNotchCore/PiExtensionInstallationManager.swift`](../Sources/AsuraNotchCore/PiExtensionInstallationManager.swift) | Installs and removes the runtime-specific TypeScript extension |
+| [`Sources/AsuraNotchCore/PiSessionRegistry.swift`](../Sources/AsuraNotchCore/PiSessionRegistry.swift) | Persists recent Pi and OMP sessions |
+| [`Sources/AsuraNotchApp/Resources/asura-notch-pi.ts`](../Sources/AsuraNotchApp/Resources/asura-notch-pi.ts) | Shared Pi/OMP runtime extension |
+| [`Sources/AsuraNotchCore/BridgeServer.swift`](../Sources/AsuraNotchCore/BridgeServer.swift) | Unix socket server — handles incoming hook payloads |
+| [`Sources/AsuraNotchCore/BridgeTransport.swift`](../Sources/AsuraNotchCore/BridgeTransport.swift) | Protocol codec and envelope types |
