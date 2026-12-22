@@ -108,8 +108,6 @@
 "settings.appearance.preview.replyAvailable" = "可繼續回覆";
 "settings.appearance.preview.promptSummarizeDesignBundle" = "你：總結設計包";
 "settings.appearance.preview.completedEarlier" = "稍早已完成";
-"settings.appearance.preview.permissionBody" = "$ npm run build";
-"settings.appearance.preview.pickOrTypeAnswer" = "選擇或輸入回答";
 
 /* Settings - Display */
 "settings.display.monitor" = "顯示器";
@@ -171,11 +169,8 @@
 
 /* Island Panel - Session List */
 "island.sessionList.title" = "會話";
-"island.sessionOverview.total" = "總計";
 "island.sessionOverview.waiting" = "等待";
-"island.sessionOverview.waitingCompact" = "待";
 "island.sessionOverview.running" = "執行";
-"island.sessionOverview.runningCompact" = "跑";
 "island.sessionOverview.done" = "完成";
 "island.sessionOverview.idle" = "閒置";
 "island.section.sessions" = "會話";
@@ -321,11 +316,10 @@
 "extras.focus.startHelp" = "開始專注計時";
 "extras.focus.stopHelp" = "停止計時";
 "extras.meeting.in" = "%d 分鐘後";
-"extras.recap.today" = "今天";
 "extras.meeting.none" = "今天沒有更多會議";
 "extras.allow" = "允許";
 "extras.allow.calendar" = "允許取用行事曆";
-"extras.recap.line" = "完成 %d 個 · %@";
+"extras.recap.done" = "今日完成 %d 項";
 "extras.recap.help" = "今天完成的任務及其執行時間";
 "extras.todo.title" = "待辦";
 "extras.todo.open" = "打開提醒事項";

@@ -36,7 +36,7 @@ struct V6RightSlotView: View {
         switch content {
         case .count(let n):
             Text("×\(n)")
-                .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                .font(.system(size: 11, weight: .semibold).monospacedDigit())
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(V6Palette.paper.opacity(0.72))
@@ -45,7 +45,7 @@ struct V6RightSlotView: View {
         case .usage(let percent):
             VStack(spacing: 3) {
                 Text("\(percent)%")
-                    .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 11, weight: .bold).monospacedDigit())
                     .foregroundStyle(V6Palette.paper.opacity(0.9))
                 Capsule()
                     .fill(.white.opacity(0.18))
@@ -169,14 +169,15 @@ private struct AgentsGridTileView: View {
                     .fill(color.opacity(0.22))
                     .frame(width: size, height: size)
             case .waiting:
-                AgentsGridWaitingTile(color: color, size: size, radius: radius)
+                PulsingTile(color: color, radius: radius)
+                    .frame(width: size, height: size)
             }
         case .overflow(let n):
             ZStack {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(V6Palette.paper.opacity(0.14))
                 Text("+\(n)")
-                    .font(.system(size: max(5, size * 0.55), weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: max(5, size * 0.55), weight: .bold).monospacedDigit())
                     .foregroundStyle(V6Palette.paper)
             }
             .frame(width: size, height: size)
@@ -184,22 +185,45 @@ private struct AgentsGridTileView: View {
     }
 }
 
-private struct AgentsGridWaitingTile: View {
+/// Pulses with Core Animation: an endless SwiftUI animation would redraw the
+/// whole window on every screen refresh.
+private struct PulsingTile: NSViewRepresentable {
     let color: Color
-    let size: CGFloat
     let radius: CGFloat
-    @State private var pulse = false
 
-    var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(color)
-            .frame(width: size, height: size)
-            .opacity(pulse ? 1.0 : 0.35)
-            .onAppear {
-                withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) {
-                    pulse = true
-                }
-            }
+    func makeNSView(context: Context) -> TileView { TileView() }
+
+    func updateNSView(_ nsView: TileView, context: Context) {
+        nsView.layer?.backgroundColor = NSColor(color).cgColor
+        nsView.layer?.cornerRadius = radius
+    }
+
+    final class TileView: NSView {
+        override init(frame frameRect: NSRect) {
+            super.init(frame: frameRect)
+            wantsLayer = true
+            layer?.cornerCurve = .continuous
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            let pulse = CABasicAnimation(keyPath: "opacity")
+            pulse.fromValue = 0.35
+            pulse.toValue = 1
+            pulse.duration = 0.7
+            pulse.autoreverses = true
+            pulse.repeatCount = .infinity
+            pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            pulse.isRemovedOnCompletion = false
+            pulse.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 24)
+            layer?.add(pulse, forKey: "pulse")
+        }
     }
 }
 
@@ -210,7 +234,7 @@ struct V6CenterLabelView: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 11.5, weight: .medium, design: .rounded).monospacedDigit())
+            .font(.system(size: 11.5, weight: .medium).monospacedDigit())
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(V6Palette.paper)
@@ -388,7 +412,6 @@ struct NotchPreviewPill: View {
     let physicalNotchWidth: CGFloat
     var background: Color = V6Palette.ink
     var showsAsura = false
-    let now: Date
 
     var body: some View {
         V6ClosedPill(

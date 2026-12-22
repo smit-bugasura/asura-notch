@@ -127,7 +127,7 @@ struct SettingsView: View {
             HStack(spacing: 10) {
                 AsuraView(mood: .hello, style: .face, size: 40, animated: model.asura.isAnimated)
                 Text(lang.t("app.name"))
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .font(.system(size: 16, weight: .bold))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
@@ -1234,7 +1234,7 @@ struct RemoteConnectionSection: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text(number)
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 16, height: 16)
                     .background(Circle().fill(.blue.opacity(0.7)))

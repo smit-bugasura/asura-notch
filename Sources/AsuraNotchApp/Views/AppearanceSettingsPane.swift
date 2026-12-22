@@ -80,19 +80,15 @@ struct AppearanceSettingsPane: View {
                 Image(systemName: icon)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(selected ? V6Palette.paper : V6Palette.paper.opacity(0.55))
-                    .frame(width: 34, height: 34)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.white.opacity(selected ? 0.11 : 0.05))
-                    )
+                    .frame(width: 34)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(V6Palette.paper.opacity(0.94))
+                        .foregroundStyle(.white)
                     Text(note)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(V6Palette.paper.opacity(0.42))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(2)
                 }
 
@@ -106,14 +102,9 @@ struct AppearanceSettingsPane: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.white.opacity(selected ? 0.075 : 0.025))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(selected ? V6Palette.paper.opacity(0.86) : Color.white.opacity(0.08), lineWidth: selected ? 1.5 : 1)
-            )
+            .background(.white.opacity(selected ? 0.1 : 0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(selected ? 0.85 : 0), lineWidth: 1.5))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -173,18 +164,15 @@ struct AppearanceSettingsPane: View {
                     .frame(width: physicalNotchW, height: pillHeight)
             }
 
-            TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                NotchPreviewPill(
-                    mode: previewMode,
-                    label: previewLabel,
-                    rightSlot: previewRightContent,
-                    layout: previewLayout,
-                    physicalNotchWidth: physicalNotchW,
-                    background: editingPreferences.background.color,
-                    showsAsura: model.asura.isEnabled,
-                    now: context.date
-                )
-            }
+            NotchPreviewPill(
+                mode: previewMode,
+                label: previewLabel,
+                rightSlot: previewRightContent,
+                layout: previewLayout,
+                physicalNotchWidth: physicalNotchW,
+                background: editingPreferences.background.color,
+                showsAsura: model.asura.isEnabled
+            )
         }
         .frame(height: pillHeight)
         .frame(maxWidth: .infinity, alignment: .center)
@@ -270,7 +258,7 @@ struct AppearanceSettingsPane: View {
             rightSlotCard(.usage,  icon: { V6RightSlotView(content: .usage(42)) },
                           title: lang.t("settings.appearance.rightSlot.usage"))
             rightSlotCard(.none,   icon: { Text("—")
-                                      .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
+                                      .font(.system(size: 14, weight: .semibold).monospacedDigit())
                                       .foregroundStyle(V6Palette.paper.opacity(0.5)) },
                           title: lang.t("settings.appearance.rightSlot.none"))
         }
@@ -281,37 +269,11 @@ struct AppearanceSettingsPane: View {
         @ViewBuilder icon: () -> Content,
         title: String
     ) -> some View {
-        let selected = editingPreferences.rightSlot == option
-        return Button {
+        optionCard(selected: editingPreferences.rightSlot == option, title: title) {
             model.updateAppearancePreferences(for: editingProfile) { $0.rightSlot = option }
-        } label: {
-            VStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.white.opacity(0.04))
-                    icon()
-                }
-                .frame(height: 56)
-
-                Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.85))
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.white.opacity(selected ? 0.07 : 0.02))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(
-                        selected ? V6Palette.paper.opacity(0.9) : Color.white.opacity(0.08),
-                        lineWidth: selected ? 1.5 : 1
-                    )
-            )
+        } icon: {
+            icon()
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: - 02 · Center label
@@ -369,47 +331,19 @@ struct AppearanceSettingsPane: View {
     }
 
     private func centerLabelCard(_ option: NotchCenterLabel, sample: String) -> some View {
-        let selected = editingPreferences.centerLabel == option
         let title: String = switch option {
         case .agentAction: lang.t("settings.appearance.centerLabel.agentAction")
         case .sessionName: lang.t("settings.appearance.centerLabel.sessionName")
         case .off:         lang.t("settings.appearance.centerLabel.off")
         }
-        return Button {
+        return optionCard(selected: editingPreferences.centerLabel == option, title: title) {
             model.updateAppearancePreferences(for: editingProfile) { $0.centerLabel = option }
-        } label: {
-            VStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.white.opacity(0.04))
-                    Text(sample)
-                        .font(.system(size: 11.5, weight: .medium, design: .rounded).monospacedDigit())
-                        .foregroundStyle(V6Palette.paper.opacity(option == .off ? 0.4 : 0.9))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .padding(.horizontal, 12)
-                }
-                .frame(height: 56)
-
-                Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.85))
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.white.opacity(selected ? 0.07 : 0.02))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(
-                        selected ? V6Palette.paper.opacity(0.9) : Color.white.opacity(0.08),
-                        lineWidth: selected ? 1.5 : 1
-                    )
-            )
+        } icon: {
+            Text(sample)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(V6Palette.paper.opacity(option == .off ? 0.4 : 0.9))
+                .lineLimit(1)
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: - 02 · Usage
@@ -518,31 +452,21 @@ struct AppearanceSettingsPane: View {
             note: lang.t("settings.appearance.staleThreshold.note")
         )
 
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 104), spacing: 12)],
-            alignment: .leading,
-            spacing: 12
-        ) {
-            ForEach(NotchCompletedStaleThreshold.allCases) { option in
-                optionCard(
-                    selected: editingPreferences.completedStaleThreshold == option,
-                    title: title(for: option)
-                ) {
-                    model.updateAppearancePreferences(for: editingProfile) { $0.completedStaleThreshold = option }
-                } icon: {
-                    Text(title(for: option))
-                        .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(V6Palette.paper.opacity(0.9))
-                }
-            }
+        Picker("", selection: Binding(
+            get: { editingPreferences.completedStaleThreshold },
+            set: { value in model.updateAppearancePreferences(for: editingProfile) { $0.completedStaleThreshold = value } }
+        )) {
+            ForEach(NotchCompletedStaleThreshold.allCases) { Text(title(for: $0)).tag($0) }
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 
     // MARK: - Helpers
 
     private func partHeader(title: String) -> some View {
         Text(title)
-            .font(.system(size: 22, weight: .bold, design: .rounded))
+            .font(.system(size: 22, weight: .bold))
             .foregroundStyle(.white)
     }
 
@@ -553,33 +477,21 @@ struct AppearanceSettingsPane: View {
         @ViewBuilder icon: () -> Icon
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.white.opacity(0.04))
-                    icon()
-                }
-                .frame(height: 56)
+            VStack(spacing: 6) {
+                icon().frame(height: 48)
 
                 Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.85))
+                    .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(.white.opacity(selected ? 1 : 0.7))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .padding(12)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.white.opacity(selected ? 0.07 : 0.02))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(
-                        selected ? V6Palette.paper.opacity(0.9) : Color.white.opacity(0.08),
-                        lineWidth: selected ? 1.5 : 1
-                    )
-            )
+            .background(.white.opacity(selected ? 0.1 : 0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(selected ? 0.85 : 0), lineWidth: 1.5))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -587,7 +499,7 @@ struct AppearanceSettingsPane: View {
     private func sectionHeader(title: String, note: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.92))
             if let note {
                 Text(note)
@@ -600,7 +512,7 @@ struct AppearanceSettingsPane: View {
     private func monoChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
+                .font(.system(size: 10.5, weight: .medium).monospacedDigit())
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 10)
@@ -760,15 +672,11 @@ struct AppearanceSettingsPane: View {
         [
             .init(
                 id: "approval",
-                title: "Codex · asura-notch",
                 detail: lang.t("settings.appearance.preview.approveShellCommand"),
                 agent: "Codex",
-                agentShort: "codex",
-                agentColor: Color(hex: AgentTool.codex.brandColorHex) ?? Color(red: 0.55, green: 0.72, blue: 1.0),
                 project: "asura-notch",
                 branch: "v8-design",
                 prompt: lang.t("settings.appearance.preview.promptImplementPlan"),
-                terminal: "Ghostty",
                 age: "now",
                 phase: .approval,
                 attentionRank: 0,
@@ -776,15 +684,11 @@ struct AppearanceSettingsPane: View {
             ),
             .init(
                 id: "answer",
-                title: "Claude · asura-notch",
                 detail: lang.t("settings.appearance.preview.waitingForAnswer"),
                 agent: "Claude",
-                agentShort: "claude",
-                agentColor: Color(hex: AgentTool.claudeCode.brandColorHex) ?? Color(red: 0.9, green: 0.55, blue: 0.34),
                 project: "asura-notch",
                 branch: "main",
                 prompt: lang.t("settings.appearance.preview.promptChooseNotificationCopy"),
-                terminal: "Ghostty",
                 age: "1m",
                 phase: .answer,
                 attentionRank: 1,
@@ -792,15 +696,11 @@ struct AppearanceSettingsPane: View {
             ),
             .init(
                 id: "running",
-                title: "Cursor · website",
                 detail: lang.t("settings.appearance.preview.editingSessionListPreview"),
                 agent: "Cursor",
-                agentShort: "cursor",
-                agentColor: Color(hex: AgentTool.cursor.brandColorHex) ?? Color(red: 0.62, green: 0.66, blue: 1.0),
                 project: "website",
                 branch: "main",
                 prompt: lang.t("settings.appearance.preview.promptTightenSettingsUI"),
-                terminal: "Cursor",
                 age: "2m",
                 phase: .running,
                 attentionRank: 2,
@@ -808,15 +708,11 @@ struct AppearanceSettingsPane: View {
             ),
             .init(
                 id: "done",
-                title: "Gemini · docs",
                 detail: lang.t("settings.appearance.preview.replyAvailable"),
                 agent: "Gemini",
-                agentShort: "gemini",
-                agentColor: Color(hex: AgentTool.geminiCLI.brandColorHex) ?? Color(red: 0.45, green: 0.78, blue: 1.0),
                 project: "docs",
                 branch: "main",
                 prompt: lang.t("settings.appearance.preview.promptSummarizeDesignBundle"),
-                terminal: "WezTerm",
                 age: title(for: editingPreferences.completedStaleThreshold),
                 phase: .done,
                 attentionRank: 3,
@@ -824,15 +720,11 @@ struct AppearanceSettingsPane: View {
             ),
             .init(
                 id: "idle",
-                title: "Codex · asura-notch",
                 detail: lang.t("settings.appearance.preview.completedEarlier"),
                 agent: "Codex",
-                agentShort: "codex",
-                agentColor: Color(hex: AgentTool.codex.brandColorHex) ?? Color(red: 0.55, green: 0.72, blue: 1.0),
                 project: "asura-notch",
                 branch: nil,
                 prompt: nil,
-                terminal: "Ghostty",
                 age: lang.t("island.sessionOverview.idle"),
                 phase: .idle,
                 attentionRank: 4,
@@ -860,15 +752,11 @@ private struct AppearanceSessionPreviewItem: Identifiable {
     }
 
     let id: String
-    let title: String
     let detail: String
     let agent: String
-    let agentShort: String
-    let agentColor: Color
     let project: String
     let branch: String?
     let prompt: String?
-    let terminal: String
     let age: String
     let phase: Phase
     let attentionRank: Int
@@ -985,7 +873,6 @@ private struct SessionListPanelPreview: View {
             }
             .clipShape(surfaceShape)
         }
-        .fontDesign(.rounded)
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -999,107 +886,20 @@ private struct SessionListPanelPreview: View {
     }
 
     private var panelHead: some View {
-        HStack(spacing: 8) {
-            UnifiedBars(mode: .waiting, size: 22)
-                .frame(width: 24, height: 24)
-
-            ViewThatFits(in: .horizontal) {
-                previewSessionOverview(compact: false)
-                previewSessionOverview(compact: true)
-            }
-
+        HStack {
+            SessionCounts(counts: [
+                (lang.t("island.sessionOverview.waiting"), waitingCount, NotchDesignPalette.Status.waitingAggregate),
+                (lang.t("island.sessionOverview.running"), runningCount, NotchDesignPalette.Status.running),
+                (lang.t("island.sessionOverview.done"), doneCount, NotchDesignPalette.Status.completed),
+                (lang.t("island.sessionOverview.idle"), idleCount, NotchDesignPalette.Status.idle),
+            ])
             Spacer(minLength: 0)
-
-            previewHeaderButton(systemName: "gearshape.fill")
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
         }
-        .padding(.leading, sideInset)
-        .padding(.trailing, sideInset)
+        .padding(.horizontal, sideInset)
         .frame(height: 46)
-    }
-
-    private func previewHeaderButton(systemName: String) -> some View {
-        Image(systemName: systemName)
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.62))
-            .frame(width: 22, height: 22)
-            .background(.white.opacity(0.08), in: Circle())
-    }
-
-    private func previewSessionOverview(compact: Bool) -> some View {
-        HStack(spacing: 6) {
-            previewSessionOverviewMetric(
-                count: items.count,
-                title: lang.t("island.sessionOverview.total"),
-                compactTitle: "",
-                tint: nil,
-                compact: compact
-            )
-            if waitingCount > 0 {
-                previewSessionOverviewMetric(
-                    count: waitingCount,
-                    title: lang.t("island.sessionOverview.waiting"),
-                    compactTitle: lang.t("island.sessionOverview.waitingCompact"),
-                    tint: NotchDesignPalette.Status.waitingAggregate,
-                    compact: compact
-                )
-            }
-            if runningCount > 0 {
-                previewSessionOverviewMetric(
-                    count: runningCount,
-                    title: lang.t("island.sessionOverview.running"),
-                    compactTitle: lang.t("island.sessionOverview.runningCompact"),
-                    tint: NotchDesignPalette.Status.running,
-                    compact: compact
-                )
-            }
-            if doneCount > 0 {
-                previewSessionOverviewMetric(
-                    count: doneCount,
-                    title: lang.t("island.sessionOverview.done"),
-                    compactTitle: lang.t("island.sessionOverview.done"),
-                    tint: NotchDesignPalette.Status.completed,
-                    compact: compact
-                )
-            }
-            if idleCount > 0 {
-                previewSessionOverviewMetric(
-                    count: idleCount,
-                    title: lang.t("island.sessionOverview.idle"),
-                    compactTitle: lang.t("island.sessionOverview.idle"),
-                    tint: NotchDesignPalette.Status.idle,
-                    compact: compact
-                )
-            }
-        }
-        .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
-    }
-
-    private func previewSessionOverviewMetric(
-        count: Int,
-        title: String,
-        compactTitle: String,
-        tint: Color?,
-        compact: Bool
-    ) -> some View {
-        HStack(spacing: 4) {
-            if let tint {
-                Circle()
-                    .fill(tint)
-                    .frame(width: 5.5, height: 5.5)
-            }
-
-            let label = title == "total"
-                ? (compact ? "\(count)" : "\(count) \(title)")
-                : "\(count) \(compact ? compactTitle : title)"
-
-            Text(label)
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white.opacity(tint == nil ? 0.6 : 0.85))
-        }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4)
-        .background(Capsule().fill((tint ?? .white).opacity(tint == nil ? 0.08 : 0.16)))
     }
 
     private var listBody: some View {
@@ -1110,41 +910,36 @@ private struct SessionListPanelPreview: View {
                 }
 
                 ForEach(section.items) { item in
-                    SessionListLivePreviewRow(
-                        item: item,
-                        indicator: indicator,
-                        sideInset: 14,
-                        lang: lang
-                    )
-                    .padding(.horizontal, sideInset)
-                    .padding(.vertical, 3)
+                    SessionLine(
+                        title: item.prompt ?? item.detail,
+                        project: item.project + (item.branch.map { " (\($0))" } ?? ""),
+                        detail: item.prompt == nil ? nil : item.detail,
+                        projectColor: AsuraPreferences.projectPalette[AsuraPreferences().projectColorIndex(for: item.project)],
+                        phase: item.phase == .approval ? .waitingForApproval
+                            : (item.phase == .answer ? .waitingForAnswer : (item.phase == .running ? .running : .completed)),
+                        isIdle: item.phase == .idle,
+                        indicator: indicator
+                    ) {
+                        Text(item.age).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.horizontal, sideInset - 8)
+                    .padding(.bottom, 2)
                 }
             }
         }
     }
 
     private func sectionHeader(_ section: AppearanceSessionPreviewSection) -> some View {
-        HStack(spacing: 8) {
-            sectionDot(for: section)
-            Text(section.title)
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(V6Palette.paper.opacity(0.7))
-            Text("\(section.items.count)")
-                .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
-                .foregroundStyle(V6Palette.paper.opacity(0.4))
+        HStack(spacing: 6) {
+            Text(section.title).foregroundStyle(.white.opacity(0.55))
+            Text("\(section.items.count)").foregroundStyle(.white.opacity(0.32)).monospacedDigit()
             Spacer(minLength: 0)
         }
-        .padding(.leading, sideInset)
-        .padding(.trailing, sideInset)
-        .padding(.top, 9)
-        .padding(.bottom, 4)
-    }
-
-    @ViewBuilder
-    private func sectionDot(for section: AppearanceSessionPreviewSection) -> some View {
-        Circle()
-            .fill(section.items.first?.phase.tint ?? V6Palette.paper.opacity(0.35))
-            .frame(width: 7, height: 7)
+        .font(.system(size: 11.5, weight: .medium))
+        .padding(.horizontal, sideInset)
+        .padding(.top, 8)
+        .padding(.bottom, 2)
     }
 
     private var panelFoot: some View {
@@ -1153,240 +948,11 @@ private struct SessionListPanelPreview: View {
     }
 }
 
-private struct SessionListLivePreviewRow: View {
-    let item: AppearanceSessionPreviewItem
-    let indicator: NotchSessionStateIndicator
-    let sideInset: CGFloat
-    let lang: LanguageManager
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 10) {
-                if indicator != .tint {
-                    indicatorView
-                }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    titleLine
-
-                    if let prompt = item.prompt {
-                        Text(prompt)
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(V6Palette.paper.opacity(item.phase == .idle ? 0.34 : 0.52))
-                            .lineLimit(1)
-                    }
-                }
-
-                Spacer(minLength: 10)
-
-                HStack(spacing: 6) {
-                    agentChip
-                    sideBadge(item.terminal)
-                    Text(item.age)
-                        .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
-                        .foregroundStyle(V6Palette.paper.opacity(item.phase == .idle ? 0.32 : 0.45))
-                        .frame(minWidth: 30, alignment: .trailing)
-
-                    Image(systemName: item.phase == .idle ? "chevron.right" : "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(V6Palette.paper.opacity(item.phase == .idle ? 0.42 : 0.68))
-                        .frame(width: 28, height: 28)
-                        .background(
-                            Circle()
-                                .fill(.white.opacity(item.phase == .idle ? 0.02 : 0.045))
-                        )
-                }
-            }
-            .padding(.horizontal, rowLeadingPadding)
-            .padding(.vertical, 11)
-            .background(rowFill)
-
-            if item.phase != .idle {
-                detailPreview
-            }
-        }
-        .background {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(item.phase == .approval || item.phase == .answer ? tint.opacity(0.14) : .white.opacity(0.06))
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(alignment: .leading) {
-            if indicator == .bar {
-                RoundedRectangle(cornerRadius: 999, style: .continuous)
-                    .fill(tint)
-                    .frame(width: 3)
-                    .padding(.vertical, 8)
-                    .padding(.leading, 14)
-            }
-        }
-        .opacity(item.phase == .idle ? 0.74 : 1)
-    }
-
-    private var titleLine: some View {
-        HStack(spacing: 0) {
-            Text(item.project)
-                .fontWeight(.semibold)
-                .foregroundStyle(projectColor)
-            if let branch = item.branch {
-                Text(" (\(branch))")
-                    .foregroundStyle(V6Palette.paper.opacity(0.55))
-            }
-            Text(" · ")
-                .foregroundStyle(V6Palette.paper.opacity(0.22))
-            Text(item.detail)
-                .foregroundStyle(V6Palette.paper.opacity(0.7))
-        }
-        .font(.system(size: 13, weight: .medium))
-        .lineLimit(1)
-    }
-
-    private var agentChip: some View {
-        Text(item.agentShort.capitalized)
-            .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
-            .foregroundStyle(item.agentColor)
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(item.agentColor.opacity(0.16), in: Capsule())
-    }
-
-    private func sideBadge(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
-            .foregroundStyle(V6Palette.paper.opacity(0.7))
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(.white.opacity(0.06), in: Capsule())
-    }
-
-    private var detailPreview: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            switch item.phase {
-            case .approval:
-                Text(lang.t("approval.toolPermissionRequested"))
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(V6Palette.paper.opacity(0.86))
-                Text(lang.t("settings.appearance.preview.permissionBody"))
-                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    .fontDesign(.monospaced)
-                    .foregroundStyle(V6Palette.paper.opacity(0.78))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            case .answer:
-                Text(lang.t("settings.appearance.preview.pickOrTypeAnswer"))
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(V6Palette.paper.opacity(0.82))
-            case .running:
-                Text(item.detail)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(V6Palette.paper.opacity(0.78))
-            case .done:
-                Text(lang.t("settings.appearance.preview.replyAvailable"))
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(V6Palette.paper.opacity(0.82))
-            case .idle:
-                EmptyView()
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, detailLeadingPadding)
-        .padding(.trailing, sideInset)
-        .padding(.bottom, 12)
-    }
-
-    @ViewBuilder
-    private var indicatorView: some View {
-        switch indicator {
-        case .animatedDot:
-            Circle()
-                .fill(tint)
-                .frame(width: 9, height: 9)
-                .shadow(color: tint.opacity(item.phase == .idle ? 0 : 0.44), radius: 5)
-                .frame(width: 20, height: 20)
-        case .bar:
-            EmptyView()
-        case .glyph:
-            glyphView
-                .frame(width: 20, height: 20)
-        case .tint:
-            EmptyView()
-        }
-    }
-
-    private var rowFill: Color {
-        guard indicator == .tint else { return Color.clear }
-        return tint.opacity(item.phase == .idle ? 0.015 : 0.045)
-    }
-
-    @ViewBuilder
-    private var glyphView: some View {
-        switch item.phase {
-        case .idle:
-            Circle()
-                .fill(V6Palette.paper.opacity(0.3))
-                .frame(width: 4, height: 4)
-        case .running:
-            UnifiedBars(mode: .running, size: 16, tint: tint)
-        case .approval, .answer:
-            UnifiedBars(mode: .waiting, size: 16, tint: tint)
-        case .done:
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(tint)
-        }
-    }
-
-    private var projectColor: Color {
-        indicator == .tint && item.phase != .idle ? tint : V6Palette.paper.opacity(item.phase == .idle ? 0.72 : 0.92)
-    }
-
-    private var tint: Color {
-        item.phase.tint
-    }
-
-    private var rowLeadingPadding: CGFloat {
-        switch indicator {
-        case .bar: max(28, sideInset)
-        case .tint: sideInset
-        case .animatedDot, .glyph: sideInset
-        }
-    }
-
-    private var detailLeadingPadding: CGFloat {
-        switch indicator {
-        case .bar: max(28, sideInset)
-        case .tint: sideInset
-        case .animatedDot, .glyph: sideInset + 30
-        }
-    }
-}
-
-private extension AppearanceSessionPreviewItem.Phase {
-    var tint: Color {
-        switch self {
-        case .approval:
-            NotchDesignPalette.Status.waitingForApproval
-        case .answer:
-            NotchDesignPalette.Status.waitingForAnswer
-        case .running:
-            NotchDesignPalette.Status.running
-        case .done:
-            NotchDesignPalette.Status.completed
-        case .idle:
-            NotchDesignPalette.Status.idle
-        }
-    }
-}
-
 private struct CountBadgePreview: View {
     let count: Int
     var body: some View {
         Text("×\(count)")
-            .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+            .font(.system(size: 12, weight: .semibold).monospacedDigit())
             .foregroundStyle(V6Palette.paper.opacity(0.72))
     }
 }
@@ -1451,7 +1017,7 @@ private struct UsageDisplayPreview: View {
     let option: NotchUsageDisplay
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 14) {
             if option == .compact {
                 usageChip("Cl", window: "5h", value: 42, color: Color(hex: AgentTool.claudeCode.brandColorHex) ?? .orange)
                 usageChip("Cx", window: "7d", value: 13, color: Color(hex: AgentTool.codex.brandColorHex) ?? .blue)
@@ -1461,7 +1027,6 @@ private struct UsageDisplayPreview: View {
                     .frame(width: 72, height: 5)
             }
         }
-        .frame(width: 104, alignment: .center)
     }
 
     private func usageChip(_ title: String, window: String, value: Int, color: Color) -> some View {
@@ -1470,15 +1035,13 @@ private struct UsageDisplayPreview: View {
                 .font(.system(size: 9.5, weight: .semibold))
                 .foregroundStyle(V6Palette.paper.opacity(0.66))
             Text(window)
-                .font(.system(size: 9, weight: .semibold, design: .rounded).monospacedDigit())
+                .font(.system(size: 9, weight: .semibold).monospacedDigit())
                 .foregroundStyle(V6Palette.paper.opacity(0.42))
             Text("\(value)%")
-                .font(.system(size: 9.5, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 9.5, weight: .bold).monospacedDigit())
                 .foregroundStyle(color)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .background(.white.opacity(0.055), in: Capsule())
+        .fixedSize()
     }
 }
 
@@ -1537,7 +1100,7 @@ private struct SessionSortPreview: View {
             ForEach(rows.indices, id: \.self) { index in
                 HStack(spacing: 6) {
                     Text(rows[index].rank)
-                        .font(.system(size: 9, weight: .semibold, design: .rounded).monospacedDigit())
+                        .font(.system(size: 9, weight: .semibold).monospacedDigit())
                         .foregroundStyle(V6Palette.paper.opacity(0.55))
                         .frame(width: 12, alignment: .leading)
                     RoundedRectangle(cornerRadius: 2, style: .continuous)

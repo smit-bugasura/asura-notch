@@ -3,11 +3,11 @@ import AsuraNotchCore
 
 enum NotchDesignPalette {
     enum Status {
-        static let waitingAggregate = Color(red: 231.0 / 255.0, green: 167.0 / 255.0, blue: 98.0 / 255.0)
-        static let waitingForApproval = Color(red: 244.0 / 255.0, green: 164.0 / 255.0, blue: 164.0 / 255.0)
-        static let waitingForAnswer = Color(red: 255.0 / 255.0, green: 213.0 / 255.0, blue: 138.0 / 255.0)
-        static let running = Color(red: 110.0 / 255.0, green: 167.0 / 255.0, blue: 255.0 / 255.0)
-        static let completed = Color(red: 111.0 / 255.0, green: 185.0 / 255.0, blue: 130.0 / 255.0)
+        static let waitingAggregate = Color(red: 1, green: 0.62, blue: 0.24)
+        static let waitingForApproval = Color(red: 1, green: 0.62, blue: 0.24)
+        static let waitingForAnswer = Color(red: 1, green: 0.62, blue: 0.24)
+        static let running = Color(red: 0.36, green: 0.62, blue: 1)
+        static let completed = Color(red: 0.3, green: 0.82, blue: 0.48)
         static let inactive = V6Palette.paper.opacity(0.38)
         static let idle = V6Palette.paper.opacity(0.35)
 

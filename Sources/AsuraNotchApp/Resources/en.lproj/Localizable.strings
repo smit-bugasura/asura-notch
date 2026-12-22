@@ -108,8 +108,6 @@
 "settings.appearance.preview.replyAvailable" = "Reply available";
 "settings.appearance.preview.promptSummarizeDesignBundle" = "You: summarize the design bundle";
 "settings.appearance.preview.completedEarlier" = "Completed earlier";
-"settings.appearance.preview.permissionBody" = "$ npm run build";
-"settings.appearance.preview.pickOrTypeAnswer" = "Pick or type an answer";
 
 /* Settings - Display */
 "settings.display.monitor" = "Monitor";
@@ -171,11 +169,8 @@
 
 /* Island Panel - Session List */
 "island.sessionList.title" = "Sessions";
-"island.sessionOverview.total" = "total";
 "island.sessionOverview.waiting" = "waiting";
-"island.sessionOverview.waitingCompact" = "wait";
 "island.sessionOverview.running" = "running";
-"island.sessionOverview.runningCompact" = "run";
 "island.sessionOverview.done" = "done";
 "island.sessionOverview.idle" = "idle";
 "island.section.sessions" = "Sessions";
@@ -322,11 +317,10 @@
 "extras.focus.startHelp" = "Start the focus timer";
 "extras.focus.stopHelp" = "Stop the timer";
 "extras.meeting.in" = "In %d min";
-"extras.recap.today" = "Today";
 "extras.meeting.none" = "No more meetings today";
 "extras.allow" = "Allow";
 "extras.allow.calendar" = "Allow Calendar";
-"extras.recap.line" = "%d done · %@";
+"extras.recap.done" = "%d done today";
 "extras.recap.help" = "Tasks finished today and how long they ran";
 "extras.todo.title" = "To do";
 "extras.todo.open" = "Open Reminders";

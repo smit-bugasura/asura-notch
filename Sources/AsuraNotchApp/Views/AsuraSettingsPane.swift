@@ -52,7 +52,7 @@ struct AsuraSettingsPane: View {
             }
 
             Text(mood == .ask ? lang.t("asura.mood.ask", "Claude") : lang.t("asura.mood.\(mood.rawValue)"))
-                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.bottom, 14)
         }
@@ -204,7 +204,7 @@ struct AsuraSettingsPane: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(lang.t(titleKey))
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(.white)
                 if let note {
                     Text(lang.t(note))

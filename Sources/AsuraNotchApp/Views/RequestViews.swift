@@ -14,22 +14,19 @@ struct FileChangeView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 let path = change.path as NSString
-                Image(systemName: "doc.text")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.5))
                 Text(path.lastPathComponent)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.92))
                     .layoutPriority(1)
                 Text((path.deletingLastPathComponent as NSString).abbreviatingWithTildeInPath)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.42))
                     .truncationMode(.head)
                 Spacer(minLength: 8)
                 Text("+\(change.addedCount)").foregroundStyle(Self.addedTint)
                 Text("−\(change.removedCount)").foregroundStyle(Self.removedTint)
             }
-            .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
+            .font(.system(size: 12, weight: .medium).monospacedDigit())
             .lineLimit(1)
             .help(change.path)
             .padding(.horizontal, 12)
@@ -41,15 +38,13 @@ struct FileChangeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(change.lines.indices, id: \.self) { row(change.lines[$0]) }
                 }
-                .padding(.vertical, 4)
+                .padding(.bottom, 8)
             }
-            .background(.black.opacity(0.28))
 
             if change.hiddenCount > 0 { note("diff.hidden", change.hiddenCount) }
         }
         .background(.white.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.08)))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func note(_ key: String, _ arguments: any CVarArg...) -> some View {
@@ -75,12 +70,11 @@ struct FileChangeView: View {
                     .foregroundStyle(tint ?? .clear)
                     .frame(width: 9)
                 Text(line.text.isEmpty ? " " : line.text)
-                    .foregroundStyle(tint == nil ? .white.opacity(0.5) : .white.opacity(0.92))
+                    .foregroundStyle(.white.opacity(tint == nil ? 0.5 : 0.95))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-            .fontDesign(.monospaced)
+            .font(.system(size: 12, design: .monospaced))
             .padding(.horizontal, 11)
             .padding(.vertical, 1.5)
             .background(tint?.opacity(0.15) ?? .clear)
@@ -99,8 +93,8 @@ struct KeyedLabel: View {
             Text(title)
             if let key {
                 Text(key)
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    .opacity(isArmed ? 0.72 : 0.28)
+                    .font(.system(size: 12))
+                    .opacity(isArmed ? 0.5 : 0.22)
                     .animation(.easeOut(duration: 0.25), value: isArmed)
                     .accessibilityHidden(true)
             }
@@ -116,31 +110,29 @@ struct BackgroundTasksView: View {
     @State private var confirming: String?
 
     static func height(for count: Int) -> CGFloat {
-        count == 0 ? 0 : CGFloat(count) * 34 + 8
+        count == 0 ? 0 : CGFloat(count) * 28 + 8
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(tasks) { task in
                 let isStopping = extras.stoppingTasks.contains(task.id)
                 HStack(spacing: 8) {
-                    Circle().fill(isStopping ? Color.orange : .green).frame(width: 7, height: 7)
+                    Image(systemName: "terminal")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.4))
                     Text(task.command.split(separator: "\n").joined(separator: " "))
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .fontDesign(.monospaced)
+                        .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.82))
                         .truncationMode(.tail)
                     if let port = task.port {
                         Text(verbatim: ":\(port)")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(.cyan)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1.5)
-                            .background(.cyan.opacity(0.14), in: Capsule())
+                            .font(.system(size: 11.5).monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.5))
                     }
                     Spacer(minLength: 8)
                     Text(task.started, style: .relative)
-                        .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
+                        .font(.system(size: 11.5).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.42))
                         .fixedSize()
                     button(lang.t(task.port == nil ? "tasks.background.log" : "tasks.background.open"), tint: .white) {
@@ -160,9 +152,7 @@ struct BackgroundTasksView: View {
                     .disabled(isStopping)
                 }
                 .lineLimit(1)
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .frame(height: 28)
                 .help(task.command)
             }
             if let error = extras.taskError {
@@ -179,13 +169,12 @@ struct BackgroundTasksView: View {
     private func button(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                .foregroundStyle(tint.opacity(0.9))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(tint.opacity(0.85))
                 .fixedSize()
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
-                .background(tint.opacity(0.14), in: Capsule())
-                .contentShape(Capsule())
+                .padding(.horizontal, 6)
+                .frame(height: 28)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -231,7 +220,7 @@ struct UsageAlertBanner: View {
                     .frame(height: 5)
                     .overlay(alignment: .leading) {
                         GeometryReader { geometry in
-                            Capsule().fill(tint.gradient)
+                            Capsule().fill(tint)
                                 .frame(width: geometry.size.width * (alert.kind == .reset ? 1 : min(1, alert.percent / 100)))
                         }
                     }
@@ -244,10 +233,10 @@ struct UsageAlertBanner: View {
                         )))
                     }
                 }
-                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.55))
             }
-            .font(.system(size: 14.5, weight: .bold, design: .rounded))
+            .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(.white)
             .lineLimit(1)
         }
