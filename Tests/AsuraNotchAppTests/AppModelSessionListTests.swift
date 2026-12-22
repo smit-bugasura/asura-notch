@@ -704,7 +704,9 @@ struct AppModelSessionListTests {
             ingress: .bridge
         )
 
-        for _ in 0..<20 {
+        // Not at once: it may be answered elsewhere first.
+        #expect(model.notchStatus == .closed)
+        for _ in 0..<200 {
             if model.notchStatus == .opened {
                 break
             }
@@ -715,6 +717,31 @@ struct AppModelSessionListTests {
         #expect(model.notchStatus == .opened)
         #expect(model.notchOpenReason == .notification)
         #expect(model.notchSurface == .sessionList(actionableSessionID: "background-session"))
+    }
+
+    /// In auto mode the agent's own app often answers right away. The notch must not flash open for that.
+    @Test
+    func requestAnsweredAtOnceNeverOpensTheNotch() async throws {
+        let model = AppModel()
+        model.isSoundMuted = true
+        model.suppressFrontmostNotifications = false
+        defer { model.suppressFrontmostNotifications = true }
+        model.notchStatus = .closed
+        model.state = SessionState(sessions: [
+            AgentSession(
+                id: "auto", title: "Claude · api", tool: .claudeCode, attachmentState: .attached, phase: .running,
+                summary: "", updatedAt: .now
+            ),
+        ])
+
+        model.applyTrackedEvent(.permissionRequested(PermissionRequested(
+            sessionID: "auto", request: PermissionRequest(title: "Bash", summary: "npm test", affectedPath: ""), timestamp: .now
+        )))
+        try await Task.sleep(for: .milliseconds(200))
+        model.applyTrackedEvent(.actionableStateResolved(ActionableStateResolved(sessionID: "auto", summary: "", timestamp: .now)))
+        try await Task.sleep(for: AppModel.requestSettlingTime)
+
+        #expect(model.notchStatus == .closed)
     }
 
     @Test

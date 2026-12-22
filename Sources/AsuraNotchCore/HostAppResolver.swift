@@ -8,6 +8,21 @@ public enum HostAppResolver {
         hostAppBundle(startingAt: pid).map(appName(for:))
     }
 
+    /// The app a session belongs to, so an app nobody listed here still gets its own name.
+    ///
+    /// Without a terminal of its own the agent was started by an app. If that app was
+    /// itself opened from a terminal, the terminal's variables leak into the agent, so
+    /// the process that really started it wins.
+    public static func sessionApp(
+        detected: String?, tty: String?, host: @autoclosure () -> String? = hostAppName()
+    ) -> String? {
+        guard let detected else { return host() }
+        let terminals = ["Ghostty", "Terminal", "iTerm", "Warp", "WezTerm", "Kaku"]
+        guard tty == nil, terminals.contains(detected), let host = host(),
+              !host.lowercased().contains(detected.lowercased()) else { return detected }
+        return host
+    }
+
     public static func hostAppBundleIdentifier(startingAt pid: pid_t = getppid()) -> String? {
         hostAppBundle(startingAt: pid).flatMap { Bundle(url: $0)?.bundleIdentifier }
     }
@@ -16,7 +31,10 @@ public enum HostAppResolver {
         var pid = pid
         for _ in 0..<20 where pid > 1 {
             if let path = executablePath(of: pid),
-               let bundleURL = outermostAppBundle(containing: path) {
+               let bundleURL = outermostAppBundle(containing: path),
+               // Claude Code itself ships as a `claude.app` bundle. It is the
+               // agent, not its host, so keep walking up.
+               Bundle(url: bundleURL)?.bundleIdentifier != "com.anthropic.claude-code" {
                 return bundleURL
             }
             pid = parentPID(of: pid)

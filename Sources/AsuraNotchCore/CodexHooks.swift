@@ -681,6 +681,13 @@ public extension CodexHookPayload {
             return "Zellij"
         }
 
+        // T3 Code runs Codex as a TTY-less subprocess of its server. Checked
+        // before Codex.app and TERM_PROGRAM, whose markers can leak in.
+        if environment["T3CODE_THREAD_ID"]?.isEmpty == false
+            || environment["__CFBundleIdentifier"]?.lowercased() == "com.t3tools.t3code" {
+            return "T3 Code"
+        }
+
         // Codex desktop app — the hook binary runs as a child of Codex.app,
         // which sets __CFBundleIdentifier to its own bundle ID.  Must be
         // checked BEFORE TERM_PROGRAM: when Codex.app is launched from a

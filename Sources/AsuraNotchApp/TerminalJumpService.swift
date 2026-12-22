@@ -158,6 +158,11 @@ struct TerminalJumpService {
             aliases: ["conductor"]
         ),
         TerminalAppDescriptor(
+            displayName: "T3 Code",
+            bundleIdentifier: "com.t3tools.t3code",
+            aliases: ["t3 code", "t3code", "t3 code (beta)", "t3 code (nightly)"]
+        ),
+        TerminalAppDescriptor(
             displayName: "IntelliJ IDEA",
             bundleIdentifier: "com.jetbrains.intellij",
             aliases: ["intellij", "idea"]
@@ -222,6 +227,7 @@ struct TerminalJumpService {
         AntigravityRuntime.desktopBundleIdentifier,
         "ai.opencode.desktop",
         "com.anthropic.claudefordesktop",
+        "com.t3tools.t3code",
     ]
 
     /// Bundle identifiers of terminals and IDEs that can host Zellij,
@@ -255,6 +261,7 @@ struct TerminalJumpService {
 
     private let applicationResolver: ApplicationResolver
     private let appRunningChecker: AppRunningChecker
+    private let runningAppFinder: (String) -> String?
     private let openAction: OpenAction
     private let appleScriptRunner: AppleScriptRunner
     private let processRunner: ProcessRunner
@@ -269,6 +276,9 @@ struct TerminalJumpService {
         },
         appRunningChecker: @escaping AppRunningChecker = { bundleIdentifier in
             NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).isEmpty == false
+        },
+        runningAppFinder: @escaping (String) -> String? = { name in
+            NSWorkspace.shared.runningApplications.first { $0.localizedName == name }?.bundleIdentifier
         },
         openAction: @escaping OpenAction = Self.defaultOpenAction(arguments:),
         appleScriptRunner: @escaping AppleScriptRunner = Self.defaultAppleScriptRunner(script:),
@@ -286,6 +296,7 @@ struct TerminalJumpService {
     ) {
         self.applicationResolver = applicationResolver
         self.appRunningChecker = appRunningChecker
+        self.runningAppFinder = runningAppFinder
         self.openAction = openAction
         self.appleScriptRunner = appleScriptRunner
         self.processRunner = processRunner
@@ -339,9 +350,14 @@ struct TerminalJumpService {
             }
         }
 
-        if let hostAppName = unrecognizedHostAppName(target.terminalApp),
-           (try? openAction(["-a", hostAppName])) != nil {
-            return "Activated \(hostAppName)."
+        if let hostAppName = unrecognizedHostAppName(target.terminalApp) {
+            // The running app itself, because its file can have another name than its window.
+            if let bundleIdentifier = runningAppFinder(hostAppName), (try? openAction(["-b", bundleIdentifier])) != nil {
+                return "Activated \(hostAppName)."
+            }
+            if (try? openAction(["-a", hostAppName])) != nil {
+                return "Activated \(hostAppName)."
+            }
         }
 
         let normalizedPreferredName = normalizeTerminalAppName(target.terminalApp)
@@ -418,6 +434,9 @@ struct TerminalJumpService {
                 // No per-session deep link; bring the app forward, like Claude.app.
                 try openAction(["-b", "com.conductor.app"])
                 return "Activated Conductor."
+            case "com.t3tools.t3code":
+                try openAction(["-b", "com.t3tools.t3code"])
+                return "Activated T3 Code."
             case "com.googlecode.iterm2":
                 if try jumpToITermSession(target) {
                     return "Focused the matching iTerm session."
@@ -1415,32 +1434,24 @@ struct TerminalJumpService {
     private func resolveTerminalApp(preferredName: String) -> TerminalAppDescriptor? {
         let normalized = normalizeTerminalAppName(preferredName)
 
-        // "Unknown" is the hook-side sentinel meaning "we could not classify this
-        // terminal". Returning nil here lets jump() fall through to the Finder
-        // cwd fallback instead of silently activating the first installed
-        // known terminal — the historical behavior that caused Warp sessions to
-        // open Terminal.app (or worse, iTerm) windows.
-        if normalized == "unknown" {
-            return nil
-        }
-
-        if let exact = Self.knownApps.first(where: { descriptor in
+        // nil for a name we don't know lets jump() fall through to the Finder
+        // cwd fallback. Never guess an installed terminal: that opened Ghostty
+        // for sessions that had nothing to do with it.
+        return Self.knownApps.first { descriptor in
             descriptor.displayName.lowercased() == normalized || descriptor.aliases.contains(normalized)
-        }) {
-            return exact
         }
+    }
 
-        return Self.knownApps.first(where: isInstalled(descriptor:))
+    /// Whether the app has its own handling here, or is the "Unknown" placeholder.
+    static func isKnown(_ name: String) -> Bool {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return name == "unknown" || knownApps.contains { $0.displayName.lowercased() == name || $0.aliases.contains(name) }
     }
 
     /// A host app named by the hook's process-ancestry fallback rather than a terminal we integrate with.
     private func unrecognizedHostAppName(_ preferredName: String) -> String? {
         let normalized = normalizeTerminalAppName(preferredName)
-        guard !normalized.isEmpty, normalized != "unknown", normalized != "zellij",
-              !Self.knownApps.contains(where: { $0.displayName.lowercased() == normalized || $0.aliases.contains(normalized) })
-        else {
-            return nil
-        }
+        guard !normalized.isEmpty, normalized != "zellij", !Self.isKnown(preferredName) else { return nil }
         return preferredName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -1448,10 +1459,6 @@ struct TerminalJumpService {
         preferredName
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
-    }
-
-    private func isInstalled(descriptor: TerminalAppDescriptor) -> Bool {
-        descriptor.allBundleIdentifiers.contains { applicationResolver($0) != nil }
     }
 
     private func preferredBundleIdentifierForAlias(

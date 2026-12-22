@@ -136,15 +136,6 @@ struct GeneralSettingsPane: View {
                 } label: {
                     Text(lang.t("settings.general.monitor"))
                 }
-                Picker(lang.t("settings.general.language"), selection: Binding(
-                    get: { lang.language },
-                    set: { lang.language = $0 }
-                )) {
-                    Text(lang.t("settings.general.languageSystem")).tag(LanguageManager.AppLanguage.system)
-                    Text(lang.t("settings.general.languageEnglish")).tag(LanguageManager.AppLanguage.en)
-                    Text(lang.t("settings.general.languageChinese")).tag(LanguageManager.AppLanguage.zhHans)
-                    Text(lang.t("settings.general.languageTraditionalChinese")).tag(LanguageManager.AppLanguage.zhHant)
-                }
             }
 
             if LidSleep.hasLid {

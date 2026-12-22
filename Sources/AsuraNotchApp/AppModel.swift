@@ -1494,15 +1494,32 @@ final class AppModel {
         }
     }
 
+    static let requestSettlingTime: Duration = .milliseconds(600)
+
     private func scheduleNotificationSurfacePresentationIfNeeded(
         _ surface: NotchSurface,
         wasAlreadyCompleted: Bool,
-        ingress: TrackedEventIngress
+        ingress: TrackedEventIngress,
+        hasWaited: Bool = false
     ) {
         guard !wasAlreadyCompleted,
               notificationSurfaceIsEligibleForPresentation(surface, ingress: ingress),
               let sessionID = surface.sessionID,
               let session = state.session(id: sessionID) else {
+            return
+        }
+
+        // T3 Code, the Claude app and others are asked at the same time as Asura, and in
+        // auto mode they often answer at once. Only open for a request that still waits.
+        if session.phase == .waitingForApproval, !hasWaited {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: Self.requestSettlingTime)
+                guard let self, let request = session.permissionRequest,
+                      self.state.session(id: sessionID)?.permissionRequest?.id == request.id else { return }
+                self.scheduleNotificationSurfacePresentationIfNeeded(
+                    surface, wasAlreadyCompleted: false, ingress: ingress, hasWaited: true
+                )
+            }
             return
         }
 

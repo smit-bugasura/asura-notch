@@ -57,6 +57,7 @@ final class ProcessMonitoringCoordinator {
     private static let claudeDesktopStalenessTimeout: TimeInterval = 600  // 10 minutes
     private static let openCodeDesktopStalenessTimeout: TimeInterval = 600  // 10 minutes
     private static let conductorStalenessTimeout: TimeInterval = 600  // 10 minutes
+    private static let hostAppStalenessTimeout: TimeInterval = 600  // 10 minutes
     private static let hermesStalenessTimeout: TimeInterval = 600  // 10 minutes
     private static let piHeartbeatTimeout: TimeInterval = 45
 
@@ -760,6 +761,20 @@ final class ProcessMonitoringCoordinator {
                     aliveIDs.insert(session.id)
                 }
             }
+        }
+
+        // Any other app that runs agents without a terminal, such as T3 Code: its
+        // sessions follow the app, known to us or not, like the ones above.
+        let runningApps = NSWorkspace.shared.runningApplications.compactMap { $0.localizedName?.lowercased() }
+        for session in sessions {
+            guard let app = session.jumpTarget?.terminalApp, app == "T3 Code" || !TerminalJumpService.isKnown(app),
+                  normalizedTTYForMatching(session.jumpTarget?.terminalTTY) == nil,
+                  !session.isRemote, !session.isDemoSession, !session.isSessionEnded,
+                  // "T3 Code" also runs as "T3 Code (Beta)".
+                  runningApps.contains(where: { $0.hasPrefix(app.lowercased()) }) else { continue }
+            let isStale = session.phase == .completed
+                && session.updatedAt.addingTimeInterval(Self.hostAppStalenessTimeout) < Date.now
+            if !isStale { aliveIDs.insert(session.id) }
         }
 
         // Synthetic sessions: always alive if the process exists.
@@ -1668,6 +1683,8 @@ final class ProcessMonitoringCoordinator {
             return "RustRover"
         case "conductor":
             return "Conductor"
+        case "t3 code", "t3code":
+            return "T3 Code"
         default:
             return nil
         }

@@ -400,6 +400,23 @@ struct ClaudeHooksTests {
         #expect(payload.terminalApp == "Conductor")
     }
 
+    @Test(arguments: [
+        ["CLAUDE_CODE_ENTRYPOINT": "t3-code", "TERM_PROGRAM": "ghostty"],
+        ["T3CODE_THREAD_ID": "2aa37850"],
+        ["__CFBundleIdentifier": "com.t3tools.t3code"],
+    ])
+    func claudeInferTerminalAppRecognizesT3Code(environment: [String: String]) {
+        let payload = ClaudeHookPayload(
+            cwd: "/tmp/demo", hookEventName: .sessionStart, sessionID: "s1"
+        ).withRuntimeContext(
+            environment: environment,
+            currentTTYProvider: { nil },
+            terminalLocatorProvider: { _ in (sessionID: nil, tty: nil, title: nil) }
+        )
+
+        #expect(payload.defaultJumpTarget.terminalApp == "T3 Code")
+    }
+
     /// An empty Conductor marker (e.g. `CONDUCTOR_WORKSPACE_ID=""`) must not be
     /// treated as a valid identifier — otherwise any process carrying an empty
     /// marker would be misclassified as Conductor.

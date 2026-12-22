@@ -465,6 +465,58 @@ struct TerminalJumpServiceTests {
     }
 
     @Test
+    func newAppIsFoundAmongTheRunningOnes() throws {
+        let openedArguments = OpenedArgumentsBox()
+        let service = TerminalJumpService(
+            runningAppFinder: { $0 == "Future Code" ? "com.example.future" : nil },
+            openAction: { openedArguments.values.append($0) }
+        )
+
+        _ = try service.jump(
+            to: JumpTarget(terminalApp: "Future Code", workspaceName: "my-project", paneTitle: "", workingDirectory: "/tmp")
+        )
+
+        #expect(openedArguments.values == [["-b", "com.example.future"]])
+    }
+
+    @Test
+    func hostAppThatCannotBeOpenedNeverOpensAnotherTerminal() throws {
+        let openedArguments = OpenedArgumentsBox()
+        let service = TerminalJumpService(
+            applicationResolver: { _ in URL(fileURLWithPath: "/Applications/Ghostty.app") },
+            appRunningChecker: { _ in true },
+            openAction: { arguments in
+                if arguments.first == "-a" { throw CocoaError(.fileNoSuchFile) }
+                openedArguments.values.append(arguments)
+            },
+            appleScriptRunner: { _ in "" }
+        )
+
+        _ = try service.jump(
+            to: JumpTarget(terminalApp: "Claude Code", workspaceName: "my-project", paneTitle: "", workingDirectory: "/tmp")
+        )
+
+        #expect(openedArguments.values == [["/tmp"]])
+    }
+
+    @Test(arguments: ["T3 Code", "T3 Code (Beta)"])
+    func t3CodeJumpActivatesT3Code(name: String) throws {
+        let openedArguments = OpenedArgumentsBox()
+        let service = TerminalJumpService(
+            applicationResolver: { _ in URL(fileURLWithPath: "/Applications/T3 Code (Beta).app") },
+            appRunningChecker: { _ in true },
+            openAction: { openedArguments.values.append($0) },
+            appleScriptRunner: { _ in "" }
+        )
+
+        _ = try service.jump(
+            to: JumpTarget(terminalApp: name, workspaceName: "my-project", paneTitle: "", workingDirectory: "/tmp")
+        )
+
+        #expect(openedArguments.values == [["-b", "com.t3tools.t3code"]])
+    }
+
+    @Test
     func traeJumpActivatesRunningTraeCNApp() throws {
         let openedArguments = OpenedArgumentsBox()
         let service = TerminalJumpService(

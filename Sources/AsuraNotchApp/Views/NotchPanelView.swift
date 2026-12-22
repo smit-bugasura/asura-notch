@@ -45,7 +45,9 @@ struct AutoHeightScrollView<Content: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(isScrollable ? .automatic : .hidden)
-        .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
+        // Right on the first layout pass, so the notch can be sized before it opens.
+        .frame(maxHeight: maxHeight)
+        .fixedSize(horizontal: false, vertical: true)
         .mask {
             VStack(spacing: 0) {
                 Rectangle()
@@ -136,6 +138,41 @@ struct NotchPanelView: View {
     static let asuraStageHeight: CGFloat = 96
     static let sessionHeaderHeight: CGFloat = 56
 
+    /// Set to lay out only this part, so its height is known before it is shown.
+    private var measured: MeasuredPart?
+
+    private enum MeasuredPart {
+        case card
+        case row(AgentSession)
+    }
+
+    init(model: AppModel) {
+        self.model = model
+    }
+
+    /// The height of the notification card.
+    static func cardHeight(model: AppModel, width: CGFloat) -> CGFloat {
+        height(of: .card, model: model, width: width)
+    }
+
+    /// The height of a session's row in the list, with its request open.
+    static func rowHeight(for session: AgentSession, model: AppModel, width: CGFloat) -> CGFloat {
+        height(of: .row(session), model: model, width: width)
+    }
+
+    private static func height(of part: MeasuredPart, model: AppModel, width: CGFloat) -> CGFloat {
+        var view = NotchPanelView(model: model)
+        view.measured = part
+        // Off screen the scale is 1, and text rounds to other heights than on a Retina display.
+        let scale = view.targetOverlayScreen?.backingScaleFactor ?? 2
+        let host = NSHostingView(
+            rootView: view.frame(width: width).fixedSize(horizontal: false, vertical: true).environment(\.displayScale, scale)
+        )
+        // Markdown lists settle on their second pass.
+        host.layoutSubtreeIfNeeded()
+        return host.fittingSize.height
+    }
+
     @State private var asuraSaysHello = true
     @State private var asuraClock = Date.now
     @State private var isHovering = false
@@ -205,6 +242,14 @@ struct NotchPanelView: View {
     }
 
     var body: some View {
+        switch measured {
+        case .card: openedContent
+        case .row(let session): sessionRow(session, referenceDate: .now)
+        case nil: panel
+        }
+    }
+
+    private var panel: some View {
         GeometryReader { geometry in
             ZStack(alignment: .top) {
                 Color.clear
@@ -682,7 +727,17 @@ struct NotchPanelView: View {
                 sessionList
             }
         }
-        .padding(.bottom, 0)
+        // Follows a card that changes while it is open.
+        .background(
+            GeometryReader { geo in
+                Color.clear.preference(key: NotificationContentHeightKey.self, value: geo.size.height)
+            }
+        )
+        .onPreferenceChange(NotificationContentHeightKey.self) { height in
+            if height > 0, isNotificationMode, measured == nil {
+                model.measuredNotificationContentHeight = height
+            }
+        }
     }
 
     /// Persistent hint at the top of the expanded island while no agent
@@ -764,19 +819,6 @@ struct NotchPanelView: View {
                             model.notePointerInsideNotchSurface()
                         } else {
                             model.handlePointerExitedNotchSurface()
-                        }
-                    }
-                    .background(
-                        GeometryReader { geo in
-                            Color.clear.preference(
-                                key: NotificationContentHeightKey.self,
-                                value: geo.size.height
-                            )
-                        }
-                    )
-                    .onPreferenceChange(NotificationContentHeightKey.self) { height in
-                        if height > 0 {
-                            model.measuredNotificationContentHeight = height
                         }
                     }
             } else {
@@ -907,35 +949,39 @@ struct NotchPanelView: View {
                 }
 
                 ForEach(section.sessions) { session in
-                    NotchSessionRow(
-                        model: model,
-                        session: session,
-                        referenceDate: referenceDate,
-                        stateIndicator: model.notchSessionStateIndicator,
-                        completedStaleThreshold: model.completedStaleThreshold.seconds,
-                        isActionable: session.phase.requiresAttention || session.id == actionableSessionID,
-                        isInteractive: model.notchStatus == .opened,
-                        sideInset: 8,
-                        lang: model.lang,
-                        onApprove: { model.approvePermission(for: session.id, action: $0) },
-                        onAnswer: { model.answerQuestion(for: session.id, answer: $0) },
-                        onReply: TerminalTextSender.canReply(to: session, enabled: model.completionReplyEnabled)
-                            ? { model.replyToSession(session, text: $0) } : nil,
-                        onJump: { model.jumpToSession(session) },
-                        onDismiss: session.isRemote ? { model.dismissSession(session.id) } : nil,
-                        isReplyExpanded: model.expandedReplySessionID == session.id,
-                        onToggleReply: {
-                            model.expandedReplySessionID =
-                                model.expandedReplySessionID == session.id ? nil : session.id
-                        },
-                        onReplyHeight: { model.expandedReplyHeight = $0 },
-                        cardInset: sessionListSideInset - 8,
-                        projectColor: model.asura.projectColor(for: model.projectGroupName(for: session))
-                    )
+                    sessionRow(session, referenceDate: referenceDate)
                     .modifier(Arrival(order: 4 + (shownIDs.firstIndex(of: session.id) ?? 0), hasArrived: hasArrived))
                 }
             }
         }
+    }
+
+    private func sessionRow(_ session: AgentSession, referenceDate: Date) -> some View {
+        NotchSessionRow(
+            model: model,
+            session: session,
+            referenceDate: referenceDate,
+            stateIndicator: model.notchSessionStateIndicator,
+            completedStaleThreshold: model.completedStaleThreshold.seconds,
+            isActionable: session.phase.requiresAttention || session.id == actionableSessionID,
+            isInteractive: model.notchStatus == .opened,
+            sideInset: 8,
+            lang: model.lang,
+            onApprove: { model.approvePermission(for: session.id, action: $0) },
+            onAnswer: { model.answerQuestion(for: session.id, answer: $0) },
+            onReply: TerminalTextSender.canReply(to: session, enabled: model.completionReplyEnabled)
+                ? { model.replyToSession(session, text: $0) } : nil,
+            onJump: { model.jumpToSession(session) },
+            onDismiss: session.isRemote ? { model.dismissSession(session.id) } : nil,
+            isReplyExpanded: model.expandedReplySessionID == session.id,
+            onToggleReply: {
+                model.expandedReplySessionID =
+                    model.expandedReplySessionID == session.id ? nil : session.id
+            },
+            onReplyHeight: { model.expandedReplyHeight = $0 },
+            cardInset: sessionListSideInset - 8,
+            projectColor: model.asura.projectColor(for: model.projectGroupName(for: session))
+        )
     }
 
     private func sessionPanelHeader(referenceDate: Date) -> some View {
