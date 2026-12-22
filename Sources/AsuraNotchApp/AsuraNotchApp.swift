@@ -42,6 +42,8 @@ final class AsuraNotchAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        // macOS puts an app back into the Dock when it is opened again.
+        NSApp.setActivationPolicy(model.showDockIcon ? .regular : .accessory)
         model.showSettings()
         return false
     }
