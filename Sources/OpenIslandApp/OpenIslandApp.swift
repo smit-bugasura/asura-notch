@@ -4,9 +4,6 @@ import SwiftUI
 @MainActor
 final class OpenIslandAppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
-    private let harnessLaunchConfiguration = HarnessLaunchConfiguration()
-    private let launchedAt = Date()
-    private lazy var harnessRuntimeMonitor = HarnessRuntimeMonitor(launchedAt: launchedAt)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ProcessInfo.processInfo.disableAutomaticTermination(
@@ -14,61 +11,12 @@ final class OpenIslandAppDelegate: NSObject, NSApplicationDelegate {
         )
         ProcessInfo.processInfo.disableSuddenTermination()
         NSApp.setActivationPolicy(model.showDockIcon ? .regular : .accessory)
-        harnessRuntimeMonitor.recordMilestone("applicationDidFinishLaunching")
 
         DispatchQueue.main.async { [self] in
-            harnessRuntimeMonitor.recordMilestone("bootstrapStarted")
-            model.harnessRuntimeMonitor = harnessRuntimeMonitor
-            harnessRuntimeMonitor.recordLog(model.lastActionMessage)
-
-            model.ignoresPointerExitDuringHarness = harnessLaunchConfiguration.scenario != nil
-            model.disablesOverlayEventMonitoringDuringHarness =
-                harnessLaunchConfiguration.disablesOverlayEventMonitoring
-            model.startIfNeeded(
-                startBridge: harnessLaunchConfiguration.shouldStartBridge,
-                shouldPerformBootAnimation: harnessLaunchConfiguration.shouldPerformBootAnimation,
-                loadRuntimeState: harnessLaunchConfiguration.scenario == nil
-            )
-            harnessRuntimeMonitor.recordMilestone("modelStarted")
-
-            if let scenario = harnessLaunchConfiguration.scenario {
-                model.loadDebugSnapshot(
-                    scenario.snapshot(),
-                    presentOverlay: harnessLaunchConfiguration.presentOverlay
-                )
-            }
+            model.startIfNeeded()
 
             // Hide all windows on launch — settings opens on demand only.
             OpenIslandAppDelegate.hideAllAppWindows()
-
-            harnessRuntimeMonitor.recordMilestone("bootstrapCompleted")
-
-            if let captureDelay = harnessLaunchConfiguration.captureDelay,
-               harnessLaunchConfiguration.artifactDirectoryURL != nil {
-                harnessRuntimeMonitor.recordMilestone(
-                    "captureScheduled",
-                    message: String(format: "%.3fs", captureDelay)
-                )
-                DispatchQueue.main.asyncAfter(deadline: .now() + captureDelay) { [self] in
-                    harnessRuntimeMonitor.recordMilestone("captureStarted")
-                    try? HarnessArtifactRecorder.record(
-                        configuration: harnessLaunchConfiguration,
-                        model: model,
-                        launchedAt: launchedAt,
-                        runtimeMonitor: harnessRuntimeMonitor
-                    )
-                }
-            }
-
-            if let autoExitAfter = harnessLaunchConfiguration.autoExitAfter {
-                harnessRuntimeMonitor.recordMilestone(
-                    "autoExitScheduled",
-                    message: String(format: "%.3fs", autoExitAfter)
-                )
-                DispatchQueue.main.asyncAfter(deadline: .now() + autoExitAfter) {
-                    NSApp.terminate(nil)
-                }
-            }
         }
     }
 

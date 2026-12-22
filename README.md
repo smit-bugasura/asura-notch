@@ -19,7 +19,7 @@ It works with Claude Code, Codex, Cursor, Gemini CLI, OpenCode and the other age
 
 ## Privacy
 
-No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac, unless you turn on iPhone/Watch sharing, which works over your local network. macOS asks before the app can use Reminders, Calendar or your music app.
+No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app.
 
 ## Build it
 

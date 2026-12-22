@@ -1,35 +1,27 @@
 /* Common */
 "app.name" = "Asura Notch";
-"app.name.oss" = "Asura Notch";
 "app.description" = "macOS companion for AI coding agents";
 
 /* Settings - Tab Labels */
 "settings.tab.general" = "General";
 "settings.tab.display" = "Display";
 "settings.tab.sound" = "Sound";
-"settings.tab.shortcuts" = "Shortcuts";
-"settings.tab.lab" = "Lab";
 "settings.tab.about" = "About";
 
 /* Settings - Section Headers */
 "settings.section.system" = "System";
-"settings.section.advanced" = "Advanced";
 
 /* Settings - General */
 "settings.general.launchAtLogin" = "Launch at Login";
 "settings.general.monitor" = "Monitor";
 "settings.general.automatic" = "Automatic";
 "settings.general.behavior" = "Behavior";
-"settings.general.hideFullscreen" = "Hide in fullscreen";
-"settings.general.autoHideNoSessions" = "Auto-hide without active sessions";
-"settings.general.autoCollapse" = "Auto-collapse on mouse exit";
 "settings.general.keepOpenUntilDecision" = "Keep open until approve or deny";
 "settings.general.showDockIcon" = "Show icon in Dock";
 "settings.general.hapticFeedback" = "Haptic feedback on hover";
 "settings.general.suppressFrontmostNotifications" = "Suppress notifications for focused sessions";
 "settings.general.showCodexUsage" = "Show Codex usage";
 "settings.general.completionReply" = "Reply from completion card";
-"settings.general.cliHooks" = "CLI Hooks";
 "settings.general.activated" = "Activated";
 "settings.general.updateAvailable" = "Update available";
 "settings.general.update" = "Update";
@@ -50,8 +42,6 @@
 /* Settings - Personalization (v6) */
 "settings.tab.appearance" = "Personalization";
 "settings.appearance.preview" = "Preview";
-"settings.appearance.preview.external" = "External";
-"settings.appearance.preview.macbook" = "MacBook";
 "settings.appearance.state.idle" = "idle";
 "settings.appearance.state.running" = "running";
 "settings.appearance.state.waiting" = "waiting";
@@ -135,7 +125,6 @@
 
 /* Settings - Setup */
 "settings.tab.setup" = "Setup";
-"setup.section.binary" = "Hook Binary";
 "setup.claudeConfigDir.section" = "Claude Config Directory";
 "setup.claudeConfigDir.title" = "Config Directory";
 "setup.claudeConfigDir.choose" = "Choose…";
@@ -144,13 +133,8 @@
 "setup.section.hooks" = "CLI Hooks";
 "setup.section.usage" = "Usage Bridge";
 "setup.section.permissions" = "Permissions";
-"setup.binaryReady" = "Ready";
-"setup.binaryMissing" = "Not found — build OpenIslandHooks first";
-"setup.hookReady" = "Hooks installed";
-"setup.hookMissing" = "Hooks not installed";
 "setup.usageBridge" = "Claude Usage Bridge";
 "setup.usageBridgeReady" = "Installed";
-"setup.usageBridgeDesc" = "Tracks Claude API usage locally";
 "setup.optional" = "Optional";
 "setup.permissionsTitle" = "Accessibility";
 "setup.permissionsDesc" = "Asura Notch may need Accessibility permission to detect terminal windows. Grant it in System Settings → Privacy & Security → Accessibility.";
@@ -166,12 +150,9 @@
 "setup.diagnostics.allHealthy" = "All hooks are healthy.";
 
 /* Settings - Placeholder */
-"settings.shortcuts.comingSoon" = "Keyboard shortcuts coming soon.";
-"settings.lab.comingSoon" = "Experimental features coming soon.";
 
 /* Settings - About */
 "settings.about.version" = "Version %@";
-"settings.about.checkForUpdates" = "Check for Updates…";
 "settings.about.credit" = "Based on Open Island by Octane0411 and contributors, with changes. GPL v3.";
 "settings.about.quitApp" = "Quit Asura Notch";
 "island.quit.confirmTitle" = "Quit Asura Notch?";
@@ -179,7 +160,6 @@
 "island.quit.confirmMessage" = "Are you sure you want to quit?";
 
 /* Settings - Update */
-"settings.update.available" = "v%@ Available — Update";
 
 /* Island Panel - Bootstrap */
 "island.checkingTerminals" = "Checking open terminal sessions";
@@ -205,8 +185,6 @@
 "island.section.justDone" = "Just done";
 "island.section.idle" = "Idle";
 "island.showAll" = "Show all %lld sessions";
-"island.collapseList" = "Collapse list";
-"island.usageWaiting" = "Usage waiting";
 
 /* Island Panel - Approval */
 "approval.toolPermissionRequested" = "Tool permission requested";
@@ -364,4 +342,3 @@
 "extras.music.next" = "Next song";
 
 /* Window Titles */
-"window.settings" = "Asura Notch Settings";

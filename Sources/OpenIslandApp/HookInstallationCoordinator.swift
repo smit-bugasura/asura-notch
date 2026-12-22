@@ -462,18 +462,6 @@ final class HookInstallationCoordinator {
         return "Grok hooks not installed"
     }
 
-    var zcodeHookStatusTitle: String {
-        if zcodeHooksInstalled {
-            return "ZCode hooks installed"
-        }
-
-        if hooksBinaryURL == nil {
-            return "Hook binary not found"
-        }
-
-        return "ZCode hooks not installed"
-    }
-
     var grokHookStatusSummary: String {
         guard grokHookStatus != nil else {
             return "Reading ~/.grok/hooks/open-island.json."
@@ -488,22 +476,6 @@ final class HookInstallationCoordinator {
         }
 
         return "no managed Grok hooks"
-    }
-
-    var zcodeHookStatusSummary: String {
-        guard zcodeHookStatus != nil else {
-            return "Reading ~/.zcode/cli/config.json."
-        }
-
-        if zcodeHooksInstalled {
-            return "managed hooks present"
-        }
-
-        if hooksBinaryURL == nil {
-            return "Build OpenIslandHooks before installing."
-        }
-
-        return "no managed ZCode hooks"
     }
 
     var hermesHookStatusTitle: String {
@@ -1040,19 +1012,6 @@ final class HookInstallationCoordinator {
                 self.zcodeHookStatus = status
             } catch {
                 self.onStatusMessage?("Failed to read ZCode hook status: \(error.localizedDescription)")
-            }
-        }
-    }
-
-    func refreshHermesHookStatus() {
-        Task { [weak self] in
-            guard let self else { return }
-
-            do {
-                let status = try self.hermesHookInstallationManager.status(hooksBinaryURL: self.hooksBinaryURL)
-                self.hermesHookStatus = status
-            } catch {
-                self.onStatusMessage?("Failed to read Hermes hook status: \(error.localizedDescription)")
             }
         }
     }

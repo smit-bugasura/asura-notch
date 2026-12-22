@@ -38,17 +38,11 @@ final class OverlayUICoordinator {
     @ObservationIgnored
     var isSoundMutedAccessor: (() -> Bool)?
 
-    @ObservationIgnored
-    var ignoresPointerExitAccessor: (() -> Bool)?
-
     /// Overrides the global cursor query so pointer-sensitive behavior stays
     /// deterministic when the host machine's real cursor happens to hover the
     /// overlay area (e.g. during unit tests).
     @ObservationIgnored
     var pointerLocationProvider: (() -> NSPoint)?
-
-    @ObservationIgnored
-    var harnessRuntimeMonitor: HarnessRuntimeMonitor?
 
     @ObservationIgnored
     let overlayPanelController = OverlayPanelController()
@@ -85,10 +79,6 @@ final class OverlayUICoordinator {
 
     private var isSoundMuted: Bool {
         isSoundMutedAccessor?() ?? false
-    }
-
-    private var ignoresPointerExitDuringHarness: Bool {
-        ignoresPointerExitAccessor?() ?? false
     }
 
     private var currentPointerLocation: NSPoint {
@@ -312,10 +302,6 @@ final class OverlayUICoordinator {
     // MARK: - Pointer tracking
 
     var shouldAutoCollapseOnMouseLeave: Bool {
-        if ignoresPointerExitDuringHarness {
-            return false
-        }
-
         guard notchStatus == .opened else {
             return false
         }
@@ -490,52 +476,6 @@ final class OverlayUICoordinator {
     private var isPointerInsideCurrentNotificationCard: Bool {
         isPointerInsideIslandSurface
             || overlayPanelController.isPointInExpandedArea(currentPointerLocation)
-    }
-
-    // MARK: - Debug snapshots (overlay portion)
-
-    func applyOverlayState(from snapshot: IslandDebugSnapshot, presentOverlay: Bool, autoCollapseNotificationCards: Bool) {
-        notificationAutoCollapseTask?.cancel()
-        notificationAutoCollapseTask = nil
-        autoCollapseSurfaceHasBeenEntered = false
-        isPointerInsideIslandSurface = false
-
-        islandSurface = snapshot.islandSurface
-        notchStatus = snapshot.notchStatus
-        notchOpenReason = snapshot.notchOpenReason
-
-        if autoCollapseNotificationCards {
-            updateNotificationAutoCollapse()
-        }
-
-        guard presentOverlay, let appModel else {
-            return
-        }
-
-        // Immediate interactivity update.
-        let interactive = snapshot.notchStatus == .opened
-        overlayPanelController.setInteractive(interactive)
-
-        // Defer AppKit panel animation to the next run-loop iteration.
-        overlayTransitionGeneration &+= 1
-        let capturedGeneration = overlayTransitionGeneration
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.overlayTransitionGeneration == capturedGeneration else { return }
-            switch snapshot.notchStatus {
-            case .opened:
-                self.overlayPlacementDiagnostics = self.overlayPanelController.show(
-                    model: appModel,
-                    preferredScreenID: self.preferredOverlayScreenID
-                )
-            case .closed, .popping:
-                self.overlayPanelController.ensurePanel(
-                    model: appModel,
-                    preferredScreenID: self.preferredOverlayScreenID
-                )
-                self.refreshOverlayPlacement()
-            }
-            self.harnessRuntimeMonitor?.recordMilestone("overlayPresented", message: snapshot.title)
-        }
     }
 
     // MARK: - Persistence

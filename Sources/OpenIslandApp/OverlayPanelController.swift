@@ -23,14 +23,6 @@ final class OverlayPanelController {
     private static let openedEmptyStateHeight: CGFloat = 108
     private static let questionCardBaseHeight: CGFloat = 110
     private static let questionCardMaxHeight: CGFloat = 420
-    // Completion card chrome breakdown (everything except the scrollable text):
-    // openedContent vertical padding: 24, card container padding: 28,
-    // card VStack spacing: 14, card header (title+prompt): ~50,
-    // completionBody header ("You:"/Done row): ~42, divider: 1,
-    // text area vertical padding: 28  →  total ≈ 187
-    private static let completionCardChromeHeight: CGFloat = 187
-    private static let completionCardMinHeight: CGFloat = 210
-    private static let completionCardMaxHeight: CGFloat = 400
 
     private var panel: NotchPanel?
     private var eventMonitors = NotchEventMonitors()
@@ -227,13 +219,8 @@ final class OverlayPanelController {
     // MARK: - Mouse event monitoring
 
     /// Registers the mouse monitors that drive hover-open, auto-collapse,
-    /// and click-outside dismissal. Skipped during deterministic harness
-    /// runs; a no-op while monitors are already active.
+    /// and click-outside dismissal. A no-op while monitors are already active.
     private func startEventMonitoring() {
-        if model?.disablesOverlayEventMonitoringDuringHarness == true {
-            return
-        }
-
         guard !eventMonitors.isActive else { return }
 
         eventMonitors.start { [weak self] location in
@@ -400,14 +387,6 @@ final class OverlayPanelController {
     func openedPanelWidth(for screen: NSScreen?, preferred: IslandPanelWidth) -> CGFloat {
         guard let screen else { return preferred.points }
         return max(360, min(preferred.points, screen.visibleFrame.width - 32))
-    }
-
-    func notificationPanelWidth(for screen: NSScreen?) -> CGFloat {
-        guard let screen else {
-            return Self.preferredNotificationPanelWidth
-        }
-
-        return min(Self.preferredNotificationPanelWidth, screen.visibleFrame.width - 32)
     }
 
     func contentRect(for model: AppModel, in bounds: NSRect) -> NSRect? {
@@ -663,31 +642,6 @@ final class OverlayPanelController {
         return min(Self.questionCardMaxHeight, max(Self.questionCardBaseHeight, estimated))
     }
 
-    private func completionCardHeight(for model: AppModel) -> CGFloat {
-        guard let session = model.activeIslandCardSession else {
-            return Self.completionCardMinHeight
-        }
-
-        let text = (session.completionAssistantMessageText ?? session.summary)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        // Estimate text height using NSString measurement with the actual font.
-        // Available text width ≈ notificationPanelWidth - card horizontal chrome
-        // Card chrome: openedContent padding (18*2) + card padding (16*2) + text padding (14*2) = 96
-        let availableWidth = Self.preferredNotificationPanelWidth - 96
-        let font = NSFont.systemFont(ofSize: 13.5, weight: .medium)
-        let textSize = (text as NSString).boundingRect(
-            with: NSSize(width: availableWidth, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: font]
-        )
-
-        let estimatedHeight = Self.completionCardChromeHeight + ceil(textSize.height)
-        // Use a smaller minimum to avoid blank space when content is short
-        let minHeight: CGFloat = Self.completionCardChromeHeight + 20
-        return min(Self.completionCardMaxHeight, max(minHeight, estimatedHeight))
-    }
-
     private func openedVisibleSessions(sessions: [AgentSession]) -> [AgentSession] {
         Array(sessions.prefix(Self.maxVisibleSessionRows))
     }
@@ -838,12 +792,6 @@ final class NotchHostingView<Content: View>: NSHostingView<Content> {
         return super.hitTest(point) ?? self
     }
 
-    private func convertToScreen(_ viewPoint: NSPoint) -> NSPoint {
-        guard let window else { return viewPoint }
-        let windowPoint = convert(viewPoint, to: nil)
-        return window.convertPoint(toScreen: windowPoint)
-    }
-
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         configureTransparency()
@@ -886,7 +834,6 @@ final class NotchEventMonitors {
     private var localMoveMonitor: Any?
     private var globalClickMonitor: Any?
     private var localClickMonitor: Any?
-    private var lastMoveTime: TimeInterval = 0
 
     var isActive: Bool { globalMoveMonitor != nil }
 

@@ -33,17 +33,9 @@ final class AppModel {
     private static let appearanceProfileSettingsDefaultsKey = "appearance.island.v8.settingsProfile"
 
     private static let syntheticClaudeSessionPrefix = "claude-process:"
-    private static let liveSessionStalenessWindow: TimeInterval = 15 * 60
     private static let jumpOverlayDismissLeadTime: Duration = .milliseconds(20)
     private static let agentsGridObservedSequenceLimit = 512
     static let hoverOpenDelay: TimeInterval = 0.15
-
-    struct AcceptanceStep: Identifiable {
-        let id: String
-        let title: String
-        let detail: String
-        let isComplete: Bool
-    }
 
     let lang = LanguageManager.shared
 
@@ -260,7 +252,6 @@ final class AppModel {
                 return
             }
 
-            harnessRuntimeMonitor?.recordLog(lastActionMessage)
         }
     }
     var isResolvingInitialLiveSessions: Bool {
@@ -511,78 +502,6 @@ final class AppModel {
         defaults.set(preferences.background.rawValue, forKey: Self.appearanceDefaultsKey(profile, "background"))
     }
 
-    // MARK: - Watch Notification
-
-    private static let watchNotificationEnabledKey = "watch.notification.enabled"
-
-    var watchNotificationEnabled: Bool = false {
-        didSet {
-            guard watchNotificationEnabled != oldValue else { return }
-            UserDefaults.standard.set(watchNotificationEnabled, forKey: Self.watchNotificationEnabledKey)
-            if watchNotificationEnabled {
-                startWatchRelay()
-            } else {
-                stopWatchRelay()
-            }
-        }
-    }
-
-    @ObservationIgnored
-    private(set) var watchRelay: WatchNotificationRelay?
-
-    /// Current pairing code for display in the settings UI.
-    var watchPairingCode: String {
-        watchRelay?.endpoint.currentCode() ?? "----"
-    }
-
-    /// Number of currently connected iPhone SSE clients.
-    var watchConnectedDevices: Int {
-        // Placeholder — endpoint doesn't expose count yet
-        0
-    }
-
-    private func startWatchRelay() {
-        guard watchRelay == nil else { return }
-        let relay = WatchNotificationRelay()
-        setupWatchRelayCallbacks(relay)
-        relay.start()
-        self.watchRelay = relay
-    }
-
-    /// Wire up resolution callbacks so Watch/iPhone actions flow back to the bridge.
-    private func setupWatchRelayCallbacks(_ relay: WatchNotificationRelay) {
-        relay.onResolvePermission = { [weak self] sessionID, approved in
-            Task { @MainActor [weak self] in
-                self?.approvePermission(for: sessionID, approved: approved)
-            }
-        }
-
-        relay.onAnswerQuestion = { [weak self] sessionID, answer in
-            Task { @MainActor [weak self] in
-                self?.answerQuestion(
-                    for: sessionID,
-                    answer: QuestionPromptResponse(answer: answer)
-                )
-            }
-        }
-
-        relay.endpoint.activeSessionCountProvider = { [weak self] in
-            // Safe to call from any queue — reads a snapshot count.
-            guard let self else { return 0 }
-            return MainActor.assumeIsolated {
-                self.state.sessions.count
-            }
-        }
-    }
-
-    private func stopWatchRelay() {
-        watchRelay?.stop()
-        watchRelay = nil
-    }
-
-    var ignoresPointerExitDuringHarness = false
-    var disablesOverlayEventMonitoringDuringHarness = false
-
     @ObservationIgnored
     private var bridgeTask: Task<Void, Never>?
 
@@ -603,14 +522,6 @@ final class AppModel {
 
     @ObservationIgnored
     private let isNotificationSessionAlreadyFrontmost: @Sendable (AgentSession) async -> Bool
-
-
-    @ObservationIgnored
-    var harnessRuntimeMonitor: HarnessRuntimeMonitor? {
-        didSet {
-            overlay.harnessRuntimeMonitor = harnessRuntimeMonitor
-        }
-    }
 
 
     @ObservationIgnored
@@ -711,11 +622,6 @@ final class AppModel {
         ) ?? .topBar
         notchAppearancePreferences = Self.loadAppearancePreferences(for: .notch)
         topBarAppearancePreferences = Self.loadAppearancePreferences(for: .topBar)
-        watchNotificationEnabled = UserDefaults.standard.bool(forKey: Self.watchNotificationEnabledKey)
-        if watchNotificationEnabled {
-            startWatchRelay()
-        }
-
         overlay.appModel = self
         extras.start(with: self)
         overlay.restoreDisplayPreference()
@@ -728,9 +634,6 @@ final class AppModel {
         }
         overlay.isSoundMutedAccessor = { [weak self] in
             self?.isSoundMuted ?? false
-        }
-        overlay.ignoresPointerExitAccessor = { [weak self] in
-            self?.ignoresPointerExitDuringHarness ?? false
         }
 
         hooks.onStatusMessage = { [weak self] message in
@@ -884,10 +787,6 @@ final class AppModel {
                 return IslandSessionSection(id: "project-\(name)", title: name, sessions: list)
             }
         }
-    }
-
-    var recentSessionCount: Int {
-        recentSessions.count
     }
 
     var liveSessionCount: Int {
@@ -1096,142 +995,40 @@ final class AppModel {
         return state.session(id: sessionID)
     }
 
-    var hasAnySession: Bool {
-        !sessions.isEmpty
-    }
-
-    var hasCodexSession: Bool {
-        sessions.contains(where: { $0.tool == .codex })
-    }
-
-    var hasJumpableSession: Bool {
-        sessions.contains(where: { $0.jumpTarget != nil })
-    }
-
-    var acceptanceSteps: [AcceptanceStep] {
-        [
-            AcceptanceStep(
-                id: "bridge",
-                title: "Bridge ready",
-                detail: "The app must own the local socket and register as a bridge observer.",
-                isComplete: isBridgeReady
-            ),
-            AcceptanceStep(
-                id: "hooks",
-                title: "Codex hooks installed",
-                detail: "Managed `hooks.json` entries should be present in `~/.codex`.",
-                isComplete: hooks.codexHooksInstalled
-            ),
-            AcceptanceStep(
-                id: "overlay",
-                title: "Island visible",
-                detail: "Show the overlay at least once so the notch/top-bar surface is visible.",
-                isComplete: isOverlayVisible
-            ),
-            AcceptanceStep(
-                id: "session",
-                title: "A Codex session is observed",
-                detail: "Start Codex in Terminal and wait for the first session row to appear.",
-                isComplete: hasCodexSession
-            ),
-            AcceptanceStep(
-                id: "jump",
-                title: "Jump target captured",
-                detail: "At least one session should include terminal jump metadata.",
-                isComplete: hasJumpableSession
-            ),
-        ]
-    }
-
-    var acceptanceCompletedCount: Int {
-        acceptanceSteps.filter(\.isComplete).count
-    }
-
-    var isReadyForFirstAcceptance: Bool {
-        acceptanceSteps.prefix(3).allSatisfy(\.isComplete)
-    }
-
-    var hasPassedAcceptanceFlow: Bool {
-        acceptanceSteps.allSatisfy(\.isComplete)
-    }
-
-    var acceptanceStatusTitle: String {
-        if hasPassedAcceptanceFlow {
-            return "v0.1 acceptance passed"
-        }
-
-        if isReadyForFirstAcceptance {
-            return "Ready for v0.1 acceptance"
-        }
-
-        return "v0.1 acceptance not ready"
-    }
-
-    var acceptanceStatusSummary: String {
-        if hasPassedAcceptanceFlow {
-            return "The current build has completed the first-run checklist end to end."
-        }
-
-        if isReadyForFirstAcceptance {
-            return "You can start your first acceptance run now. Launch Codex in Terminal and walk the last two steps."
-        }
-
-        return "Finish the setup steps in the left column, then start Codex from Terminal."
-    }
-
-    func startIfNeeded(
-        startBridge: Bool = true,
-        shouldPerformBootAnimation: Bool = true,
-        loadRuntimeState: Bool = true
-    ) {
+    func startIfNeeded() {
         guard !hasStarted else {
             return
         }
         hasStarted = true
 
-        if loadRuntimeState {
-            isResolvingInitialLiveSessions = true
+        isResolvingInitialLiveSessions = true
 
-            Task.detached(priority: .userInitiated) { [weak self] in
-                guard let self else { return }
-                let payload = self.discovery.loadStartupDiscoveryPayload()
-                await MainActor.run {
-                    self.applyStartupDiscoveryPayload(payload)
-                }
+        Task.detached(priority: .userInitiated) { [weak self] in
+            guard let self else { return }
+            let payload = self.discovery.loadStartupDiscoveryPayload()
+            await MainActor.run {
+                self.applyStartupDiscoveryPayload(payload)
             }
-
-            // These are already async or lightweight — safe to start immediately.
-            hooks.refreshCodexHookStatus()
-            hooks.refreshClaudeHookStatus()
-            hooks.refreshCCForkHookStatuses()
-            hooks.refreshOpenCodePluginStatus()
-            hooks.refreshPiExtensionStatuses()
-            hooks.refreshCursorHookStatus()
-            hooks.refreshGrokHookStatus()
-            hooks.refreshClaudeUsageState()
-            hooks.startClaudeUsageMonitoringIfNeeded()
-            if showCodexUsage {
-                hooks.refreshCodexUsageState()
-                hooks.startCodexUsageMonitoringIfNeeded()
-            }
-
-        } else {
-            isResolvingInitialLiveSessions = false
         }
+
+        // These are already async or lightweight — safe to start immediately.
+        hooks.refreshCodexHookStatus()
+        hooks.refreshClaudeHookStatus()
+        hooks.refreshCCForkHookStatuses()
+        hooks.refreshOpenCodePluginStatus()
+        hooks.refreshPiExtensionStatuses()
+        hooks.refreshCursorHookStatus()
+        hooks.refreshGrokHookStatus()
+        hooks.refreshClaudeUsageState()
+        hooks.startClaudeUsageMonitoringIfNeeded()
+        if showCodexUsage {
+            hooks.refreshCodexUsageState()
+            hooks.startCodexUsageMonitoringIfNeeded()
+        }
+
         refreshOverlayDisplayConfiguration()
         ensureOverlayPanel()
-        if shouldPerformBootAnimation {
-            performBootAnimation()
-        }
-
-        guard startBridge else {
-            isBridgeReady = false
-            lastActionMessage = loadRuntimeState
-                ? "Harness mode active. Bridge startup skipped."
-                : "Deterministic harness mode active. Runtime discovery and bridge startup skipped."
-            harnessRuntimeMonitor?.recordMilestone("bridgeSkipped", message: lastActionMessage)
-            return
-        }
+        performBootAnimation()
 
         do {
             try bridgeServer.start()
@@ -1239,7 +1036,6 @@ final class AppModel {
         } catch {
             isBridgeReady = false
             lastActionMessage = "Failed to start local bridge: \(error.localizedDescription)"
-            harnessRuntimeMonitor?.recordMilestone("bridgeStartFailed", message: lastActionMessage)
         }
     }
 
@@ -1280,15 +1076,10 @@ final class AppModel {
                 try await client.send(.registerClient(role: .observer))
                 self.isBridgeReady = true
                 self.lastActionMessage = "Bridge ready. Waiting for Claude and Codex hook events."
-                self.harnessRuntimeMonitor?.recordMilestone("bridgeReady", message: self.lastActionMessage)
             } catch {
                 guard !Task.isCancelled else { return }
                 self.isBridgeReady = false
                 self.lastActionMessage = "Failed to register bridge observer: \(error.localizedDescription)"
-                self.harnessRuntimeMonitor?.recordMilestone(
-                    "bridgeRegistrationFailed",
-                    message: self.lastActionMessage
-                )
                 self.scheduleBridgeReconnect()
                 return
             }
@@ -1304,7 +1095,6 @@ final class AppModel {
             guard !Task.isCancelled else { return }
             self.isBridgeReady = false
             self.lastActionMessage = "Bridge observer disconnected. Reconnecting…"
-            self.harnessRuntimeMonitor?.recordMilestone("bridgeDisconnected", message: self.lastActionMessage)
             self.scheduleBridgeReconnect()
         }
     }
@@ -1369,19 +1159,6 @@ final class AppModel {
     var shouldDeferTimedNotificationAutoCollapse: Bool { overlay.shouldDeferTimedNotificationAutoCollapse }
     var hasPendingNotificationAutoCollapse: Bool { overlay.hasPendingNotificationAutoCollapse }
 
-    func loadDebugSnapshot(
-        _ snapshot: IslandDebugSnapshot,
-        presentOverlay: Bool = false,
-        autoCollapseNotificationCards: Bool = false
-    ) {
-        state = SessionState(sessions: snapshot.sessions)
-        selectedSessionID = snapshot.selectedSessionID ?? snapshot.sessions.first?.id
-        lastActionMessage = "Loaded debug scenario: \(snapshot.title)."
-        harnessRuntimeMonitor?.recordMilestone("scenarioLoaded", message: snapshot.title)
-
-        overlay.applyOverlayState(from: snapshot, presentOverlay: presentOverlay, autoCollapseNotificationCards: autoCollapseNotificationCards)
-    }
-
     func showSettings() {
         if let opener = openSettingsWindow {
             opener()
@@ -1411,34 +1188,6 @@ final class AppModel {
 
     func toggleSoundMuted() {
         isSoundMuted.toggle()
-    }
-
-    func approveFocusedPermission(_ approved: Bool) {
-        guard let session = focusedSession else {
-            return
-        }
-
-        send(
-            .resolvePermission(sessionID: session.id, resolution: permissionResolution(for: approved)),
-            userMessage: approved
-                ? "Approving permission for \(session.title)."
-                : "Denying permission for \(session.title)."
-        )
-    }
-
-    func answerFocusedQuestion(_ answer: String) {
-        guard let session = focusedSession else {
-            return
-        }
-
-        send(
-            .answerQuestion(sessionID: session.id, response: QuestionPromptResponse(answer: answer)),
-            userMessage: "Sending answer \"\(answer)\" for \(session.title)."
-        )
-    }
-
-    func jumpToFocusedSession() {
-        jump(to: focusedSession?.jumpTarget)
     }
 
     func jumpToSession(_ session: AgentSession) {
@@ -1664,31 +1413,6 @@ final class AppModel {
         discovery.scheduleCursorSessionPersistence()
         discovery.schedulePiSessionPersistence()
         discovery.scheduleAntigravitySessionPersistence()
-
-        // Push relevant events to the Watch/iPhone via the relay
-        if let relay = watchRelay {
-            let eventSessionID: String? = {
-                switch event {
-                case let .sessionStarted(p): return p.sessionID
-                case let .activityUpdated(p): return p.sessionID
-                case let .permissionRequested(p): return p.sessionID
-                case let .questionAsked(p): return p.sessionID
-                case let .sessionCompleted(p): return p.sessionID
-                case let .jumpTargetUpdated(p): return p.sessionID
-                case let .sessionMetadataUpdated(p): return p.sessionID
-                case let .claudeSessionMetadataUpdated(p): return p.sessionID
-                case let .geminiSessionMetadataUpdated(p): return p.sessionID
-                case let .openCodeSessionMetadataUpdated(p): return p.sessionID
-                case let .cursorSessionMetadataUpdated(p): return p.sessionID
-                case let .piSessionMetadataUpdated(p): return p.sessionID
-                case let .hermesSessionMetadataUpdated(p): return p.sessionID
-                case let .sessionHeartbeat(p): return p.sessionID
-                case let .actionableStateResolved(p): return p.sessionID
-                }
-            }()
-            let session = eventSessionID.flatMap { state.session(id: $0) }
-            relay.notifyEvent(event, session: session)
-        }
 
         if updateLastActionMessage {
             lastActionMessage = describe(event)
@@ -2012,13 +1736,5 @@ extension Color {
         let green = Double((value >> 8) & 0xFF) / 255
         let blue = Double(value & 0xFF) / 255
         self = Color(red: red, green: green, blue: blue)
-    }
-
-    var opaqueHexString: String? {
-        guard let nsColor = NSColor(self).usingColorSpace(.deviceRGB) else { return nil }
-        let r = Int(round(nsColor.redComponent * 255))
-        let g = Int(round(nsColor.greenComponent * 255))
-        let b = Int(round(nsColor.blueComponent * 255))
-        return String(format: "#%02X%02X%02X", r, g, b)
     }
 }

@@ -98,11 +98,6 @@ public struct HookHealthReport: Equatable, Sendable, Identifiable {
         issues.filter { $0.severity == .error }
     }
 
-    /// Only info-severity notices.
-    public var notices: [Issue] {
-        issues.filter { $0.severity == .info }
-    }
-
     /// Issues that can be fixed by re-running install.
     public var repairableIssues: [Issue] {
         issues.filter(\.isAutoRepairable)

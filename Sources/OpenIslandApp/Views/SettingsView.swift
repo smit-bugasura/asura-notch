@@ -12,9 +12,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case display
     case sound
     case setup
-    case watch
-    case shortcuts
-    case lab
     case about
 
     var id: String { rawValue }
@@ -28,9 +25,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .features:   lang.t("settings.tab.features")
         case .display:    lang.t("settings.tab.display")
         case .sound:      lang.t("settings.tab.sound")
-        case .watch:      "Watch"
-        case .shortcuts:  lang.t("settings.tab.shortcuts")
-        case .lab:        lang.t("settings.tab.lab")
         case .about:      lang.t("settings.tab.about")
         }
     }
@@ -44,9 +38,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .features:   "square.grid.2x2.fill"
         case .display:    "textformat.size"
         case .sound:      "speaker.wave.2.fill"
-        case .watch:      "applewatch"
-        case .shortcuts:  "keyboard.fill"
-        case .lab:        "flask.fill"
         case .about:      "info.circle.fill"
         }
     }
@@ -60,17 +51,13 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .features:   .orange
         case .display:    .blue
         case .sound:      .green
-        case .watch:      .cyan
-        case .shortcuts:  .gray
-        case .lab:        .pink
         case .about:      .blue
         }
     }
 
     var section: SettingsSection {
         switch self {
-        case .general, .setup, .display, .sound, .appearance, .asura, .features, .watch: .system
-        case .shortcuts, .lab:                                        .advanced
+        case .general, .setup, .display, .sound, .appearance, .asura, .features: .system
         case .about:                                                  .app
         }
     }
@@ -78,20 +65,17 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
 enum SettingsSection: String, CaseIterable {
     case system
-    case advanced
     case app
 
     func header(_ lang: LanguageManager) -> String {
         switch self {
         case .system:   lang.t("settings.section.system")
-        case .advanced: lang.t("settings.section.advanced")
         case .app:      "Asura Notch"
         }
     }
 
     var tabs: [SettingsTab] {
-        // Shortcuts and Lab have no settings yet.
-        SettingsTab.allCases.filter { $0.section == self && $0 != .shortcuts && $0 != .lab }
+        SettingsTab.allCases.filter { $0.section == self }
     }
 }
 
@@ -171,12 +155,6 @@ struct SettingsView: View {
                 DisplaySettingsPane(model: model)
             case .sound:
                 SoundSettingsPane(model: model)
-            case .watch:
-                WatchSettingsPane(model: model)
-            case .shortcuts:
-                PlaceholderSettingsPane(model: model, titleKey: "settings.tab.shortcuts", subtitleKey: "settings.shortcuts.comingSoon")
-            case .lab:
-                PlaceholderSettingsPane(model: model, titleKey: "settings.tab.lab", subtitleKey: "settings.lab.comingSoon")
             case .about:
                 AboutSettingsPane(model: model)
             }
@@ -341,7 +319,6 @@ struct AboutSettingsPane: View {
     var model: AppModel
 
     private var lang: LanguageManager { model.lang }
-    private let primaryInk = Color.white.opacity(0.94)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1103,106 +1080,6 @@ struct SetupSettingsPane: View {
     }
 }
 
-// MARK: - Watch
-
-struct WatchSettingsPane: View {
-    var model: AppModel
-
-    @State private var pairingCode: String = "----"
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle("Watch Notifications", isOn: Binding(
-                    get: { model.watchNotificationEnabled },
-                    set: { model.watchNotificationEnabled = $0 }
-                ))
-
-                if model.watchNotificationEnabled {
-                    Text("When enabled, the macOS app broadcasts a Bonjour service that your iPhone can discover on the same WiFi network.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("General")
-            }
-
-            if model.watchNotificationEnabled {
-                Section("Pairing") {
-                    HStack {
-                        Text("Pairing Code")
-                        Spacer()
-                        Text(pairingCode)
-                            .font(.system(size: 24, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.blue)
-                    }
-
-                    Text("Enter this code on your iPhone app to pair. Code expires after 2 minutes.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    Button("Refresh Code") {
-                        model.watchRelay?.endpoint.regeneratePairingCode()
-                        pairingCode = model.watchPairingCode
-                    }
-                }
-
-                Section("Paired Devices") {
-                    if model.watchConnectedDevices > 0 {
-                        HStack {
-                            Label("iPhone", systemImage: "iphone")
-                            Spacer()
-                            HStack(spacing: 4) {
-                                Circle()
-                                    .fill(.green)
-                                    .frame(width: 7, height: 7)
-                                Text("Connected")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    } else {
-                        HStack {
-                            Label("No devices paired", systemImage: "iphone.slash")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    Button("Revoke All Pairings", role: .destructive) {
-                        model.watchRelay?.endpoint.revokeAllTokens()
-                    }
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .navigationTitle("Watch")
-        .onAppear {
-            pairingCode = model.watchPairingCode
-        }
-    }
-}
-
-// MARK: - Placeholder
-
-struct PlaceholderSettingsPane: View {
-    var model: AppModel
-    let titleKey: String
-    let subtitleKey: String
-
-    private var lang: LanguageManager { model.lang }
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Spacer()
-            Text(lang.t(subtitleKey))
-                .foregroundStyle(.secondary)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity)
-        .navigationTitle(lang.t(titleKey))
-    }
-}
-
 // MARK: - Remote Connection
 
 struct RemoteConnectionSection: View {
@@ -1360,35 +1237,5 @@ struct RemoteConnectionSection: View {
             }
             .padding(.vertical, multiline ? 2 : 0)
         }
-    }
-}
-
-// MARK: - Update Banner
-
-struct UpdateBanner: View {
-    let version: String
-    let lang: LanguageManager
-    var onUpdate: () -> Void
-
-    var body: some View {
-        Button(action: onUpdate) {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                Text(lang.t("settings.update.available", version))
-                    .font(.system(size: 12, weight: .medium))
-                Image(systemName: "arrow.down.to.line")
-                    .font(.system(size: 10, weight: .bold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(
-                Capsule()
-                    .fill(Color.blue)
-            )
-        }
-        .buttonStyle(.plain)
-        .shadow(color: .blue.opacity(0.3), radius: 4, y: 2)
     }
 }

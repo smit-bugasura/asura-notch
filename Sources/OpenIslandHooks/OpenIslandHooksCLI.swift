@@ -22,15 +22,6 @@ struct OpenIslandHooksCLI {
         case grok
         case zcode
         case hermes
-
-        var isClaudeFormat: Bool {
-            switch self {
-            case .claude, .qoder, .qwen, .factory, .droid, .codebuddy, .kimi, .zcode:
-                return true
-            case .codex, .cursor, .gemini, .antigravity, .grok, .hermes:
-                return false
-            }
-        }
     }
 
     static func main() {

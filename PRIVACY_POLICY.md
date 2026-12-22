@@ -12,14 +12,14 @@ The App does **not** collect, store, or transmit any personal data to external s
 
 ### How It Works
 
-- The App communicates exclusively over your **local network** (LAN) between your Mac, iPhone, and Apple Watch.
-- All data (agent session events, permission requests, notifications) stays on your devices and never leaves your local network.
+- The App talks to your coding agents through a socket on your Mac. If you set up SSH remote sessions, they use your own SSH connection.
+- All data (agent session events, permission requests, notifications) stays on your Mac.
 - No analytics, telemetry, or crash reporting services are used.
 - No third-party SDKs or tracking frameworks are included.
 
 ### Local Storage
 
-The App stores minimal preferences (e.g., notification settings, pairing token) in on-device UserDefaults. This data is never transmitted externally.
+The App stores minimal preferences (e.g., notification settings) in on-device UserDefaults. This data is never transmitted externally.
 
 ### Contact
 
@@ -37,16 +37,15 @@ Asura Notch（"本应用"）是一款 AI 编程助手的配套应用。我们致
 
 ### 工作原理
 
-- 本应用仅通过**本地局域网**（LAN）在您的 Mac、iPhone 和 Apple Watch 之间通信。
-- 所有数据（代理会话事件、权限请求、通知）均保留在您的设备上，不会离开本地网络。
+- 本应用通过您 Mac 上的本地套接字与编程助手通信。如果您设置了 SSH 远程会话，则使用您自己的 SSH 连接。
+- 所有数据（代理会话事件、权限请求、通知）均保留在您的 Mac 上。
 - 不使用任何分析、遥测或崩溃报告服务。
 - 不包含任何第三方 SDK 或追踪框架。
 
 ### 本地存储
 
-本应用在设备的 UserDefaults 中存储少量偏好设置（如通知设置、配对令牌）。这些数据不会被传输到外部。
+本应用在设备的 UserDefaults 中存储少量偏好设置（如通知设置）。这些数据不会被传输到外部。
 
 ### 联系方式
 
-如果您对本隐私政策有任何疑问，请在以下地址提交 issue：
-https://github.com/Octane0411/open-vibe-island/issues
+如果您对本隐私政策有任何疑问，请在本仓库提交 issue。

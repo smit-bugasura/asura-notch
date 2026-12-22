@@ -55,43 +55,6 @@ public enum AgentTool: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    public var shortName: String {
-        switch self {
-        case .claudeCode:
-            "CLAUDE"
-        case .codex:
-            "CODEX"
-        case .geminiCLI:
-            "GEMINI"
-        case .antigravity:
-            "AGY"
-        case .openCode:
-            "OPENCODE"
-        case .qoder:
-            "QODER"
-        case .qwenCode:
-            "QWEN"
-        case .factory:
-            "FACTORY"
-        case .codebuddy:
-            "CODEBUDDY"
-        case .cursor:
-            "CURSOR"
-        case .kimiCLI:
-            "KIMI"
-        case .grokBuild:
-            "GROK"
-        case .pi:
-            "PI"
-        case .ohMyPi:
-            "OMP"
-        case .zcode:
-            "ZCODE"
-        case .hermes:
-            "HERMES"
-        }
-    }
-
     public var isClaudeCodeFork: Bool {
         switch self {
         case .claudeCode, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI:
@@ -136,10 +99,6 @@ public enum SessionAttachmentState: String, Codable, Sendable {
     case attached
     case stale
     case detached
-
-    public var isLive: Bool {
-        self == .attached
-    }
 }
 
 public enum SessionPhase: String, Codable, Sendable, CaseIterable {
@@ -595,10 +554,6 @@ public extension AgentSession {
         }
     }
 
-    var isAttachedToTerminal: Bool {
-        attachmentState.isLive
-    }
-
     /// Visibility rule for the island UI.
     /// Hook-managed sessions (Claude Code via hooks) rely on hook lifecycle
     /// signals; non-hook sessions use process polling.
@@ -652,10 +607,6 @@ public extension AgentSession {
             return body
         }
         return lastAssistantMessageText
-    }
-
-    var trackingTranscriptPath: String? {
-        codexMetadata?.transcriptPath ?? claudeMetadata?.transcriptPath ?? geminiMetadata?.transcriptPath ?? piMetadata?.transcriptPath ?? antigravityMetadata?.transcriptPath
     }
 
     var latestUserPromptText: String? {

@@ -37,7 +37,6 @@ For Xcode: open `Package.swift`.
 
 - **Launch**: `zsh scripts/launch-dev-app.sh` — never just `open -na`, the bundle goes stale.
 - **One-time signing**: `zsh scripts/setup-dev-signing.sh` — without this every rebuild changes cdhash and silently invalidates TCC grants (Accessibility, Automation). Required for any AX-touching feature (precision jump, keystroke/menu injection).
-- `scripts/harness.sh smoke` / `scripts/smoke-dev-app.sh` are for deterministic harness runs only.
 
 ## Workflow
 
@@ -81,4 +80,4 @@ The project is past MVP and welcomes new ideas and creative directions, but the 
 - `Sources/OpenIslandCore/BridgeTransport.swift` + `BridgeServer.swift` — socket protocol & dispatch
 - `Sources/OpenIslandCore/{Claude,Codex,Gemini,Kimi,Cursor}Hooks.swift` etc. — per-agent hook payload models
 - `Sources/OpenIslandHooks/main.swift` — hook CLI entry
-- `docs/product.md`, `docs/architecture.md`, `AGENTS.md` — design / working-agreement docs
+- `docs/architecture.md`, `docs/hooks.md` — design and hook reference

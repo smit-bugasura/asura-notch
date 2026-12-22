@@ -1,35 +1,27 @@
 /* Common */
 "app.name" = "Asura Notch";
-"app.name.oss" = "Asura Notch";
 "app.description" = "macOS AI 编程代理伴侣";
 
 /* Settings - Tab Labels */
 "settings.tab.general" = "通用";
 "settings.tab.display" = "显示";
 "settings.tab.sound" = "声音";
-"settings.tab.shortcuts" = "快捷键";
-"settings.tab.lab" = "实验室";
 "settings.tab.about" = "关于";
 
 /* Settings - Section Headers */
 "settings.section.system" = "系统";
-"settings.section.advanced" = "高级";
 
 /* Settings - General */
 "settings.general.launchAtLogin" = "登录时打开";
 "settings.general.monitor" = "显示器";
 "settings.general.automatic" = "自动";
 "settings.general.behavior" = "行为";
-"settings.general.hideFullscreen" = "全屏时隐藏";
-"settings.general.autoHideNoSessions" = "无活跃会话时自动隐藏";
-"settings.general.autoCollapse" = "鼠标离开时自动收起";
 "settings.general.keepOpenUntilDecision" = "未审批前不关闭刘海";
 "settings.general.showDockIcon" = "在 Dock 中显示图标";
 "settings.general.hapticFeedback" = "悬停时震动反馈";
 "settings.general.suppressFrontmostNotifications" = "前台会话不弹出通知";
 "settings.general.showCodexUsage" = "显示 Codex 用量";
 "settings.general.completionReply" = "在完成卡片中回复";
-"settings.general.cliHooks" = "CLI Hooks";
 "settings.general.activated" = "已激活";
 "settings.general.updateAvailable" = "有可用更新";
 "settings.general.update" = "更新";
@@ -50,8 +42,6 @@
 /* Settings - Personalization (v6) */
 "settings.tab.appearance" = "个性化";
 "settings.appearance.preview" = "预览";
-"settings.appearance.preview.external" = "外接屏";
-"settings.appearance.preview.macbook" = "MacBook";
 "settings.appearance.state.idle" = "空闲";
 "settings.appearance.state.running" = "运行";
 "settings.appearance.state.waiting" = "等待";
@@ -135,7 +125,6 @@
 
 /* Settings - Setup */
 "settings.tab.setup" = "安装引导";
-"setup.section.binary" = "Hook 二进制";
 "setup.claudeConfigDir.section" = "Claude 配置目录";
 "setup.claudeConfigDir.title" = "配置目录";
 "setup.claudeConfigDir.choose" = "选择…";
@@ -144,13 +133,8 @@
 "setup.section.hooks" = "CLI Hooks";
 "setup.section.usage" = "用量桥接";
 "setup.section.permissions" = "权限";
-"setup.binaryReady" = "就绪";
-"setup.binaryMissing" = "未找到 — 请先构建 OpenIslandHooks";
-"setup.hookReady" = "Hooks 已安装";
-"setup.hookMissing" = "Hooks 未安装";
 "setup.usageBridge" = "Claude 用量桥接";
 "setup.usageBridgeReady" = "已安装";
-"setup.usageBridgeDesc" = "在本地追踪 Claude API 用量";
 "setup.optional" = "可选";
 "setup.permissionsTitle" = "辅助功能";
 "setup.permissionsDesc" = "Asura Notch 可能需要辅助功能权限来检测终端窗口。请在「系统设置 → 隐私与安全性 → 辅助功能」中授权。";
@@ -166,12 +150,9 @@
 "setup.diagnostics.allHealthy" = "所有 Hooks 运行正常。";
 
 /* Settings - Placeholder */
-"settings.shortcuts.comingSoon" = "快捷键设置即将推出。";
-"settings.lab.comingSoon" = "实验性功能即将推出。";
 
 /* Settings - About */
 "settings.about.version" = "版本 %@";
-"settings.about.checkForUpdates" = "检查更新…";
 "settings.about.credit" = "基于 Octane0411 及贡献者的 Open Island 修改而来，采用 GPL v3 许可。";
 "settings.about.quitApp" = "退出 Asura Notch";
 "island.quit.confirmTitle" = "退出 Asura Notch？";
@@ -179,7 +160,6 @@
 "island.quit.confirmMessage" = "确定要退出吗？";
 
 /* Settings - Update */
-"settings.update.available" = "v%@ 可更新 — 点击更新";
 
 /* Island Panel - Bootstrap */
 "island.checkingTerminals" = "正在检查打开的终端会话";
@@ -205,8 +185,6 @@
 "island.section.justDone" = "刚完成";
 "island.section.idle" = "空闲";
 "island.showAll" = "显示全部 %lld 个会话";
-"island.collapseList" = "收起列表";
-"island.usageWaiting" = "等待用量数据";
 
 /* Island Panel - Approval */
 "approval.toolPermissionRequested" = "请求工具权限";
@@ -364,4 +342,3 @@
 "extras.music.next" = "下一首";
 
 /* Window Titles */
-"window.settings" = "Asura Notch 设置";

@@ -257,13 +257,6 @@ public final class CodexAppServerClient: @unchecked Sendable {
         return ([], try decodeThreadListResponse(data), nil)
     }
 
-    /// List all threads (including not-loaded) from the app-server.
-    public func listThreads(limit: Int? = nil) async throws -> [CodexThread] {
-        struct Params: Encodable { let limit: Int? }
-        let data = try await sendRequest(method: "thread/list", params: Params(limit: limit))
-        return try Self.decodeThreadListResponse(data)
-    }
-
     static func decodeThreadListResponse(_ data: Data) throws -> [CodexThread] {
         struct Result: Decodable {
             let data: [CodexThread]?

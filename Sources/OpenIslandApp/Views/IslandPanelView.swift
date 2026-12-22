@@ -434,10 +434,6 @@ struct IslandPanelView: View {
 
     // MARK: - Closed state
 
-    private var closedNotchWidth: CGFloat {
-        (targetOverlayScreen ?? NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }))?.notchSize.width ?? NSScreen.externalDisplayNotchWidth
-    }
-
     private var closedNotchHeight: CGFloat {
         (targetOverlayScreen ?? NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }))?.islandClosedHeight ?? 24
     }
@@ -1248,15 +1244,6 @@ struct IslandPanelView: View {
         .joined(separator: " · ")
     }
 
-    private func headerPill(_ title: String, tint: Color) -> some View {
-        Text(title)
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(.white.opacity(0.08), in: Capsule())
-    }
-
     private func usageColor(for percentage: Double) -> Color {
         switch percentage {
         case 90...:
@@ -1309,18 +1296,6 @@ private struct UsageProviderPresentation: Identifiable {
         windows.max { lhs, rhs in
             lhs.usedPercentage < rhs.usedPercentage
         }
-    }
-
-    var peakWindowLabel: String {
-        peakWindow?.label ?? ""
-    }
-
-    var peakUsedPercentage: Double {
-        peakWindow?.usedPercentage ?? 0
-    }
-
-    var peakUsagePercentage: Int {
-        peakWindow?.roundedUsedPercentage ?? 0
     }
 
     var shortTitle: String {
@@ -1779,13 +1754,6 @@ private struct IslandSessionRow: View {
         return headlineColor(for: presence)
     }
 
-    private var actionableBorderColor: Color {
-        if isActionable {
-            return actionableStatusTint.opacity(isHighlighted ? 0.45 : 0.28)
-        }
-        return isHighlighted ? .white.opacity(0.24) : .white.opacity(0.04)
-    }
-
     private var actionableStatusTint: Color {
         IslandDesignPalette.Status.tint(for: session.phase)
     }
@@ -2080,18 +2048,6 @@ private struct IslandSessionRow: View {
         return summary == SessionPhase.completed.displayName ? "" : summary
     }
 
-    private var commandLabel: String {
-        switch session.currentToolName {
-        case "exec_command", "Bash": return "Bash"
-        case "AskUserQuestion": return "Question"
-        case "ExitPlanMode": return "Plan"
-        case "apply_patch": return "Patch"
-        case "write_stdin": return "Input"
-        case let value?: return AgentSession.currentToolDisplayName(for: value)
-        case nil: return "Command"
-        }
-    }
-
     private var commandPreviewText: String {
         let preview = session.currentCommandPreviewText?.trimmedForNotificationCard
         if let preview, !preview.isEmpty {
@@ -2283,31 +2239,8 @@ private struct IslandSessionRow: View {
         return isOpen ? 0.045 : 0.02
     }
 
-    private func compactBadge(
-        _ title: String,
-        presence: IslandSessionPresence,
-        icon: String? = nil
-    ) -> some View {
-        HStack(spacing: 3) {
-            if let icon {
-                Image(systemName: icon)
-                    .font(.system(size: 7.5, weight: .semibold))
-            }
-            Text(title)
-                .font(.system(size: 9, weight: .semibold))
-        }
-        .foregroundStyle(badgeTextColor(for: presence))
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3.5)
-        .background(Color(red: 0.14, green: 0.14, blue: 0.15), in: Capsule())
-    }
-
     private func headlineColor(for presence: IslandSessionPresence) -> Color {
         presence == .inactive ? .white.opacity(0.78) : .white
-    }
-
-    private func badgeTextColor(for presence: IslandSessionPresence) -> Color {
-        presence == .inactive ? .white.opacity(0.42) : .white.opacity(0.56)
     }
 
     private func statusTint(for presence: IslandSessionPresence) -> Color {
@@ -2809,23 +2742,6 @@ private extension String {
 }
 
 // MARK: - Compact button style
-
-private struct IslandCompactButtonStyle: ButtonStyle {
-    var tint: Color
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(tint == .secondary ? .white.opacity(0.7) : tint)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(
-                (tint == .secondary ? Color.white.opacity(0.08) : tint.opacity(0.15)),
-                in: Capsule()
-            )
-            .opacity(configuration.isPressed ? 0.7 : 1)
-    }
-}
 
 private struct IslandActionButtonStyle: ButtonStyle {
     enum Kind {
