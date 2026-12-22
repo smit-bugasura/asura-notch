@@ -34,6 +34,7 @@ Then open Settings → Setup and turn on the coding agents you use. Asura Notch 
 - **Background tasks (off by default):** see, open and stop the commands Claude left running.
 - **Your day:** to-dos from Apple Reminders, your next meeting, Apple Music or Spotify, a focus timer and a daily recap.
 - **Your style:** black, graphite or Glass (macOS 26 and later), and your own sounds.
+- **Lid closed, work goes on:** click the cup in the open notch and a working session keeps going when you close your MacBook. The Mac sleeps 3 minutes after the work ends, below 20% battery or when it gets too hot. No password needed. Never put it in a bag while this is on. macOS has no official setting for this, so an update could break it.
 - **Out of the way:** no Dock icon. Open Settings with the gear in the open notch, or by opening the app again.
 - **Settings:** switch every feature on or off, choose the notch width, and give each project an icon and a colour.
 

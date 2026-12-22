@@ -277,6 +277,8 @@ struct V6ClosedPill: View {
     var asuraMood: AsuraMood?
     var asuraAnimated = true
     var focus: FocusTimer?
+    /// Shows a small cup beside the sign: closing the lid won't stop the work.
+    var staysAwake = false
 
     var body: some View {
         switch layout {
@@ -305,10 +307,17 @@ struct V6ClosedPill: View {
             let rightWidth = rightSlot.map { V6RightSlotView.intrinsicWidth(of: $0) } ?? 0
             let labelBlock = label == nil ? 0 : 6 + labelWidth
             let rightBlock = rightSlot == nil ? 0 : Self.innerGap + rightWidth
-            return max(minWidth, pad * 2 + glyphWidth + labelBlock + rightBlock)
+            return max(minWidth, pad * 2 + glyphWidth + labelBlock + rightBlock + (staysAwake ? 14 : 0))
         case .macbook:
             return Self.wingWidth + physicalNotchWidth + Self.wingWidth
         }
+    }
+
+    private var cup: some View {
+        Image(systemName: "cup.and.saucer.fill")
+            .font(.system(size: 8, weight: .medium))
+            .foregroundStyle(.white.opacity(0.6))
+            .frame(width: 10)
     }
 
     // MARK: External (fluid)
@@ -339,6 +348,7 @@ struct V6ClosedPill: View {
 
                 Spacer(minLength: Self.innerGap)
 
+                if staysAwake { cup.padding(.trailing, 4) }
                 if let rightSlot {
                     V6RightSlotView(content: rightSlot)
                         .transition(.opacity.combined(with: .move(edge: .trailing)))
@@ -377,9 +387,11 @@ struct V6ClosedPill: View {
 
                 Spacer(minLength: 0)
 
-                if let rightSlot {
-                    V6RightSlotView(content: rightSlot).frame(width: Self.wingWidth)
+                HStack(spacing: 4) {
+                    if staysAwake { cup }
+                    if let rightSlot { V6RightSlotView(content: rightSlot) }
                 }
+                .frame(width: Self.wingWidth)
             }
         }
         .frame(width: resolvedWidth, height: height)

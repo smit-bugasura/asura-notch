@@ -147,6 +147,17 @@ struct GeneralSettingsPane: View {
                 }
             }
 
+            if LidSleep.hasLid {
+                Section {
+                    Toggle(isOn: Bindable(model.lid).isOn) {
+                        Text(lang.t("lid.title"))
+                        Text(lang.t("lid.status.\(model.lid.status.rawValue)"))
+                    }
+                } footer: {
+                    Text(lang.t("lid.note"))
+                }
+            }
+
             Section(lang.t("settings.general.behavior")) {
                 Toggle(isOn: $model.keepNotchOpenUntilDecision) {
                     Text(lang.t("settings.general.keepOpenUntilDecision"))

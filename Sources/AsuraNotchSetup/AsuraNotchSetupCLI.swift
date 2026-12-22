@@ -4,6 +4,7 @@ import AsuraNotchCore
 @main
 struct AsuraNotchSetupCLI {
     static func main() {
+        if CommandLine.arguments.dropFirst().first == LidSleep.holdCommand { LidSleep.holdUntilInputEnds() }
         do {
             let command = try SetupCommand(arguments: Array(CommandLine.arguments.dropFirst()))
             try command.run()

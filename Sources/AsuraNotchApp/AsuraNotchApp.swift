@@ -18,6 +18,7 @@ final class AsuraNotchAppDelegate: NSObject, NSApplicationDelegate {
 
         DispatchQueue.main.async { [self] in
             model.startIfNeeded()
+            model.lid.start { [model] in model.surfacedSessions.contains { $0.phase == .running } }
 
             // Hide all windows on launch — settings opens on demand only.
             AsuraNotchAppDelegate.hideAllAppWindows()

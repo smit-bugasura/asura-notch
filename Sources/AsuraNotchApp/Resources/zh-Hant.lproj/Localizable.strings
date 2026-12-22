@@ -387,3 +387,13 @@
 "usage.alert.resetsIn" = "%@後重置";
 
 /* Window Titles */
+
+/* Lid */
+"lid.title" = "闔上螢幕時保持喚醒";
+"lid.note" = "工作階段執行時可以闔上螢幕，工作會繼續。工作結束或工作階段等待你時，Mac 會在 3 分鐘後睡眠；電量低於 20% 或過熱時也會睡眠。開啟時切勿把 Mac 放進包包。";
+"lid.status.off" = "關閉";
+"lid.status.ready" = "已開啟。目前沒有工作階段在執行，Mac 會照常睡眠。";
+"lid.status.holding" = "已開啟。現在可以闔上螢幕。";
+"lid.status.lowBattery" = "已暫停：電量低於 20%。";
+"lid.status.hot" = "已暫停：Mac 過熱。";
+"lid.status.failed" = "未能生效。請關閉後重新開啟。";

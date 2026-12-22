@@ -388,3 +388,13 @@
 "usage.alert.resetsIn" = "%@后重置";
 
 /* Window Titles */
+
+/* Lid */
+"lid.title" = "合盖时保持唤醒";
+"lid.note" = "会话工作时可以合上盖子，工作会继续。工作结束或会话等待你时，Mac 会在 3 分钟后睡眠；电量低于 20% 或过热时也会睡眠。开启时切勿把 Mac 放进包里。";
+"lid.status.off" = "关闭";
+"lid.status.ready" = "已开启。当前没有会话在工作，Mac 会照常睡眠。";
+"lid.status.holding" = "已开启。现在可以合上盖子。";
+"lid.status.lowBattery" = "已暂停：电量低于 20%。";
+"lid.status.hot" = "已暂停：Mac 过热。";
+"lid.status.failed" = "未能生效。请关闭后重新开启。";
