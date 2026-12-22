@@ -78,6 +78,10 @@ struct FeaturesSettingsPane: View {
             if model.asura.features.contains(.music) {
                 Section(lang.t("extras.feature.music")) {
                     Toggle(lang.t("extras.settings.musicGlow"), isOn: $model.asura.musicGlows)
+                    Toggle(isOn: $model.asura.swipesSongs) {
+                        Text(lang.t("extras.settings.swipe"))
+                        Text(lang.t("extras.settings.swipe.note"))
+                    }
                 }
             }
 

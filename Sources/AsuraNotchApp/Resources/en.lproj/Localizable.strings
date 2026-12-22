@@ -408,3 +408,5 @@
 "extras.feature.headphones" = "Headphones";
 "extras.feature.headphones.note" = "Their name when sound switches to them.";
 "notice.headphones.connected" = "Connected";
+"extras.settings.swipe" = "Swipe to skip songs";
+"extras.settings.swipe.note" = "Two fingers left over the music for the next song, right for the previous one.";
