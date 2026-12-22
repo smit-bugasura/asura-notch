@@ -187,6 +187,8 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
     public var currentToolInputPreview: String?
     /// What the call is for in a few words: Claude's own description, or the name of the file.
     public var currentToolSummary: String?
+    /// Full path of the file this call changes.
+    public var editedFile: String?
     public var model: String?
     public var startupSource: ClaudeSessionStartSource?
     public var permissionMode: ClaudePermissionMode?
@@ -205,6 +207,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
         currentTool: String? = nil,
         currentToolInputPreview: String? = nil,
         currentToolSummary: String? = nil,
+        editedFile: String? = nil,
         model: String? = nil,
         startupSource: ClaudeSessionStartSource? = nil,
         permissionMode: ClaudePermissionMode? = nil,
@@ -222,6 +225,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
         self.currentTool = currentTool
         self.currentToolInputPreview = currentToolInputPreview
         self.currentToolSummary = currentToolSummary
+        self.editedFile = editedFile
         self.model = model
         self.startupSource = startupSource
         self.permissionMode = permissionMode
@@ -664,6 +668,7 @@ public extension ClaudeHookPayload {
             currentTool: toolName,
             currentToolInputPreview: toolInputPreview,
             currentToolSummary: toolSummary,
+            editedFile: editedFile,
             model: model,
             startupSource: source,
             permissionMode: permissionMode,
@@ -749,6 +754,12 @@ public extension ClaudeHookPayload {
         if let description = clipped(input["description"]?.stringValue) { return description }
         if let file = (input["file_path"] ?? input["notebook_path"])?.stringValue { return URL(filePath: file).lastPathComponent }
         return (input["url"]?.stringValue).flatMap { URL(string: $0)?.host() }
+    }
+
+    var editedFile: String? {
+        guard ["Edit", "MultiEdit", "Write", "NotebookEdit"].contains(toolName), case let .object(input) = toolInput,
+              let file = (input["file_path"] ?? input["notebook_path"])?.stringValue else { return nil }
+        return URL(filePath: file, relativeTo: URL(filePath: cwd, directoryHint: .isDirectory)).standardizedFileURL.path
     }
 
     var toolResponsePreview: String? {

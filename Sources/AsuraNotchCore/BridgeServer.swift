@@ -2749,7 +2749,8 @@ public final class BridgeServer: @unchecked Sendable {
             currentToolInputPreview: clearToolState ? nil : (update.currentToolInputPreview ?? existing?.currentToolInputPreview),
             currentCommandPreview: clearToolState ? nil : (update.currentCommandPreview ?? existing?.currentCommandPreview),
             model: update.model ?? existing?.model,
-            transcriptPath: resolvedTranscriptPath
+            transcriptPath: resolvedTranscriptPath,
+            editedFile: update.editedFile
         )
 
         guard existing != merged else { return }
@@ -3382,6 +3383,7 @@ public final class BridgeServer: @unchecked Sendable {
             currentToolSummary: update.currentTool != nil ? update.currentToolSummary : mergedClaudeCurrentToolInputPreview(
                 existing: existing?.currentToolSummary, update: nil, hookEventName: hookEventName
             ),
+            editedFile: update.editedFile,
             model: update.model ?? existing?.model,
             startupSource: update.startupSource ?? existing?.startupSource,
             permissionMode: update.permissionMode ?? existing?.permissionMode,

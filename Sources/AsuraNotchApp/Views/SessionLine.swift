@@ -8,6 +8,8 @@ struct SessionLine<Trailing: View>: View {
     let title: String
     let project: String
     let detail: String?
+    /// Takes the place of the detail.
+    var warning: String?
     let projectColor: Color?
     var projectPicture: ProjectPicture?
     let phase: SessionPhase
@@ -47,7 +49,9 @@ struct SessionLine<Trailing: View>: View {
                             Text(project)
                                 .foregroundStyle(.white.opacity(isIdle ? 0.4 : 0.62))
                                 .layoutPriority(1)
-                            if let detail {
+                            if let warning {
+                                Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(warning)").foregroundStyle(.orange)
+                            } else if let detail {
                                 Text(detail).foregroundStyle(.white.opacity(isIdle ? 0.36 : 0.5))
                             }
                         }

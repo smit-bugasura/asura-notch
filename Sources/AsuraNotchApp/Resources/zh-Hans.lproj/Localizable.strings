@@ -425,3 +425,10 @@
 "extras.feature.clipboard.note" = "最近复制的 10 段文字。不记录密码管理器中的密码，也不写入磁盘。";
 "clipboard.allow" = "在系统设置中允许 Asura Notch 粘贴";
 "clipboard.clear" = "清空列表";
+
+/* Two sessions, one file */
+"extras.feature.sameFile" = "同文件提醒";
+"extras.feature.sameFile.note" = "两个正在工作的会话修改同一个文件时提醒你。适用于 Claude Code 和 Cursor。";
+"notice.sameFile" = "重复修改";
+"sameFile.warning" = "“%2$@”也在修改 %1$@";
+"sameFile.warning.unnamed" = "另一个会话也在修改 %@";

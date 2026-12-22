@@ -31,6 +31,7 @@ Then open Settings → Setup and turn on the coding agents you use. Asura Notch 
 - **Asura:** reacts to what is happening. He reads while your agent works, looks around while it searches, and follows your pointer. Choose a look for each moment.
 - **Check before you allow:** the added and removed lines of an edit, and Claude's whole plan, right in the notch. ⌘Y allows, ⌘N denies and ⌘1–4 picks an answer. Waiting requests come back if the app restarts within 2 minutes.
 - **Your limits:** a short alert when a limit is nearly used, used up or reset, and an optional percentage on the closed notch.
+- **Same-file warning (off by default):** know at once when two sessions change the same file, before one undoes the other's work. For Claude Code and Cursor.
 - **Background tasks (off by default):** see, open and stop the commands Claude left running.
 - **Short messages (off by default):** the charge when you plug in, unplug or run low, and your headphones' name when they connect.
 - **File shelf (off by default):** drag files onto the notch and drag them out again where you need them. The originals never move.
