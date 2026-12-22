@@ -171,10 +171,10 @@ private struct SignMotion: NSViewRepresentable {
                 let turn = CABasicAnimation(keyPath: "transform.rotation.z")
                 turn.fromValue = 0
                 turn.toValue = -2 * CGFloat.pi
-                turn.duration = 1.3
+                turn.duration = 1.6
                 turn.repeatCount = .infinity
                 turn.isRemovedOnCompletion = false
-                turn.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+                turn.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
                 mark.add(turn, forKey: "turn")
             case .ripple:
                 let grow = CABasicAnimation(keyPath: "transform.scale")
@@ -192,7 +192,7 @@ private struct SignMotion: NSViewRepresentable {
                 ripple.duration = 2.4 // The rest of the time nothing moves.
                 ripple.repeatCount = .infinity
                 ripple.isRemovedOnCompletion = false
-                ripple.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 60, preferred: 30)
+                ripple.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
                 mark.add(ripple, forKey: "ripple")
             }
         }
