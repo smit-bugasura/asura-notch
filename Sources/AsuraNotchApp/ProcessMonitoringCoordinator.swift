@@ -57,6 +57,7 @@ final class ProcessMonitoringCoordinator {
     private static let claudeDesktopStalenessTimeout: TimeInterval = 600  // 10 minutes
     private static let openCodeDesktopStalenessTimeout: TimeInterval = 600  // 10 minutes
     private static let conductorStalenessTimeout: TimeInterval = 600  // 10 minutes
+    private static let t3CodeStalenessTimeout: TimeInterval = 600  // 10 minutes
     private static let hermesStalenessTimeout: TimeInterval = 600  // 10 minutes
     private static let piHeartbeatTimeout: TimeInterval = 45
 
@@ -756,6 +757,22 @@ final class ProcessMonitoringCoordinator {
                 if session.isSessionEnded { continue }
                 let isStale = session.phase == .completed
                     && session.updatedAt.addingTimeInterval(Self.conductorStalenessTimeout) < Date.now
+                if !isStale {
+                    aliveIDs.insert(session.id)
+                }
+            }
+        }
+
+        // T3 Code sessions: TTY-less subprocesses of its server, so they follow
+        // the app the same way Conductor sessions do.
+        if NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == "com.t3tools.t3code" }) {
+            for session in sessions
+            where (session.tool == .claudeCode || session.tool == .codex)
+                && !session.isDemoSession
+                && session.jumpTarget?.terminalApp == "T3 Code" {
+                if session.isSessionEnded { continue }
+                let isStale = session.phase == .completed
+                    && session.updatedAt.addingTimeInterval(Self.t3CodeStalenessTimeout) < Date.now
                 if !isStale {
                     aliveIDs.insert(session.id)
                 }
@@ -1668,6 +1685,8 @@ final class ProcessMonitoringCoordinator {
             return "RustRover"
         case "conductor":
             return "Conductor"
+        case "t3 code", "t3code":
+            return "T3 Code"
         default:
             return nil
         }

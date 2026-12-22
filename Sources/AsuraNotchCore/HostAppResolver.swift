@@ -16,7 +16,10 @@ public enum HostAppResolver {
         var pid = pid
         for _ in 0..<20 where pid > 1 {
             if let path = executablePath(of: pid),
-               let bundleURL = outermostAppBundle(containing: path) {
+               let bundleURL = outermostAppBundle(containing: path),
+               // Claude Code itself ships as a `claude.app` bundle. It is the
+               // agent, not its host, so keep walking up.
+               Bundle(url: bundleURL)?.bundleIdentifier != "com.anthropic.claude-code" {
                 return bundleURL
             }
             pid = parentPID(of: pid)

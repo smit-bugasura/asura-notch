@@ -653,6 +653,10 @@ struct ActiveAgentProcessDiscovery {
             || lowered.contains("/com.conductor.app/") {
             return "Conductor"
         }
+        // T3 Code also ships as "T3 Code (Beta).app" and "T3 Code (Nightly).app".
+        if lowered.range(of: "/t3 code[^/]*\\.app/contents/", options: .regularExpression) != nil {
+            return "T3 Code"
+        }
         if lowered.contains("/qoder.app/") {
             return "Qoder"
         }
