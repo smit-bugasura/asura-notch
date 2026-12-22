@@ -7,7 +7,7 @@ import SwiftUI
 /// Optional features the user can switch on in Settings.
 enum NotchFeature: String, CaseIterable, Codable {
     case todo, music, meeting, focus, usage, recap, outfits, icons
-    case diff, plans, shortcuts, restart, usageAlerts, tasks, battery
+    case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones
 
     /// Shown as their own group in Settings.
     static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .restart]
@@ -33,6 +33,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .usageAlerts: .orange
         case .tasks: .brown
         case .battery: .green
+        case .headphones: .blue
         }
     }
 
@@ -53,6 +54,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .usageAlerts: "bell.badge.fill"
         case .tasks: "server.rack"
         case .battery: "battery.100percent.bolt"
+        case .headphones: "headphones"
         }
     }
 }
@@ -127,6 +129,7 @@ final class NotchExtras {
     var alerts: [UsageAlert] = []
     var quickNotice: QuickNotice?
     @ObservationIgnored private var batteryWatch: BatteryWatch?
+    @ObservationIgnored private var headphoneWatch: HeadphoneWatch?
     var tasks: [BackgroundTask] = []
     var stoppingTasks: Set<String> = []
     var taskError: String?
@@ -227,6 +230,14 @@ final class NotchExtras {
                 case .unplugged: QuickNotice(icon: "battery.75percent", tint: .white, title: lang.t("notice.battery.unplugged"), value: "\(percent)%")
                 case .low: QuickNotice(icon: "battery.25percent", tint: percent <= 10 ? .red : .orange, title: lang.t("notice.battery.low"), value: "\(percent)%")
                 }
+            }
+        }
+        if features.contains(.headphones), headphoneWatch == nil {
+            headphoneWatch = HeadphoneWatch { [weak self] name in
+                guard let self, self.features.contains(.headphones), let lang = self.model?.lang else { return }
+                self.quickNotice = QuickNotice(
+                    icon: HeadphoneWatch.icon(for: name), tint: .white, title: lang.t("notice.headphones.connected"), value: name
+                )
             }
         }
         if !features.contains(.tasks) {

@@ -405,3 +405,6 @@
 "notice.battery.pluggedIn" = "Charging";
 "notice.battery.unplugged" = "On battery";
 "notice.battery.low" = "Low battery";
+"extras.feature.headphones" = "Headphones";
+"extras.feature.headphones.note" = "Their name when sound switches to them.";
+"notice.headphones.connected" = "Connected";

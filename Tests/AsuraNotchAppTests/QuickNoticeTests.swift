@@ -15,4 +15,11 @@ struct QuickNoticeTests {
         #expect(news((20, true), (19, true)) == nil)
         #expect(news((11, true), (9, true)) == .low)
     }
+
+    @Test @MainActor func readsTheSoundOutput() {
+        #expect(HeadphoneWatch.icon(for: "Sam’s AirPods Pro") == "airpodspro")
+        #expect(HeadphoneWatch.icon(for: "WH-1000XM5") == "headphones")
+        // Machines that run the tests may have no sound output at all.
+        if let output = HeadphoneWatch.output() { #expect(!output.name.isEmpty) }
+    }
 }

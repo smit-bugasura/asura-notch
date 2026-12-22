@@ -405,3 +405,6 @@
 "notice.battery.pluggedIn" = "正在充电";
 "notice.battery.unplugged" = "使用电池";
 "notice.battery.low" = "电量不足";
+"extras.feature.headphones" = "耳机";
+"extras.feature.headphones.note" = "声音切换到耳机时显示耳机名称。";
+"notice.headphones.connected" = "已连接";
