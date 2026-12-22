@@ -407,3 +407,5 @@
 "extras.feature.headphones" = "耳機";
 "extras.feature.headphones.note" = "聲音切換到耳機時顯示耳機名稱。";
 "notice.headphones.connected" = "已連接";
+"extras.settings.swipe" = "輕掃切換歌曲";
+"extras.settings.swipe.note" = "在音樂區域用雙指向左輕掃播放下一首，向右輕掃播放上一首。";

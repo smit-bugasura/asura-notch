@@ -233,6 +233,16 @@ struct NotchExtrasView: View {
             .padding(.vertical, 1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            if model.asura.swipesSongs {
+                SongSwipeArea { command in
+                    if model.hapticFeedbackEnabled {
+                        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                    }
+                    extras.music(command)
+                }
+            }
+        }
         .background(alignment: .topLeading) {
             if model.asura.musicGlows, let track = extras.nowPlaying {
                 let color = extras.artwork == nil ? playerColor : extras.artworkColor ?? .white

@@ -48,6 +48,8 @@ struct AsuraPreferences: Equatable, Codable {
     var breakMinutes = 5
     /// The music glows in the colour of its cover.
     var musicGlows = true
+    /// Two fingers sideways over the music skip a song.
+    var swipesSongs = false
     /// Palette positions the user picked; other projects get one from their name.
     var projectColors: [String: Int] = [:]
     var projectPictures: [String: ProjectPicture.Choice] = [:]
@@ -88,6 +90,7 @@ struct AsuraPreferences: Equatable, Codable {
         projectColors = try values.decodeIfPresent([String: Int].self, forKey: .projectColors) ?? [:]
         projectPictures = try values.decodeIfPresent([String: ProjectPicture.Choice].self, forKey: .projectPictures) ?? [:]
         musicGlows = try values.decodeIfPresent(Bool.self, forKey: .musicGlows) ?? true
+        swipesSongs = try values.decodeIfPresent(Bool.self, forKey: .swipesSongs) ?? false
     }
 
     var showsStage: Bool { isEnabled && showsFullBody }

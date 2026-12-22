@@ -408,3 +408,5 @@
 "extras.feature.headphones" = "耳机";
 "extras.feature.headphones.note" = "声音切换到耳机时显示耳机名称。";
 "notice.headphones.connected" = "已连接";
+"extras.settings.swipe" = "轻扫切换歌曲";
+"extras.settings.swipe.note" = "在音乐区域用双指向左轻扫播放下一首，向右轻扫播放上一首。";
