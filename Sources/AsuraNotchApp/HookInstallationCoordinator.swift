@@ -673,7 +673,8 @@ final class HookInstallationCoordinator {
         }
     }
 
-    /// Attempts to auto-repair repairable issues by re-installing hooks.
+    /// Attempts to auto-repair repairable issues by re-installing hooks, only for
+    /// agents the user has turned on.
     /// Returns true if any repairs were attempted.
     @discardableResult
     func repairHooksIfNeeded() async -> Bool {
@@ -693,21 +694,21 @@ final class HookInstallationCoordinator {
         openCodeHealthReport = openCodeReport
 
         // Repair Claude hooks if there are repairable issues
-        if !claudeReport.repairableIssues.isEmpty, hooksBinaryURL != nil {
+        if !claudeReport.repairableIssues.isEmpty, intentStore.intent(for: .claudeCode) == .installed, hooksBinaryURL != nil {
             onStatusMessage?("Repairing Claude hooks: \(claudeReport.repairableIssues.map(\.description).joined(separator: "; "))")
             installClaudeHooks()
             repaired = true
         }
 
         // Repair Codex hooks if there are repairable issues
-        if !codexReport.repairableIssues.isEmpty, hooksBinaryURL != nil {
+        if !codexReport.repairableIssues.isEmpty, intentStore.intent(for: .codex) == .installed, hooksBinaryURL != nil {
             onStatusMessage?("Repairing Codex hooks: \(codexReport.repairableIssues.map(\.description).joined(separator: "; "))")
             installCodexHooks()
             repaired = true
         }
 
         // Repair OpenCode plugin if there are repairable issues
-        if !openCodeReport.repairableIssues.isEmpty {
+        if !openCodeReport.repairableIssues.isEmpty, intentStore.intent(for: .openCode) == .installed {
             onStatusMessage?("Repairing OpenCode plugin: \(openCodeReport.repairableIssues.map(\.description).joined(separator: "; "))")
             installOpenCodePlugin()
             repaired = true
