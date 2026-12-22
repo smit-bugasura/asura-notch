@@ -38,7 +38,6 @@ struct AsuraMoodTests {
         var running = session("a", .running)
         running.claudeMetadata = ClaudeSessionMetadata(currentTool: tool, currentToolInputPreview: input, currentToolSummary: summary)
         let lang = LanguageManager()
-        lang.language = .en
         #expect(running.activityText(in: lang) == expected)
     }
 
