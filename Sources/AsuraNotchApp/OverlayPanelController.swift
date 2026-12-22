@@ -364,6 +364,12 @@ final class OverlayPanelController {
         return Self.rectContainsIncludingEdges(expandedNotch, point: screenPoint)
     }
 
+    /// Room to aim at while dragging a file.
+    func isPointNearNotch(_ screenPoint: NSPoint) -> Bool {
+        guard let model, let surface = closedSurfaceRect(for: model) else { return false }
+        return Self.rectContainsIncludingEdges(surface.insetBy(dx: -30, dy: -16), point: screenPoint)
+    }
+
     func isPointInExpandedArea(_ screenPoint: NSPoint) -> Bool {
         guard let model, model.notchStatus == .opened else {
             return isPointInClosedSurfaceArea(screenPoint)
@@ -509,7 +515,7 @@ final class OverlayPanelController {
 
         if visibleSessions.isEmpty {
             // Also when the only sessions are idle ones that Settings hides.
-            return Self.openedEmptyStateHeight + NotchExtrasView.height(for: model.asura.features)
+            return Self.openedEmptyStateHeight + NotchExtrasView.height(for: model.asura.features) + FileShelfRow.height(for: model)
         }
 
         let actionableID = model.notchSurface.sessionID
@@ -554,7 +560,7 @@ final class OverlayPanelController {
         let listHeight = rowHeights.reduce(CGFloat.zero, +) + replyHeight + titles + peek
         // Cap to match AutoHeightScrollView's maxHeight in NotchPanelView.
         // The extras take their room from the list's cap, so a full panel still fits the screen.
-        let extrasHeight = NotchExtrasView.height(for: model.asura.features)
+        let extrasHeight = NotchExtrasView.height(for: model.asura.features) + FileShelfRow.height(for: model)
         let cappedListHeight = min(listHeight, Self.maxSessionListHeight - extrasHeight)
         // The Asura stage takes the place of the plain text header.
         let stageHeight = model.asura.showsStage

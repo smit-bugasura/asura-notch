@@ -142,6 +142,7 @@ struct NotchPanelView: View {
     @State private var showingQuitConfirmation = false
     @State private var keepsOpenedSurfaceMounted = false
     @State private var hasArrived = false
+    @State private var isDropTargeted = false
     @State private var openedSurfaceMountGeneration: UInt64 = 0
 
     private var isOpened: Bool {
@@ -405,6 +406,12 @@ struct NotchPanelView: View {
                 model.notchOpen(reason: .click)
             }
         }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard model.asura.features.contains(.shelf), urls.contains(where: \.isFileURL) else { return false }
+            model.extras.shelf.add(urls)
+            return true
+        } isTargeted: { isDropTargeted = $0 }
+        .onChange(of: FileShelfRow.height(for: model)) { model.refreshOverlayPlacement() }
     }
 
     private func syncOpenedSurfaceMount(with status: NotchStatus, immediate: Bool = false) {
@@ -667,6 +674,8 @@ struct NotchPanelView: View {
                 }
                 NotchExtrasView(model: model, sideInset: sessionListSideInset)
                     .modifier(Arrival(order: 3, hasArrived: hasArrived))
+                FileShelfRow(model: model, sideInset: sessionListSideInset, isTargeted: isDropTargeted)
+                    .modifier(Arrival(order: 3, hasArrived: hasArrived))
             } else {
                 sessionList
             }
@@ -774,6 +783,8 @@ struct NotchPanelView: View {
                     NotchExtrasView(model: model, sideInset: sessionListSideInset)
                         .modifier(Arrival(order: 3, hasArrived: hasArrived))
                         .zIndex(-1) // The glow of the music stays behind everything else.
+                    FileShelfRow(model: model, sideInset: sessionListSideInset, isTargeted: isDropTargeted)
+                        .modifier(Arrival(order: 3, hasArrived: hasArrived))
                     if !model.notchListSessions.isEmpty {
                         hairline.modifier(Arrival(order: 3, hasArrived: hasArrived))
                     }
