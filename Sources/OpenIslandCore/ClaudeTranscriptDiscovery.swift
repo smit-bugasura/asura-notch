@@ -203,7 +203,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             currentToolInputPreview: currentToolInputPreview,
             model: model
         )
-        let summary = lastAssistantMessage
+        let summary = lastAssistantMessage.flatMap(normalizedText)
             ?? lastUserPrompt
             ?? "Recovered Claude session in \(workspaceName)."
 
@@ -267,9 +267,10 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
 
         for block in blocks {
             if block["type"] as? String == "text",
-               let text = block["text"] as? String,
-               let normalized = normalizedText(text) {
-                return normalized
+               let text = block["text"] as? String {
+                // Keep the whole reply with its line breaks: the session list can show it in full.
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { return trimmed }
             }
         }
 

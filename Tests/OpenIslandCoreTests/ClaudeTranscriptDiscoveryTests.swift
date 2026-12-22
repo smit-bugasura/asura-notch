@@ -87,4 +87,22 @@ struct ClaudeTranscriptDiscoveryTests {
         #expect(sessions.count == 1)
         #expect(sessions.first?.jumpTarget?.terminalApp == "Claude.app")
     }
+
+    @Test
+    func longReplyIsKeptWholeWhileSummaryStaysShort() throws {
+        let reply = "**Done.**\n\n- first\n- second\n\n" + String(repeating: "word ", count: 100) + "end"
+        let record: [String: Any] = [
+            "type": "assistant", "sessionId": "ccc33333", "cwd": "/Users/test/project",
+            "message": ["role": "assistant", "content": [["type": "text", "text": reply]]],
+        ]
+        let line = String(decoding: try JSONSerialization.data(withJSONObject: record), as: UTF8.self)
+        let (discovery, root) = try makeDiscovery(line: line)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let session = try #require(discovery.discoverRecentSessions().first)
+
+        #expect(session.claudeMetadata?.lastAssistantMessage == reply)
+        #expect(session.summary.count == 140)
+        #expect(!session.summary.contains("\n"))
+    }
 }

@@ -568,7 +568,10 @@ final class OverlayPanelController {
             return session.estimatedIslandRowHeight(at: now)
         }
 
-        let rowsHeight = rowHeights.reduce(CGFloat.zero, +)
+        let replyHeight = visibleSessions.contains { $0.id == model.expandedReplySessionID }
+            ? model.expandedReplyHeight
+            : 0
+        let rowsHeight = rowHeights.reduce(CGFloat.zero, +) + replyHeight
         let spacingHeight = CGFloat(max(0, rowHeights.count - 1)) * Self.openedRowSpacing
         let listHeight = rowsHeight + spacingHeight
         // Cap to match AutoHeightScrollView's maxHeight in IslandPanelView.

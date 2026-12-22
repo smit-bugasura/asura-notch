@@ -793,6 +793,24 @@ final class AppModel {
     /// Measured by SwiftUI GeometryReader in notification mode. Used by panel controller for sizing.
     /// Uses a tolerance of 2pt to avoid infinite layout loops caused by floating-point jitter
     /// in GeometryReader measurements across consecutive layout passes.
+    /// Session whose full last reply is open in the session list.
+    var expandedReplySessionID: String? {
+        didSet {
+            guard expandedReplySessionID != oldValue else { return }
+            expandedReplyHeight = 0
+            overlay.refreshOverlayPlacementIfVisible()
+        }
+    }
+
+    /// Measured height of that reply, so the panel can grow to fit it.
+    var expandedReplyHeight: CGFloat = 0 {
+        didSet {
+            if expandedReplyHeight > 0, abs(expandedReplyHeight - oldValue) >= 2 {
+                overlay.refreshOverlayPlacementIfVisible()
+            }
+        }
+    }
+
     var measuredNotificationContentHeight: CGFloat = 0 {
         didSet {
             let delta = abs(measuredNotificationContentHeight - oldValue)

@@ -713,7 +713,13 @@ struct IslandPanelView: View {
                         onReply: TerminalTextSender.canReply(to: session, enabled: model.completionReplyEnabled)
                             ? { model.replyToSession(session, text: $0) } : nil,
                         onJump: { model.jumpToSession(session) },
-                        onDismiss: session.isRemote ? { model.dismissSession(session.id) } : nil
+                        onDismiss: session.isRemote ? { model.dismissSession(session.id) } : nil,
+                        isReplyExpanded: model.expandedReplySessionID == session.id,
+                        onToggleReply: {
+                            model.expandedReplySessionID =
+                                model.expandedReplySessionID == session.id ? nil : session.id
+                        },
+                        onReplyHeight: { model.expandedReplyHeight = $0 }
                     )
                 }
             }
@@ -1274,6 +1280,9 @@ private struct IslandSessionRow: View {
     var onReply: ((String) -> Void)?
     let onJump: () -> Void
     var onDismiss: (() -> Void)?
+    var isReplyExpanded: Bool = false
+    var onToggleReply: (() -> Void)?
+    var onReplyHeight: ((CGFloat) -> Void)?
 
     @State private var isHighlighted = false
     @State private var detailOverride: Bool?
@@ -1290,7 +1299,8 @@ private struct IslandSessionRow: View {
             threshold: completedStaleThreshold
         )
         let defaultShowsDetail = !isStaleCompleted && (rawPresence != .inactive || isActionable)
-        let showsDetail = detailOverride ?? defaultShowsDetail
+        let showsFullReply = isReplyExpanded && fullReplyText != nil
+        let showsDetail = showsFullReply || (detailOverride ?? defaultShowsDetail)
         let presence = isStaleCompleted
             ? .inactive
             : ((showsDetail && rawPresence == .inactive) ? .active : rawPresence)
@@ -1324,7 +1334,8 @@ private struct IslandSessionRow: View {
             }
         }
         .opacity(isStaleCompleted ? 0.7 : 1)
-        .modifier(ConditionalDrawingGroup(enabled: useDrawingGroup && !isActionable))
+        // A scroll view cannot render inside a drawing group.
+        .modifier(ConditionalDrawingGroup(enabled: useDrawingGroup && !isActionable && !showsFullReply))
         .contentShape(Rectangle())
         .animation(.easeInOut(duration: 0.15), value: isHighlighted)
         .onTapGesture(perform: handlePrimaryTap)
@@ -1377,7 +1388,7 @@ private struct IslandSessionRow: View {
                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(summaryAgeColor(for: presence))
                     .frame(minWidth: 30, alignment: .trailing)
-                detailToggleButton(isOpen: showsDetail)
+                detailToggleButton(isOpen: fullReplyText != nil ? isReplyExpanded : showsDetail)
                 if let onDismiss {
                     DismissButton(action: onDismiss)
                 }
@@ -1391,7 +1402,29 @@ private struct IslandSessionRow: View {
 
     @ViewBuilder
     private func rowAuxiliaryDetails(presence: IslandSessionPresence) -> some View {
-        if !shouldShowEmbeddedDetailBody,
+        if isReplyExpanded, let fullReplyText {
+            AutoHeightScrollView(maxHeight: 320) {
+                Markdown(fullReplyText)
+                    .markdownTheme(.completionCard)
+                    .markdownImageProvider(BlockedImageProvider())
+                    .markdownInlineImageProvider(BlockedInlineImageProvider())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .padding(.vertical, 4)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {} // Reading the reply must not trigger the row's jump.
+            .padding(.leading, detailLeadingInset)
+            .padding(.trailing, sideInset)
+            .padding(.bottom, 10)
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { onReplyHeight?(geo.size.height) }
+                        .onChange(of: geo.size.height) { _, height in onReplyHeight?(height) }
+                }
+            )
+        } else if !shouldShowEmbeddedDetailBody,
            let activityLine = session.spotlightActivityLineText ?? expandedActivityLineText {
             Text(activityLine)
                 .font(.system(size: 11, weight: .medium))
@@ -1661,6 +1694,18 @@ private struct IslandSessionRow: View {
         case .running:
             EmptyView()
         }
+    }
+
+    /// Full last reply for the list's arrow. Nil when there is no reply, or
+    /// when the row already shows it as a completion card.
+    private var fullReplyText: String? {
+        guard onToggleReply != nil,
+              !(session.phase == .completed && shouldShowEmbeddedDetailBody),
+              let text = session.lastAssistantMessageText?.trimmedForNotificationCard,
+              !text.isEmpty else {
+            return nil
+        }
+        return text
     }
 
     private var shouldShowEmbeddedDetailBody: Bool {
@@ -2096,7 +2141,11 @@ private struct IslandSessionRow: View {
         Button {
             guard isInteractive else { return }
             withAnimation(.easeInOut(duration: 0.2)) {
-                detailOverride = !isOpen
+                if fullReplyText != nil {
+                    onToggleReply?()
+                } else {
+                    detailOverride = !isOpen
+                }
             }
         } label: {
             Image(systemName: "chevron.down")
