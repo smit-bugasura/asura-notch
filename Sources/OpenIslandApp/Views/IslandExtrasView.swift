@@ -5,7 +5,7 @@ import SwiftUI
 struct IslandExtrasView: View {
     static let chipFeatures: Set<IslandFeature> = [.focus, .meeting, .recap]
     static let cardFeatures: Set<IslandFeature> = [.todo, .music]
-    private static let chipHeight: CGFloat = 32
+    private static let chipHeight: CGFloat = 54
     private static let cardHeight: CGFloat = 124
 
     /// Fixed for a set of features, so the panel never jumps while it is open.
@@ -47,24 +47,27 @@ struct IslandExtrasView: View {
         }
     }
 
-    // MARK: - Chips
+    // MARK: - Tiles
 
     private var focusChip: some View {
         Button {
             extras.focus == nil ? extras.startFocus() : extras.stopFocus()
         } label: {
-            chip(icon: extras.focus == nil ? "play.fill" : (extras.focus?.isBreak == true ? "cup.and.saucer.fill" : "stop.fill"), tint: .orange) {
-                if let focus = extras.focus {
-                    HStack(spacing: 4) {
-                        Text(lang.t(focus.isBreak ? "extras.focus.break" : "extras.focus.running"))
-                        Text(timerInterval: focus.start...focus.end, countsDown: true).monospacedDigit()
-                    }
-                } else {
-                    Text(lang.t("extras.focus.start", model.asura.focusMinutes))
+            if let focus = extras.focus {
+                tile(
+                    icon: focus.isBreak ? "cup.and.saucer.fill" : "stop.fill",
+                    color: focus.isBreak ? .green : .red,
+                    caption: lang.t(focus.isBreak ? "extras.focus.break" : "extras.focus.running")
+                ) {
+                    Text(timerInterval: focus.start...focus.end, countsDown: true).monospacedDigit()
+                }
+            } else {
+                tile(icon: "play.fill", color: .red, caption: lang.t("extras.feature.focus")) {
+                    Text(lang.t("extras.settings.minutes", model.asura.focusMinutes))
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .help(lang.t(extras.focus == nil ? "extras.focus.startHelp" : "extras.focus.stopHelp"))
     }
 
@@ -72,25 +75,33 @@ struct IslandExtrasView: View {
     private var meetingChip: some View {
         if !extras.calendarAccess {
             Button { extras.requestAccess(to: .event) } label: {
-                chip(icon: "calendar", tint: .blue) { Text(lang.t("extras.allow.calendar")) }
+                tile(icon: "calendar", color: .blue, caption: lang.t("extras.feature.meeting")) {
+                    Text(lang.t("extras.allow.calendar"))
+                }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
         } else if let meeting = extras.meeting {
             let minutes = max(1, Int((meeting.start.timeIntervalSince(extras.clock) / 60).rounded(.up)))
-            chip(icon: "calendar", tint: .blue) {
-                Text(minutes < 60
-                    ? lang.t("extras.meeting.in", meeting.title, minutes)
-                    : "\(meeting.title) · \(meeting.start.formatted(date: .omitted, time: .shortened))")
+            tile(
+                icon: "calendar",
+                color: minutes <= 5 ? .orange : .blue,
+                caption: minutes < 60
+                    ? lang.t("extras.meeting.in", minutes)
+                    : meeting.start.formatted(date: .omitted, time: .shortened)
+            ) {
+                Text(meeting.title)
             }
             .help(meeting.title)
         } else {
-            chip(icon: "calendar", tint: .blue) { Text(lang.t("extras.meeting.none")) }
+            tile(icon: "calendar", color: .blue, caption: lang.t("extras.feature.meeting")) {
+                Text(lang.t("extras.meeting.none"))
+            }
         }
     }
 
     private var recapChip: some View {
         let today = extras.today
-        return chip(icon: "checkmark.seal.fill", tint: .green) {
+        return tile(icon: "checkmark", color: .green, caption: lang.t("extras.recap.today")) {
             Text(lang.t(
                 "extras.recap.line",
                 today.finished,
@@ -100,20 +111,26 @@ struct IslandExtrasView: View {
         .help(lang.t("extras.recap.help"))
     }
 
-    private func chip<Label: View>(icon: String, tint: Color, @ViewBuilder label: () -> Label) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 10.5, weight: .bold))
-                .foregroundStyle(tint)
-            label()
-                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                .foregroundStyle(V6Palette.paper.opacity(0.85))
-                .lineLimit(1)
+    private func tile<Value: View>(
+        icon: String, color: Color, caption: String, @ViewBuilder value: () -> Value
+    ) -> some View {
+        HStack(spacing: 10) {
+            ColorIcon(systemName: icon, color: color, size: 32)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(caption)
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.55))
+                value()
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 11)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Capsule().fill(.white.opacity(0.06)))
-        .contentShape(Capsule())
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.06)))
+        .contentShape(Rectangle())
     }
 
     // MARK: - To-do card
@@ -122,7 +139,8 @@ struct IslandExtrasView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(lang.t("extras.todo.title"))
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
                 Spacer()
                 Button {
                     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.reminders") {
@@ -154,18 +172,21 @@ struct IslandExtrasView: View {
                             Button { extras.toggle(todo) } label: {
                                 HStack(spacing: 7) {
                                     Image(systemName: todo.isDone ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(todo.isDone ? .green : .white.opacity(0.45))
+                                        .font(.system(size: 15, weight: .medium))
+                                        .foregroundStyle(todo.isDone ? .green : .orange)
                                     Text(todo.title)
-                                        .font(.system(size: 12, weight: .medium))
+                                        .font(.system(size: 13, weight: .medium))
                                         .strikethrough(todo.isDone)
                                         .foregroundStyle(V6Palette.paper.opacity(todo.isDone ? 0.4 : 0.9))
                                         .lineLimit(1)
                                     Spacer(minLength: 4)
                                     if let due = todo.due, due < .now, !Calendar.current.isDateInToday(due) {
                                         Text(lang.t("extras.todo.late"))
-                                            .font(.system(size: 9.5, weight: .bold))
+                                            .font(.system(size: 10, weight: .bold))
                                             .foregroundStyle(.orange)
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2)
+                                            .background(Capsule().fill(.orange.opacity(0.18)))
                                     }
                                 }
                                 .contentShape(Rectangle())
@@ -184,56 +205,61 @@ struct IslandExtrasView: View {
     // MARK: - Music card
 
     private var musicCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 9) {
-                Image(systemName: "music.note")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(LinearGradient(
-                                colors: extras.nowPlaying?.bundleID == IslandExtras.spotifyBundleID ? [.green, .teal] : [.pink, .orange],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            ))
+        HStack(spacing: 14) {
+            Group {
+                if let artwork = extras.artwork {
+                    Image(nsImage: artwork).resizable().scaledToFill()
+                } else {
+                    LinearGradient(
+                        colors: extras.nowPlaying?.bundleID == IslandExtras.spotifyBundleID ? [.green, .teal] : [.pink, .orange],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
                     )
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(extras.nowPlaying?.title ?? lang.t("extras.music.none"))
-                        .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(V6Palette.paper)
-                    Text(extras.nowPlaying?.artist ?? lang.t("extras.music.hint"))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.5))
+                    .overlay {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 34, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.95))
+                    }
                 }
-                .lineLimit(1)
+            }
+            .frame(width: 100, height: 100)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(extras.nowPlaying?.title ?? lang.t("extras.music.none"))
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(extras.musicError ?? extras.nowPlaying?.artist ?? lang.t("extras.music.hint"))
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(extras.musicError == nil ? .white.opacity(0.6) : .orange)
+                    .lineLimit(extras.musicError == nil ? 1 : 2)
                 Spacer(minLength: 0)
+                HStack(spacing: 10) {
+                    musicButton("backward.fill", "extras.music.previous", command: "previous track")
+                    musicButton(
+                        extras.nowPlaying?.isPlaying == true ? "pause.fill" : "play.fill",
+                        "extras.music.playPause", command: "playpause", isMain: true
+                    )
+                    musicButton("forward.fill", "extras.music.next", command: "next track")
+                }
+                .frame(maxWidth: .infinity)
             }
-            if let error = extras.musicError {
-                Text(error).font(.system(size: 10)).foregroundStyle(.orange).lineLimit(2)
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: 26) {
-                musicButton("backward.fill", "extras.music.previous", command: "previous track")
-                musicButton(
-                    extras.nowPlaying?.isPlaying == true ? "pause.fill" : "play.fill",
-                    "extras.music.playPause", command: "playpause"
-                )
-                musicButton("forward.fill", "extras.music.next", command: "next track")
-            }
-            .frame(maxWidth: .infinity)
+            .padding(.vertical, 3)
         }
         .modifier(CardStyle())
     }
 
-    private func musicButton(_ icon: String, _ key: String, command: String) -> some View {
+    private func musicButton(_ icon: String, _ key: String, command: String, isMain: Bool = false) -> some View {
         Button { extras.music(command) } label: {
             Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(V6Palette.paper)
-                .frame(width: 28, height: 24)
-                .contentShape(Rectangle())
+                .font(.system(size: isMain ? 17 : 15, weight: .bold))
+                .foregroundStyle(isMain ? .black : .white)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(.white.opacity(isMain ? 1 : 0)))
+                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .help(lang.t(key))
         .accessibilityLabel(lang.t(key))
     }
@@ -252,10 +278,35 @@ struct IslandExtrasView: View {
     private struct CardStyle: ViewModifier {
         func body(content: Content) -> some View {
             content
-                .padding(11)
+                .padding(12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.055)))
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.06)))
         }
+    }
+}
+
+private struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+/// White symbol on a coloured tile, as in System Settings.
+struct ColorIcon: View {
+    let systemName: String
+    let color: Color
+    var size: CGFloat = 22
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: size * 0.52, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(color.gradient))
+            .accessibilityHidden(true)
     }
 }
 

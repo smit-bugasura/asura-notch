@@ -268,7 +268,7 @@ struct AppearanceSettingsPane: View {
             rightSlotCard(.agents, icon: { AgentsMiniGridPreview() },
                           title: lang.t("settings.appearance.rightSlot.agents"))
             rightSlotCard(.none,   icon: { Text("—")
-                                      .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                                      .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
                                       .foregroundStyle(V6Palette.paper.opacity(0.5)) },
                           title: lang.t("settings.appearance.rightSlot.none"))
         }
@@ -376,7 +376,7 @@ struct AppearanceSettingsPane: View {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(Color.white.opacity(0.04))
                     Text(sample)
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded).monospacedDigit())
                         .foregroundStyle(V6Palette.paper.opacity(option == .off ? 0.4 : 0.9))
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -524,7 +524,7 @@ struct AppearanceSettingsPane: View {
                     model.updateAppearancePreferences(for: editingProfile) { $0.completedStaleThreshold = option }
                 } icon: {
                     Text(title(for: option))
-                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(V6Palette.paper.opacity(0.9))
                 }
             }
@@ -535,8 +535,8 @@ struct AppearanceSettingsPane: View {
 
     private func partHeader(title: String) -> some View {
         Text(title)
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.92))
+            .font(.system(size: 22, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
     }
 
     private func optionCard<Icon: View>(
@@ -579,14 +579,13 @@ struct AppearanceSettingsPane: View {
 
     private func sectionHeader(title: String, note: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title.uppercased())
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .tracking(1.2)
-                .foregroundStyle(Color.white.opacity(0.55))
+            Text(title)
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.92))
             if let note {
                 Text(note)
                     .font(.system(size: 11.5))
-                    .foregroundStyle(Color.white.opacity(0.38))
+                    .foregroundStyle(Color.white.opacity(0.55))
             }
         }
     }
@@ -594,7 +593,7 @@ struct AppearanceSettingsPane: View {
     private func monoChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 10)
@@ -962,7 +961,7 @@ private struct SessionListPanelPreview: View {
     }
 
     private var preferredPanelWidth: CGFloat {
-        profile == .notch ? 540 : 520
+        620
     }
 
     private func panel(width: CGFloat) -> some View {
@@ -978,6 +977,7 @@ private struct SessionListPanelPreview: View {
             }
             .clipShape(surfaceShape)
         }
+        .fontDesign(.rounded)
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -987,18 +987,13 @@ private struct SessionListPanelPreview: View {
     }
 
     private var sideInset: CGFloat {
-        profile == .notch ? 46 : 16
+        profile == .notch ? NotchShape.openedTopRadius + 14 : 14
     }
 
     private var panelHead: some View {
         HStack(spacing: 8) {
             UnifiedBars(mode: .waiting, size: 22)
                 .frame(width: 24, height: 24)
-
-            Text(lang.t("island.sessionList.title").uppercased())
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                .tracking(1.4)
-                .foregroundStyle(V6Palette.paper.opacity(0.55))
 
             ViewThatFits(in: .horizontal) {
                 previewSessionOverview(compact: false)
@@ -1011,12 +1006,7 @@ private struct SessionListPanelPreview: View {
         }
         .padding(.leading, sideInset)
         .padding(.trailing, sideInset)
-        .frame(height: 42)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(.white.opacity(0.05))
-                .frame(height: 1)
-        }
+        .frame(height: 46)
     }
 
     private func previewHeaderButton(systemName: String) -> some View {
@@ -1028,7 +1018,7 @@ private struct SessionListPanelPreview: View {
     }
 
     private func previewSessionOverview(compact: Bool) -> some View {
-        HStack(spacing: compact ? 7 : 9) {
+        HStack(spacing: 6) {
             previewSessionOverviewMetric(
                 count: items.count,
                 title: lang.t("island.sessionOverview.total"),
@@ -1096,9 +1086,12 @@ private struct SessionListPanelPreview: View {
                 : "\(count) \(compact ? compactTitle : title)"
 
             Text(label)
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                .foregroundStyle(tint == nil ? V6Palette.paper.opacity(0.34) : V6Palette.paper.opacity(0.48))
+                .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(.white.opacity(tint == nil ? 0.6 : 0.85))
         }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(Capsule().fill((tint ?? .white).opacity(tint == nil ? 0.08 : 0.16)))
     }
 
     private var listBody: some View {
@@ -1112,9 +1105,11 @@ private struct SessionListPanelPreview: View {
                     SessionListLivePreviewRow(
                         item: item,
                         indicator: indicator,
-                        sideInset: sideInset,
+                        sideInset: 14,
                         lang: lang
                     )
+                    .padding(.horizontal, sideInset)
+                    .padding(.vertical, 3)
                 }
             }
         }
@@ -1123,24 +1118,18 @@ private struct SessionListPanelPreview: View {
     private func sectionHeader(_ section: AppearanceSessionPreviewSection) -> some View {
         HStack(spacing: 8) {
             sectionDot(for: section)
-            Text(section.title.uppercased())
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                .tracking(0.4)
+            Text(section.title)
+                .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(V6Palette.paper.opacity(0.7))
             Text("\(section.items.count)")
-                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
                 .foregroundStyle(V6Palette.paper.opacity(0.4))
             Spacer(minLength: 0)
         }
         .padding(.leading, sideInset)
         .padding(.trailing, sideInset)
         .padding(.top, 9)
-        .padding(.bottom, 6)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(.white.opacity(0.05))
-                .frame(height: 1)
-        }
+        .padding(.bottom, 4)
     }
 
     @ViewBuilder
@@ -1152,12 +1141,7 @@ private struct SessionListPanelPreview: View {
 
     private var panelFoot: some View {
         Color.clear
-            .frame(height: 10)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(.white.opacity(0.05))
-                .frame(height: 1)
-        }
+            .frame(height: 12)
     }
 }
 
@@ -1191,7 +1175,7 @@ private struct SessionListLivePreviewRow: View {
                     agentChip
                     sideBadge(item.terminal)
                     Text(item.age)
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
                         .foregroundStyle(V6Palette.paper.opacity(item.phase == .idle ? 0.32 : 0.45))
                         .frame(minWidth: 30, alignment: .trailing)
 
@@ -1213,11 +1197,11 @@ private struct SessionListLivePreviewRow: View {
                 detailPreview
             }
         }
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(.white.opacity(0.04))
-                .frame(height: 1)
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(item.phase == .approval || item.phase == .answer ? tint.opacity(0.14) : .white.opacity(0.06))
         }
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(alignment: .leading) {
             if indicator == .bar {
                 RoundedRectangle(cornerRadius: 999, style: .continuous)
@@ -1249,20 +1233,19 @@ private struct SessionListLivePreviewRow: View {
     }
 
     private var agentChip: some View {
-        Text(item.agentShort)
-            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+        Text(item.agentShort.capitalized)
+            .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
             .foregroundStyle(item.agentColor)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(item.agentColor.opacity(0.13), in: Capsule())
-            .overlay(Capsule().stroke(item.agentColor.opacity(0.35), lineWidth: 1))
+            .background(item.agentColor.opacity(0.16), in: Capsule())
     }
 
     private func sideBadge(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+            .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
             .foregroundStyle(V6Palette.paper.opacity(0.7))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
@@ -1280,6 +1263,7 @@ private struct SessionListLivePreviewRow: View {
                     .foregroundStyle(V6Palette.paper.opacity(0.86))
                 Text(lang.t("settings.appearance.preview.permissionBody"))
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .fontDesign(.monospaced)
                     .foregroundStyle(V6Palette.paper.opacity(0.78))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -1290,7 +1274,7 @@ private struct SessionListLivePreviewRow: View {
                     .foregroundStyle(V6Palette.paper.opacity(0.82))
             case .running:
                 Text(item.detail)
-                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded).monospacedDigit())
                     .foregroundStyle(V6Palette.paper.opacity(0.78))
             case .done:
                 Text(lang.t("settings.appearance.preview.replyAvailable"))
@@ -1304,7 +1288,6 @@ private struct SessionListLivePreviewRow: View {
         .padding(.leading, detailLeadingPadding)
         .padding(.trailing, sideInset)
         .padding(.bottom, 12)
-        .background(.white.opacity(0.015))
     }
 
     @ViewBuilder
@@ -1395,7 +1378,7 @@ private struct CountBadgePreview: View {
     let count: Int
     var body: some View {
         Text("×\(count)")
-            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
             .foregroundStyle(V6Palette.paper.opacity(0.72))
     }
 }
@@ -1479,10 +1462,10 @@ private struct UsageDisplayPreview: View {
                 .font(.system(size: 9.5, weight: .semibold))
                 .foregroundStyle(V6Palette.paper.opacity(0.66))
             Text(window)
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .font(.system(size: 9, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(V6Palette.paper.opacity(0.42))
             Text("\(value)%")
-                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                .font(.system(size: 9.5, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(color)
         }
         .padding(.horizontal, 6)
@@ -1546,7 +1529,7 @@ private struct SessionSortPreview: View {
             ForEach(rows.indices, id: \.self) { index in
                 HStack(spacing: 6) {
                     Text(rows[index].rank)
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 9, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(V6Palette.paper.opacity(0.55))
                         .frame(width: 12, alignment: .leading)
                     RoundedRectangle(cornerRadius: 2, style: .continuous)

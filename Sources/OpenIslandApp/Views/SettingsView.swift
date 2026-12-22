@@ -6,12 +6,12 @@ import OpenIslandCore
 
 enum SettingsTab: String, CaseIterable, Identifiable {
     case general
-    case setup
-    case display
-    case sound
-    case appearance
     case asura
     case features
+    case appearance
+    case display
+    case sound
+    case setup
     case watch
     case shortcuts
     case lab
@@ -90,7 +90,8 @@ enum SettingsSection: String, CaseIterable {
     }
 
     var tabs: [SettingsTab] {
-        SettingsTab.allCases.filter { $0.section == self }
+        // Shortcuts and Lab have no settings yet.
+        SettingsTab.allCases.filter { $0.section == self && $0 != .shortcuts && $0 != .lab }
     }
 }
 
@@ -98,14 +99,15 @@ enum SettingsSection: String, CaseIterable {
 
 struct SettingsView: View {
     var model: AppModel
-    @State private var selectedTab: SettingsTab = .general
+    // Reopens on the page used last.
+    @AppStorage("settings.selectedTab") private var selectedTab: SettingsTab = .general
 
     private var lang: LanguageManager { model.lang }
 
     var body: some View {
         NavigationSplitView {
             sidebar
-                .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
+                .navigationSplitViewColumnWidth(min: 210, ideal: 225, max: 260)
         } detail: {
             detailView
         }
@@ -121,21 +123,32 @@ struct SettingsView: View {
     @ViewBuilder
     private var sidebar: some View {
         List(selection: $selectedTab) {
-            ForEach(SettingsSection.allCases, id: \.self) { section in
+            ForEach(SettingsSection.allCases.filter { !$0.tabs.isEmpty }, id: \.self) { section in
                 Section(section.header(lang)) {
                     ForEach(section.tabs) { tab in
                         Label {
                             Text(tab.label(lang))
+                                .font(.system(size: 13, weight: .medium))
                         } icon: {
-                            Image(systemName: tab.icon)
-                                .foregroundStyle(tab.iconColor)
+                            ColorIcon(systemName: tab.icon, color: tab.iconColor)
                         }
+                        .padding(.vertical, 3)
                         .tag(tab)
                     }
                 }
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 10) {
+                AsuraView(mood: .hello, style: .face, size: 40, animated: model.asura.isAnimated)
+                Text(lang.t("app.name"))
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 10)
+        }
     }
 
     // MARK: Detail

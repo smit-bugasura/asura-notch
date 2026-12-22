@@ -8,12 +8,41 @@ struct FeaturesSettingsPane: View {
     var body: some View {
         Form {
             Section {
-                Picker(lang.t("extras.settings.width"), selection: $model.asura.panelWidth) {
+                HStack(spacing: 12) {
                     ForEach(IslandPanelWidth.allCases, id: \.self) { width in
-                        Text(lang.t("extras.settings.width.\(width.rawValue)")).tag(width)
+                        let selected = model.asura.panelWidth == width
+                        Button {
+                            model.asura.panelWidth = width
+                        } label: {
+                            VStack(spacing: 8) {
+                                // A small screen with the notch opened at this width.
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(LinearGradient(
+                                        colors: [Color(red: 0.96, green: 0.55, blue: 0.3), Color(red: 0.55, green: 0.13, blue: 0.2)],
+                                        startPoint: .top, endPoint: .bottom
+                                    ))
+                                    .frame(height: 84)
+                                    .overlay(alignment: .top) {
+                                        UnevenRoundedRectangle(bottomLeadingRadius: 8, bottomTrailingRadius: 8, style: .continuous)
+                                            .fill(.black)
+                                            .frame(width: width.points / 9, height: 46)
+                                    }
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .stroke(selected ? Color.accentColor : .white.opacity(0.1), lineWidth: selected ? 3 : 1)
+                                    )
+                                Text(lang.t("extras.settings.width.\(width.rawValue)"))
+                                    .fontWeight(selected ? .semibold : .regular)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
-                .pickerStyle(.segmented)
+                .padding(.vertical, 4)
+            } header: {
+                Text(lang.t("extras.settings.width"))
             }
 
             Section {
@@ -24,16 +53,16 @@ struct FeaturesSettingsPane: View {
                             if isOn { model.asura.features.insert(feature) } else { model.asura.features.remove(feature) }
                         }
                     )) {
-                        Label {
+                        HStack(spacing: 12) {
+                            ColorIcon(systemName: feature.icon, color: feature.color, size: 30)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(lang.t("extras.feature.\(feature.rawValue)"))
                                 Text(lang.t("extras.feature.\(feature.rawValue).note"))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
-                        } icon: {
-                            Image(systemName: feature.icon).foregroundStyle(.orange)
                         }
+                        .padding(.vertical, 3)
                     }
                 }
             } footer: {

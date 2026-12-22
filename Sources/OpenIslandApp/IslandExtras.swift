@@ -2,10 +2,23 @@ import AppKit
 import EventKit
 import Observation
 import OpenIslandCore
+import SwiftUI
 
 /// Optional features the user can switch on in Settings.
 enum IslandFeature: String, CaseIterable, Codable {
     case todo, music, meeting, focus, usage, recap, outfits
+
+    var color: Color {
+        switch self {
+        case .todo: .orange
+        case .music: .pink
+        case .meeting: .blue
+        case .focus: .red
+        case .usage: .yellow
+        case .recap: .green
+        case .outfits: .purple
+        }
+    }
 
     var icon: String {
         switch self {
@@ -74,7 +87,12 @@ final class IslandExtras {
     var todos: [TodoItem] = []
     var todoError: String?
     var meeting: UpcomingMeeting?
-    var nowPlaying: NowPlaying?
+    var nowPlaying: NowPlaying? {
+        didSet {
+            if nowPlaying?.title != oldValue?.title || nowPlaying?.artist != oldValue?.artist { readArtwork() }
+        }
+    }
+    var artwork: NSImage?
     var musicError: String?
     var focus: FocusTimer?
     var recap = DailyRecap(day: .now)
@@ -296,6 +314,25 @@ final class IslandExtras {
         }
     }
 
+    /// Apple Music hands over the cover it already has. Spotify only offers a
+    /// web address, and this app does not download pictures.
+    private func readArtwork() {
+        artwork = nil
+        guard let track = nowPlaying, track.bundleID == Self.musicBundleID else { return }
+        tell(Self.musicBundleID, "get raw data of artwork 1 of current track", reportsErrors: false) { [weak self] output in
+            // Printed as «data JPEGFFD8…»: a four-letter type, then hexadecimal bytes.
+            guard let self, self.nowPlaying?.title == track.title,
+                  let start = output.range(of: "«data ")?.upperBound, let end = output.lastIndex(of: "»") else { return }
+            let hex = Array(output[start..<end].utf8.dropFirst(4))
+            var data = Data(capacity: hex.count / 2)
+            for index in stride(from: 0, to: hex.count - 1, by: 2) {
+                guard let byte = UInt8(String(decoding: hex[index...index + 1], as: UTF8.self), radix: 16) else { return }
+                data.append(byte)
+            }
+            self.artwork = NSImage(data: data)
+        }
+    }
+
     private var runningPlayer: String? {
         [nowPlaying?.bundleID, Self.spotifyBundleID, Self.musicBundleID].compactMap { $0 }.first {
             !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty
@@ -312,7 +349,7 @@ final class IslandExtras {
         }
     }
 
-    private func tell(_ bundleID: String, _ command: String, then: @escaping @MainActor (String) -> Void) {
+    private func tell(_ bundleID: String, _ command: String, reportsErrors: Bool = true, then: @escaping @MainActor (String) -> Void) {
         let script = "tell application id \"\(bundleID)\"\n\(command)\nend tell"
         // Off the main thread: the first call waits for the user's answer to macOS's permission question.
         Task.detached { [weak self] in
@@ -338,7 +375,7 @@ final class IslandExtras {
                 if status == 0 {
                     self.musicError = nil
                     then(text.trimmingCharacters(in: .newlines))
-                } else {
+                } else if reportsErrors {
                     // -1743: the user has not allowed this app to control the player.
                     self.musicError = problem.contains("-1743")
                         ? self.model?.lang.t("extras.music.notAllowed")

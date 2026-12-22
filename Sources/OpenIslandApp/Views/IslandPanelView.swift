@@ -55,10 +55,11 @@ extension AgentSession {
         let presence = islandPresence(at: date)
         // v8 list rows are full-width scan rows, not rounded cards.
         // Base: vertical padding (22) + headline (~17) + divider rounding.
-        var height: CGFloat = 40
+        // Cards add a 6pt gap.
+        var height: CGFloat = 48
         guard presence != .inactive else { return height }
         if spotlightPromptLineText != nil { height += 17 }
-        if spotlightActivityLineText != nil { height += 20 }
+        if spotlightActivityLineText != nil { height += phase == .running ? 40 : 24 }
         if let subagents = claudeMetadata?.activeSubagents, !subagents.isEmpty {
             height += 18
             height += CGFloat(subagents.count) * 18  // each subagent row (spacing 4 + text 14)
@@ -97,7 +98,7 @@ struct IslandPanelView: View {
     private static let headerControlSpacing: CGFloat = 8
     private static let headerHorizontalPadding: CGFloat = 18
     private static let headerTopPadding: CGFloat = 2
-    private static let notchHeaderHorizontalPadding: CGFloat = 46
+    private static let notchHeaderHorizontalPadding: CGFloat = 30
     private static let notchLaneSafetyInset: CGFloat = 12
     private static let minimumRightUsageLaneWidth: CGFloat = 58
 
@@ -105,7 +106,7 @@ struct IslandPanelView: View {
     private var lang: LanguageManager { model.lang }
 
     /// Room for the full Asura above the sessions or the notification card.
-    static let asuraStageHeight: CGFloat = 92
+    static let asuraStageHeight: CGFloat = 104
     static let sessionHeaderHeight: CGFloat = 36
 
     @State private var asuraSaysHello = true
@@ -184,6 +185,7 @@ struct IslandPanelView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .ignoresSafeArea()
+        .fontDesign(.rounded)
         .preferredColorScheme(.dark)
         .alert(model.lang.t("island.quit.confirmTitle"), isPresented: $showingQuitConfirmation) {
             Button(model.lang.t("island.quit.confirmAction"), role: .destructive) {
@@ -224,26 +226,27 @@ struct IslandPanelView: View {
     ) -> some View {
         let project = session.map { model.projectGroupName(for: $0) }
         let projectColor = project.flatMap { model.asura.projectColor(for: $0) }
-        return HStack(spacing: 12) {
+        return HStack(spacing: 16) {
             AsuraView(
                 mood: mood,
                 style: .body,
-                size: 84,
+                size: 94,
                 art: model.asura.art(for: mood),
                 animated: model.asura.isAnimated
             )
             .background {
                 if let projectColor {
-                    RadialGradient(colors: [projectColor.opacity(0.38), .clear], center: .center, startRadius: 4, endRadius: 46)
+                    RadialGradient(colors: [projectColor.opacity(0.38), .clear], center: .center, startRadius: 4, endRadius: 54)
+                        .frame(width: 110, height: 104)
                 }
             }
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
                     Text(mood == .ask
                         ? lang.t("asura.mood.ask", session?.tool.displayName ?? "")
                         : lang.t("asura.mood.\(mood.rawValue)"))
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .foregroundStyle(V6Palette.paper)
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
                         .lineLimit(1)
                         .layoutPriority(1)
                     if let project, let projectColor {
@@ -264,11 +267,6 @@ struct IslandPanelView: View {
         }
         .padding(.horizontal, sessionListSideInset)
         .frame(height: Self.asuraStageHeight)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(.white.opacity(0.055))
-                .frame(height: 1)
-        }
     }
 
     @ViewBuilder
@@ -640,7 +638,8 @@ struct IslandPanelView: View {
     private static let maxSessionListHeight: CGFloat = 560
 
     private var sessionListSideInset: CGFloat {
-        usesNotchAwareOpenedHeader ? 46 : 16
+        // The notch shape curves in by its top radius; the rest is one even 14pt margin.
+        usesNotchAwareOpenedHeader ? NotchShape.openedTopRadius + 14 : 14
     }
 
     private var sessionList: some View {
@@ -806,7 +805,7 @@ struct IslandPanelView: View {
                         isActionable: session.phase.requiresAttention || session.id == actionableSessionID,
                         useDrawingGroup: model.notchStatus == .opened,
                         isInteractive: model.notchStatus == .opened,
-                        sideInset: sessionListSideInset,
+                        sideInset: 14,
                         lang: model.lang,
                         onApprove: { model.approvePermission(for: session.id, action: $0) },
                         onAnswer: { model.answerQuestion(for: session.id, answer: $0) },
@@ -819,17 +818,10 @@ struct IslandPanelView: View {
                             model.expandedReplySessionID =
                                 model.expandedReplySessionID == session.id ? nil : session.id
                         },
-                        onReplyHeight: { model.expandedReplyHeight = $0 }
+                        onReplyHeight: { model.expandedReplyHeight = $0 },
+                        cardInset: sessionListSideInset,
+                        projectColor: model.asura.projectColor(for: model.projectGroupName(for: session))
                     )
-                    .overlay(alignment: .leading) {
-                        if let color = model.asura.projectColor(for: model.projectGroupName(for: session)) {
-                            Capsule()
-                                .fill(color.opacity(0.85))
-                                .frame(width: 3)
-                                .padding(.vertical, 10)
-                                .padding(.leading, max(4, sessionListSideInset - 14))
-                        }
-                    }
                 }
             }
         }
@@ -852,7 +844,7 @@ struct IslandPanelView: View {
         } else {
             HStack(spacing: 8) {
                 Text(lang.t("island.sessionList.title").uppercased())
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
                     .tracking(1.4)
                     .foregroundStyle(V6Palette.paper.opacity(0.55))
 
@@ -876,11 +868,6 @@ struct IslandPanelView: View {
     private var sessionPanelFooter: some View {
         Color.clear
             .frame(height: 10)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(.white.opacity(0.055))
-                .frame(height: 1)
-        }
     }
 
     private func sessionOverviewItems(referenceDate: Date) -> [SessionOverviewItem] {
@@ -918,7 +905,7 @@ struct IslandPanelView: View {
     }
 
     private func sessionOverviewView(_ items: [SessionOverviewItem], compact: Bool) -> some View {
-        HStack(spacing: compact ? 7 : 9) {
+        HStack(spacing: 6) {
             ForEach(items) { item in
                 sessionOverviewMetric(item, compact: compact)
             }
@@ -928,17 +915,20 @@ struct IslandPanelView: View {
     }
 
     private func sessionOverviewMetric(_ item: SessionOverviewItem, compact: Bool) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             if let tint = item.tint {
                 Circle()
                     .fill(tint)
-                    .frame(width: 5.5, height: 5.5)
+                    .frame(width: 6, height: 6)
             }
 
             Text(sessionOverviewMetricTitle(item, compact: compact))
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                .foregroundStyle(item.tint == nil ? V6Palette.paper.opacity(0.34) : V6Palette.paper.opacity(0.48))
+                .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(.white.opacity(item.tint == nil ? 0.6 : 0.85))
         }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(Capsule().fill((item.tint ?? .white).opacity(item.tint == nil ? 0.08 : 0.16)))
     }
 
     private func sessionOverviewMetricTitle(_ item: SessionOverviewItem, compact: Bool) -> String {
@@ -954,25 +944,18 @@ struct IslandPanelView: View {
             Circle()
                 .fill(sectionTint(for: section))
                 .frame(width: 7, height: 7)
-            Text(sessionSectionTitle(for: section).uppercased())
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                .tracking(0.4)
+            Text(sessionSectionTitle(for: section))
+                .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(sectionLabelColor(for: section))
             Text("\(section.sessions.count)")
-                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
                 .foregroundStyle(V6Palette.paper.opacity(0.4))
             Spacer(minLength: 0)
         }
         .padding(.leading, sessionListSideInset)
         .padding(.trailing, sessionListSideInset)
         .padding(.top, 10)
-        .padding(.bottom, 7)
-        .background(Color.white.opacity(0.008))
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(.white.opacity(0.055))
-                .frame(height: 1)
-        }
+        .padding(.bottom, 5)
     }
 
     private func sectionTint(for section: IslandSessionSection) -> Color {
@@ -1226,18 +1209,18 @@ struct IslandPanelView: View {
             ForEach(windows) { window in
                 HStack(spacing: 4) {
                     Text(window.label)
-                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.42))
 
                     Text("\(window.roundedUsedPercentage)%")
-                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(usageColor(for: window.usedPercentage))
 
                     if layout.showsRemaining,
                        let resetsAt = window.resetsAt,
                        let remaining = remainingDurationString(until: resetsAt) {
                         Text("· \(remaining)")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .font(.system(size: 10, weight: .medium, design: .rounded).monospacedDigit())
                             .foregroundStyle(.white.opacity(0.34))
                     }
                 }
@@ -1404,6 +1387,9 @@ private struct IslandSessionRow: View {
     var isReplyExpanded: Bool = false
     var onToggleReply: (() -> Void)?
     var onReplyHeight: ((CGFloat) -> Void)?
+    /// Space around the card in the list.
+    var cardInset: CGFloat = 0
+    var projectColor: Color?
 
     @State private var isHighlighted = false
     @State private var detailOverride: Bool?
@@ -1439,11 +1425,15 @@ private struct IslandSessionRow: View {
                 }
             }
         }
-        .background(rowFillColor(for: presence))
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(.white.opacity(0.045))
-                .frame(height: 1)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(rowFillColor(for: presence)))
+        .overlay(alignment: .leading) {
+            if let projectColor {
+                Capsule()
+                    .fill(projectColor)
+                    .frame(width: 3)
+                    .padding(.vertical, 16)
+                    .padding(.leading, 5)
+            }
         }
         .overlay(alignment: .leading) {
             if showsLeadingStatusBar {
@@ -1458,6 +1448,8 @@ private struct IslandSessionRow: View {
         // A scroll view cannot render inside a drawing group.
         .modifier(ConditionalDrawingGroup(enabled: useDrawingGroup && !isActionable && !showsFullReply))
         .contentShape(Rectangle())
+        .padding(.horizontal, cardInset)
+        .padding(.vertical, presentation == .list ? 3 : 0)
         .animation(.easeInOut(duration: 0.15), value: isHighlighted)
         .onTapGesture(perform: handlePrimaryTap)
         .onHover { hovering in
@@ -1488,7 +1480,7 @@ private struct IslandSessionRow: View {
                 if showsDetail,
                    let promptLine = summaryPromptLineText {
                     Text(promptLine)
-                        .font(.system(size: 11.2, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(summaryPromptColor(for: presence))
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -1506,7 +1498,7 @@ private struct IslandSessionRow: View {
                     sideBadge(terminalBadge)
                 }
                 Text(session.spotlightAgeBadge)
-                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
                     .foregroundStyle(summaryAgeColor(for: presence))
                     .frame(minWidth: 30, alignment: .trailing)
                 detailToggleButton(isOpen: fullReplyText != nil ? isReplyExpanded : showsDetail)
@@ -1632,19 +1624,18 @@ private struct IslandSessionRow: View {
     private var agentBadge: some View {
         let tint = Color(hex: session.tool.brandColorHex) ?? V6Palette.paper
         return Text(agentBadgeTitle)
-            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+            .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
             .foregroundStyle(tint.opacity(notificationChromeOpacity))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(tint.opacity(notificationBadgeFillOpacity), in: Capsule())
-            .overlay(Capsule().stroke(tint.opacity(notificationBadgeStrokeOpacity), lineWidth: 1))
     }
 
     private func sideBadge(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+            .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
             .foregroundStyle(V6Palette.paper.opacity(presentation == .notification ? 0.52 : 0.7))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
@@ -1698,15 +1689,15 @@ private struct IslandSessionRow: View {
     private var agentBadgeTitle: String {
         switch session.tool {
         case .claudeCode:
-            "claude"
+            "Claude"
         case .geminiCLI:
-            "gemini"
+            "Gemini"
         case .qwenCode:
-            "qwen"
+            "Qwen"
         case .kimiCLI:
-            "kimi"
+            "Kimi"
         default:
-            session.tool.shortName.lowercased()
+            session.tool.displayName
         }
     }
 
@@ -1749,7 +1740,7 @@ private struct IslandSessionRow: View {
     }
 
     private var summaryTitleFont: Font {
-        .system(size: presentation == .notification ? 13.2 : (isActionable ? 13.8 : 13.2), weight: .semibold)
+        .system(size: 14, weight: .semibold)
     }
 
     private func summaryPromptColor(for presence: IslandSessionPresence) -> Color {
@@ -1773,11 +1764,7 @@ private struct IslandSessionRow: View {
     }
 
     private var notificationBadgeFillOpacity: Double {
-        presentation == .notification ? 0.08 : 0.13
-    }
-
-    private var notificationBadgeStrokeOpacity: Double {
-        presentation == .notification ? 0.24 : 0.35
+        0.16
     }
 
     private func titleColor(for presence: IslandSessionPresence) -> Color {
@@ -1858,7 +1845,8 @@ private struct IslandSessionRow: View {
         VStack(alignment: .leading, spacing: 0) {
             if let runningDetailText {
                 Text(runningDetailText)
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .fontDesign(.monospaced)
                     .foregroundStyle(.white.opacity(0.82))
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1890,6 +1878,7 @@ private struct IslandSessionRow: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(commandPreviewText)
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .fontDesign(.monospaced)
                     .foregroundStyle(V6Palette.paper.opacity(0.78))
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -2207,7 +2196,9 @@ private struct IslandSessionRow: View {
             return Color.clear
         }
 
-        let base = isHighlighted ? Color.white.opacity(isActionable ? 0.06 : 0.04) : Color.clear
+        let base = session.phase.requiresAttention
+            ? actionableStatusTint.opacity(isHighlighted ? 0.2 : 0.14)
+            : Color.white.opacity(isHighlighted ? 0.11 : 0.06)
         guard stateIndicator == .tint else { return base }
 
         let tintOpacity: Double
@@ -2430,7 +2421,7 @@ private struct StructuredQuestionPromptView: View {
             } label: {
                 HStack(spacing: 10) {
                     Text("\(optionIndex + 1)")
-                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(isSelected ? .black.opacity(0.82) : V6Palette.paper.opacity(0.42))
                         .frame(width: 22, height: 20)
                         .background(
@@ -2856,11 +2847,8 @@ private struct IslandActionButtonStyle: ButtonStyle {
             .frame(maxWidth: expands ? .infinity : nil)
             .padding(.horizontal, 13)
             .padding(.vertical, 8)
-            .background(backgroundColor(configuration.isPressed), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(strokeColor, lineWidth: 1)
-            )
+            .background(backgroundColor(configuration.isPressed), in: Capsule())
+            .overlay(Capsule().strokeBorder(strokeColor, lineWidth: 1))
             .opacity(configuration.isPressed ? 0.82 : 1)
     }
 

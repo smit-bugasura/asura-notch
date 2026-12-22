@@ -204,8 +204,8 @@ struct AsuraSettingsPane: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(lang.t(titleKey))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
                 if let note {
                     Text(lang.t(note))
                         .font(.system(size: 12))
