@@ -445,6 +445,7 @@ final class AppModel {
 
     @ObservationIgnored
     var openSettingsWindow: (() -> Void)?
+    var isSettingsOpen = false
 
     @ObservationIgnored
     private var hasFinishedInit = false
@@ -1207,6 +1208,7 @@ final class AppModel {
     var hasPendingNotificationAutoCollapse: Bool { overlay.hasPendingNotificationAutoCollapse }
 
     func showSettings() {
+        isSettingsOpen = true
         if let opener = openSettingsWindow {
             opener()
         } else {

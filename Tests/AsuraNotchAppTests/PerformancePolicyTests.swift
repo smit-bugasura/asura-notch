@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import AsuraNotchApp
 
@@ -15,6 +15,22 @@ struct PerformancePolicyTests {
             let code = try String(contentsOf: file, encoding: .utf8)
             #expect(!code.contains(".repeatForever") && !code.contains("TimelineView(.animation"), "\(file.lastPathComponent)")
         }
+    }
+
+    @MainActor
+    @Test
+    func settingsPagesExistOnlyWhileTheirWindowIsOpen() {
+        let delegate = AsuraNotchAppDelegate()
+        let window = NSWindow(), other = NSWindow()
+        window.identifier = NSUserInterfaceItemIdentifier("settings")
+        #expect(!delegate.model.isSettingsOpen)
+
+        delegate.settingsWindowChanged(Notification(name: NSWindow.didBecomeKeyNotification, object: window))
+        #expect(delegate.model.isSettingsOpen)
+        delegate.settingsWindowChanged(Notification(name: NSWindow.willCloseNotification, object: other))
+        #expect(delegate.model.isSettingsOpen)
+        delegate.settingsWindowChanged(Notification(name: NSWindow.willCloseNotification, object: window))
+        #expect(!delegate.model.isSettingsOpen)
     }
 
     @Test
