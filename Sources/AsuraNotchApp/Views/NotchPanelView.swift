@@ -245,6 +245,10 @@ struct NotchPanelView: View {
             guard let alert = visibleAlert, (try? await Task.sleep(for: UsageAlertBanner.duration)) != nil else { return }
             model.extras.alerts.removeAll { $0.id == alert.id }
         }
+        .task(id: model.extras.quickNotice?.id) {
+            guard model.extras.quickNotice != nil, (try? await Task.sleep(for: QuickNotice.duration)) != nil else { return }
+            model.extras.quickNotice = nil
+        }
         .task(id: model.surfacedSessions.map(\.updatedAt).max()) {
             model.extras.refreshProjectPictures()
             // Nothing in the model changes when a celebration runs out, so look again then.
@@ -255,6 +259,11 @@ struct NotchPanelView: View {
 
     private var visibleAlert: UsageAlert? {
         model.notchStatus == .closed ? model.extras.alerts.first : nil
+    }
+
+    /// Limit alerts say more, so they go first.
+    private var visibleNotice: QuickNotice? {
+        model.notchStatus == .closed && visibleAlert == nil ? model.extras.quickNotice : nil
     }
 
     private var asuraMood: AsuraMood {
@@ -366,6 +375,16 @@ struct NotchPanelView: View {
                         $0.opacity(usesOpenedVisualState ? 0 : 1)
                     }
                     .allowsHitTesting(!usesOpenedVisualState)
+
+                if let notice = visibleNotice {
+                    QuickNoticePill(
+                        notice: notice, height: closedNotchHeight,
+                        cameraWidth: resolvedClosedPill.physicalNotchWidth, background: model.notchBackgroundStyle.color
+                    )
+                    .id(notice.id)
+                    .transition(.scale(scale: 0.7, anchor: .top).combined(with: .opacity))
+                    .allowsHitTesting(false)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .top)
         }
@@ -374,6 +393,7 @@ struct NotchPanelView: View {
         .padding(.bottom, panelShadowBottomInset)
         .animation(notchTransitionAnimation, value: model.notchStatus)
         .animation(openAnimation, value: visibleAlert?.id)
+        .animation(openAnimation, value: visibleNotice?.id)
         .contentShape(Rectangle())
         .onHover { hovering in
             withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {

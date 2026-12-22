@@ -36,7 +36,7 @@ struct FeaturesSettingsPane: View {
                 }
             }
 
-            featureSection(NotchFeature.allCases.filter { !NotchFeature.requestFeatures.contains($0) }) {
+            featureSection(NotchFeature.allCases.filter { !NotchFeature.requestFeatures.contains($0) && $0.isAvailable }) {
                 Text(lang.t("extras.settings.extras"))
             } footer: {
                 Text(lang.t("extras.settings.privacy"))
