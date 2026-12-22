@@ -78,6 +78,18 @@ struct AsuraMoodTests {
         #expect(AsuraLayerView.image("asura-art-\(art)", height: 160) != nil)
     }
 
+    /// Stars, glasses and half-closed eyes stay as drawn; every other picture looks around.
+    @Test(arguments: AsuraPreferences.art + ["face-1", "face-4", "face-7", "face-9"])
+    func openEyesCanLookAround(picture: String) {
+        guard AsuraLayerView.image("asura-eyes-\(picture)", height: 68) != nil else {
+            #expect(["pose-4", "pose-5", "pose-6", "pose-7", "pose-8", "item-1", "item-3", "item-4", "item-6"].contains(picture))
+            return
+        }
+        let eyes = AsuraLayerView.eyes(in: "asura-eyes-\(picture)")
+        #expect(eyes.count == (["pose-3", "face-4"].contains(picture) ? 1 : 2)) // These two wink.
+        #expect(eyes.allSatisfy { $0.reach.width > 0.01 && $0.reach.height > 0.005 })
+    }
+
     @Test
     func chosenPoseIsSavedAndUnknownOnesFallBack() throws {
         var preferences = AsuraPreferences()

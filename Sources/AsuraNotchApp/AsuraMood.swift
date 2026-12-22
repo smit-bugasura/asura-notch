@@ -29,7 +29,7 @@ enum AsuraMood: String, CaseIterable {
         case .done: "thumbs"
         case .fail: "pose-4"
         case .idle: "item-18"
-        case .meeting: "pose-9"
+        case .meeting: "item-1"
         case .nap: "item-16"
         case .tired: "pose-5"
         case .music: "item-5"

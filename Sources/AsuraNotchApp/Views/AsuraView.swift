@@ -56,12 +56,29 @@ final class AsuraLayerView: NSView {
     /// Every picture is a little wider than high, so wide arms never make Asura smaller.
     static let aspectRatio: CGFloat = 1.1
     private static var images: [String: CGImage] = [:]
+    private static var eyes: [String: [Eye]] = [:]
 
     private enum Entrance { case drop, hop }
 
+    /// One eye, measured in parts of the picture's width and height from its bottom left.
+    struct Eye: Equatable {
+        /// The pupil as it was drawn.
+        let pupil: CGRect
+        /// Its middle when he looks straight ahead, and how far it goes from there.
+        let center: CGPoint
+        let reach: CGSize
+    }
+
     private let picture = CALayer()
-    /// The same picture's closed eyes, lying exactly over it.
+    /// Lie exactly over the picture: the whites of his eyes with the pupils in them, and his closed eyes.
+    private let eyeballs = CALayer()
     private let lids = CALayer()
+    private var pupils: [(layer: CALayer, eye: Eye)] = []
+    /// Where he looks, from -1 to 1 to the right and up. Zero is straight ahead.
+    private var gaze = CGPoint.zero
+    private var pointer = CGPoint.zero
+    private var pointerMovedAt: ContinuousClock.Instant?
+    private var nextGlance = ContinuousClock.now
     private var mood: AsuraMood?
     private var style: AsuraView.Style = .face
     private var art = ""
@@ -72,16 +89,21 @@ final class AsuraLayerView: NSView {
     private var pixelHeight = 0
     private var frameTask: Task<Void, Never>?
     private var blinkTask: Task<Void, Never>?
+    private var gazeTask: Task<Void, Never>?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
         layer = CALayer()
         layer?.masksToBounds = false
-        for part in [picture, lids] {
+        let clip = CALayer()
+        for part in [picture, eyeballs, clip, lids] {
             part.actions = ["contents": NSNull(), "hidden": NSNull(), "bounds": NSNull(), "position": NSNull(), "anchorPoint": NSNull()]
         }
+        for part in [eyeballs, clip] { part.contentsRect = CGRect(x: 0, y: 0, width: 0.5, height: 1) }
+        eyeballs.mask = clip // Pupils go no further than the edge of the eye.
         lids.isHidden = true
+        picture.addSublayer(eyeballs)
         picture.addSublayer(lids)
         layer?.addSublayer(picture)
     }
@@ -100,7 +122,9 @@ final class AsuraLayerView: NSView {
               let full = CGImageSourceCreateImageAtIndex(source, 0, nil),
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
-                  data: nil, width: Int((CGFloat(height) * aspectRatio).rounded()), height: height,
+                  // The eyes are two pictures side by side.
+                  data: nil,
+                  width: Int((CGFloat(height) * aspectRatio).rounded()) * (full.width > full.height * 2 ? 2 : 1), height: height,
                   bitsPerComponent: 8, bytesPerRow: 0, space: space,
                   bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
               ) else {
@@ -112,17 +136,50 @@ final class AsuraLayerView: NSView {
         return images[key]
     }
 
+    /// Finds the eyes in a picture with the empty eyeballs on its left half and the pupils on its right.
+    static func eyes(in name: String) -> [Eye] {
+        if let cached = eyes[name] { return cached }
+        guard let image = image(name, height: 240), let data = image.dataProvider?.data as Data? else { return [] }
+        let width = image.width / 2, height = image.height
+
+        /// The box around everything solid in these columns, from the bottom left.
+        func box(_ columns: Range<Int>) -> CGRect {
+            let solid = columns.flatMap { x in
+                (0..<height).compactMap { data[$0 * image.bytesPerRow + x * 4 + 3] > 128 ? (x: x, y: height - 1 - $0) : nil }
+            }
+            guard let left = solid.map(\.x).min(), let right = solid.map(\.x).max(),
+                  let bottom = solid.map(\.y).min(), let top = solid.map(\.y).max() else { return .null }
+            return CGRect(x: left, y: bottom, width: right - left + 1, height: top - bottom + 1)
+        }
+
+        // The nose keeps the two eyes apart, so each one is a run of columns.
+        let filled = (0..<width).filter { !box($0..<$0 + 1).isNull }
+        let starts = filled.filter { !filled.contains($0 - 1) }
+        eyes[name] = starts.compactMap { start in
+            let end = (start..<width).first { !filled.contains($0) } ?? width
+            let ball = box(start..<end), pupil = box(start + width..<end + width).offsetBy(dx: -CGFloat(width), dy: 0)
+            guard !pupil.isNull else { return nil }
+            let unit = CGAffineTransform(scaleX: 1 / CGFloat(width), y: 1 / CGFloat(height))
+            return Eye(
+                pupil: pupil.applying(unit),
+                // Drawn a little cross-eyed; most of that goes when he looks ahead.
+                center: CGPoint(x: ball.midX + 0.4 * (pupil.midX - ball.midX), y: ball.midY + 0.4 * (pupil.midY - ball.midY)).applying(unit),
+                reach: CGSize(width: 0.4 * (ball.width - pupil.width), height: 0.3 * (ball.height - pupil.height)).applying(unit)
+            )
+        }
+        return eyes[name] ?? []
+    }
+
     /// Pictures shown in turn, with how long each one stays.
     static func faceFrames(for mood: AsuraMood) -> [(name: String, seconds: Double)] {
         switch mood {
         case .hello: return [("asura-face-4", 1.6), ("asura-face-1", 1.4)]
-        case .search: return [("asura-face-5", 1.8), ("asura-face-6", 1.4)]
-        case .run: return [("asura-face-6", 0)]
         case .ask, .meeting, .nap: return [("asura-face-9", 0)]
-        case .tired: return [("asura-face-5", 0)]
+        case .tired: return [("asura-face-8", 0)]
         case .done, .music: return [("asura-face-2", 2.2), ("asura-face-3", 1.4)]
         case .fail: return [("asura-face-7", 0)]
-        case .code, .read, .plan, .test, .idle: return [("asura-face-1", 0)]
+        // Friendly while he works; his eyes show that he is busy.
+        case .code, .read, .search, .run, .plan, .test, .idle: return [("asura-face-1", 0)]
         }
     }
 
@@ -151,7 +208,7 @@ final class AsuraLayerView: NSView {
             x: ((bounds.midX - width / 2) * scale).rounded() / scale + width / 2,
             y: bounds.height * picture.anchorPoint.y
         )
-        lids.frame = picture.bounds
+        for part in [eyeballs, eyeballs.mask, lids] { part?.frame = picture.bounds }
         let pixels = Int((bounds.height * scale).rounded())
         if needsRestart || pixels != pixelHeight {
             pixelHeight = pixels
@@ -174,13 +231,117 @@ final class AsuraLayerView: NSView {
 
     private func show(_ name: String) {
         picture.contents = Self.image(name, height: pixelHeight)
-        let closed = name.replacing("asura-art-", with: "asura-lids-").replacing("asura-face-", with: "asura-lids-face-")
-        lids.contents = Self.image(closed, height: pixelHeight)
+        let id = name.replacing("asura-art-", with: "").replacing("asura-face-", with: "face-")
+        lids.contents = Self.image("asura-lids-\(id)", height: pixelHeight)
+
+        // A few pictures have no such eyes, like the laughing one; they stay as drawn.
+        let open = Self.image("asura-eyes-\(id)", height: pixelHeight)
+        eyeballs.isHidden = open == nil
+        eyeballs.contents = open
+        eyeballs.mask?.contents = open
+        pupils.forEach { $0.layer.removeFromSuperlayer() }
+        pupils = open == nil ? [] : Self.eyes(in: "asura-eyes-\(id)").map { eye in
+            let pupil = CALayer()
+            pupil.actions = ["contents": NSNull(), "bounds": NSNull()] // Its place may move softly.
+            // Whole pixels, with room for the soft edge, keep it as sharp as the rest.
+            let size = CGSize(width: picture.bounds.width / bounds.height * CGFloat(pixelHeight), height: CGFloat(pixelHeight))
+            let part = eye.pupil.applying(CGAffineTransform(scaleX: size.width, y: size.height)).insetBy(dx: -1.5, dy: -1.5).integral
+            pupil.contents = open
+            pupil.contentsRect = CGRect(
+                x: 0.5 + part.minX / size.width / 2, y: part.minY / size.height,
+                width: part.width / size.width / 2, height: part.height / size.height
+            )
+            let points = bounds.height / size.height
+            pupil.bounds = CGRect(x: 0, y: 0, width: part.width * points, height: part.height * points)
+            eyeballs.addSublayer(pupil)
+            return (pupil, eye)
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        placePupils()
+        CATransaction.commit()
+    }
+
+    // MARK: - Looking around
+
+    private func placePupils() {
+        let size = picture.bounds.size
+        let pixel = bounds.height / CGFloat(max(pixelHeight, 1))
+        for (pupil, eye) in pupils {
+            let x = eye.center.x - eye.pupil.midX + gaze.x * eye.reach.width
+            let y = eye.center.y - eye.pupil.midY + gaze.y * eye.reach.height
+            // Moves by whole pixels from where it was drawn.
+            let part = eye.pupil.applying(CGAffineTransform(scaleX: size.width / pixel, y: size.height / pixel)).insetBy(dx: -1.5, dy: -1.5).integral
+            pupil.position = CGPoint(
+                x: (part.midX + (x * size.width / pixel).rounded()) * pixel,
+                y: (part.midY + (y * size.height / pixel).rounded()) * pixel
+            )
+        }
+    }
+
+    private func look(_ gaze: CGPoint) {
+        guard gaze != self.gaze else { return }
+        self.gaze = gaze
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.13)
+        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+        placePupils()
+        CATransaction.commit()
+    }
+
+    /// Looks where there is something to see, and returns how long to wait before looking again.
+    private func lookAround() -> Duration {
+        let now = ContinuousClock.now
+        // Open and in view, his eyes follow the pointer while it moves.
+        let followsPointer = style == .body && window?.occlusionState.contains(.visible) == true
+        if followsPointer, let window {
+            let location = NSEvent.mouseLocation
+            if location != pointer, pointer != .zero { pointerMovedAt = now }
+            pointer = location
+            if let pointerMovedAt, now - pointerMovedAt < .seconds(2) {
+                let eyes = window.convertPoint(toScreen: convert(CGPoint(x: bounds.midX, y: bounds.height * 0.65), to: nil))
+                let far = max(hypot(pointer.x - eyes.x, pointer.y - eyes.y), 120)
+                look(CGPoint(x: (pointer.x - eyes.x) / far, y: (pointer.y - eyes.y) / far))
+                nextGlance = now + .seconds(1)
+            }
+        }
+        if now >= nextGlance {
+            let seconds: Double
+            switch mood {
+            case .code, .read, .plan, .test, .run:
+                // Reads along a line of the work in front of him, then looks up for a while.
+                if gaze.y < 0, gaze.x < 0.7 {
+                    look(CGPoint(x: gaze.x + 0.5, y: gaze.y))
+                    seconds = .random(in: 0.35...0.6)
+                } else if gaze == .zero {
+                    look(CGPoint(x: -0.8, y: -0.5))
+                    seconds = 0.5
+                } else {
+                    look(.zero)
+                    seconds = .random(in: 2.5...5)
+                }
+            case .search:
+                look(CGPoint(x: gaze.x > 0 ? -0.95 : 0.95, y: .random(in: -0.5...0.4)))
+                seconds = .random(in: 0.7...1.5)
+            case .fail:
+                look(CGPoint(x: 0, y: gaze == .zero ? -0.8 : 0))
+                seconds = .random(in: 2...4)
+            case .idle, .tired, .music, .done:
+                look(gaze == .zero ? CGPoint(x: [-0.8, 0.8].randomElement()!, y: .random(in: -0.4...0.4)) : .zero)
+                seconds = .random(in: 2.5...6)
+            case .hello, .ask, .meeting, .nap, nil:
+                look(.zero) // Straight at you.
+                seconds = 4
+            }
+            nextGlance = now + .seconds(seconds)
+        }
+        return followsPointer ? .milliseconds(90) : nextGlance - now
     }
 
     private func restart() {
         frameTask?.cancel()
         blinkTask?.cancel()
+        gazeTask?.cancel()
         picture.removeAllAnimations()
         guard let mood, window != nil, pixelHeight > 0 else { return }
 
@@ -201,6 +362,10 @@ final class AsuraLayerView: NSView {
         }
 
         if mood != .nap {
+            nextGlance = .now + .seconds(0.4)
+            gazeTask = Task { [weak self] in
+                while let pause = self?.lookAround(), (try? await Task.sleep(for: pause)) != nil {}
+            }
             blinkTask = Task { [weak self] in
                 do {
                     while let lids = self?.lids {
@@ -256,7 +421,8 @@ final class AsuraLayerView: NSView {
             loop.values = values
             loop.duration = seconds
             loop.calculationMode = .cubic
-            loop.repeatCount = .infinity
+            // In the closed notch he cheers three times; then only his face goes on.
+            loop.repeatCount = style == .face && mood == .done ? 3 : .infinity
             loop.beginTime = start
             loop.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 24)
             picture.add(loop, forKey: keyPath)
@@ -266,6 +432,15 @@ final class AsuraLayerView: NSView {
     private func motion(for mood: AsuraMood) -> [(keyPath: String, values: [CGFloat], seconds: Double)] {
         let turn = "transform.rotation.z", lift = "transform.translation.y", stretch = "transform.scale.y"
         let hop = bounds.height * 0.08
+        if style == .face {
+            // The closed notch is always in view, so his head stays calm unless something needs you.
+            switch mood {
+            case .code, .read, .search, .run, .plan, .test: return [(turn, [-0.03, 0.03, -0.03], 5.0)]
+            // Two hops, then a rest.
+            case .ask: return [(lift, [0, hop * 1.3, 0, hop * 0.8, 0, 0, 0, 0, 0, 0, 0], 2.6)]
+            default: break
+            }
+        }
         switch mood {
         case .hello: return [(turn, [0, 0.07, 0, -0.07, 0], 1.0)]
         case .code: return [(turn, [-0.025, 0.025, -0.025], 3.0), (lift, [0, hop * 0.2, 0], 0.4)]
