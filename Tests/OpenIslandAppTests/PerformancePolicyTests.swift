@@ -44,11 +44,11 @@ struct PerformancePolicyTests {
         #expect(ProcessMonitoringCoordinator.monitoringWakeInterval(
             isResolvingInitialLiveSessions: false,
             hasTrackedLiveSessions: false
-        ) == 2)
+        ) == 10)
         #expect(ProcessMonitoringCoordinator.monitoringWakeInterval(
             isResolvingInitialLiveSessions: false,
             hasTrackedLiveSessions: true
-        ) == 2)
+        ) == 10)
     }
 
     @MainActor

@@ -49,7 +49,7 @@ final class ProcessMonitoringCoordinator {
     private var wasCodexAppRunning = false
 
     private static let startupPollInterval: TimeInterval = 2
-    private static let codexAppRunningProbeInterval: TimeInterval = 2
+    private static let codexAppRunningProbeInterval: TimeInterval = 10
     private static let activePollInterval: TimeInterval = 60
     private static let idlePollInterval: TimeInterval = 300
     private static let cursorStalenessTimeout: TimeInterval = 600  // 10 minutes
@@ -1516,27 +1516,45 @@ final class ProcessMonitoringCoordinator {
 
     // MARK: - Utilities
 
-    /// Bundle IDs of the open apps. macOS reports changes, so the monitor
-    /// loop doesn't have to walk every running app each time it wakes. Reads
-    /// `NSWorkspace.runningApplications` because
-    /// `NSRunningApplication.runningApplications(withBundleIdentifier:)` can
-    /// briefly return nothing while the app is open, which hid live sessions.
-    private static var runningBundleIDs: Set<String> = []
-    private static let runningAppsObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.initial]) { _, _ in
-        MainActor.assumeIsolated {
-            runningBundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+    /// Check whether Codex.app is currently running.  Uses
+    /// `NSWorkspace.shared.runningApplications` directly because
+    /// `NSRunningApplication.runningApplications(withBundleIdentifier:)`
+    /// has been observed to intermittently return an empty array even
+    /// when the app is running (likely a brief indexing window after
+    /// app launch / conversation switch), which would cause Open Island
+    /// to incorrectly kill visible Codex sessions.
+    static func isCodexDesktopAppRunning() -> Bool {
+        NSWorkspace.shared.runningApplications.contains { app in
+            app.bundleIdentifier == "com.openai.codex"
         }
     }
 
-    private static func isAppRunning(_ bundleID: String) -> Bool {
-        _ = runningAppsObservation
-        return runningBundleIDs.contains(bundleID)
+    /// Check whether the Claude desktop app is currently running.  Uses
+    /// `NSWorkspace.shared.runningApplications` for the same reason as
+    /// ``isCodexDesktopAppRunning()`` — the
+    /// `NSRunningApplication.runningApplications(withBundleIdentifier:)` API
+    /// can transiently return an empty array even while the app is running,
+    /// which would flicker visible Claude Desktop sessions out of the island.
+    static func isClaudeDesktopAppRunning() -> Bool {
+        NSWorkspace.shared.runningApplications.contains { app in
+            app.bundleIdentifier == "com.anthropic.claudefordesktop"
+        }
     }
 
-    static func isCodexDesktopAppRunning() -> Bool { isAppRunning("com.openai.codex") }
-    static func isClaudeDesktopAppRunning() -> Bool { isAppRunning("com.anthropic.claudefordesktop") }
-    static func isOpenCodeDesktopAppRunning() -> Bool { isAppRunning("ai.opencode.desktop") }
-    static func isConductorAppRunning() -> Bool { isAppRunning("com.conductor.app") }
+    static func isOpenCodeDesktopAppRunning() -> Bool {
+        NSWorkspace.shared.runningApplications.contains { app in
+            app.bundleIdentifier == "ai.opencode.desktop"
+        }
+    }
+
+    /// Check whether the Conductor app is currently running.  Uses
+    /// `NSWorkspace.shared.runningApplications` for the same reason as
+    /// ``isClaudeDesktopAppRunning()``.
+    static func isConductorAppRunning() -> Bool {
+        NSWorkspace.shared.runningApplications.contains { app in
+            app.bundleIdentifier == "com.conductor.app"
+        }
+    }
 
     private func processIdentityKey(_ process: ActiveProcessSnapshot) -> String {
         [
