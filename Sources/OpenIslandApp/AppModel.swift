@@ -308,9 +308,13 @@ final class AppModel {
             UserDefaults.standard.set(keepNotchOpenUntilDecision, forKey: Self.keepNotchOpenUntilDecisionDefaultsKey)
         }
     }
+    let extras = IslandExtras()
     var asura = AsuraPreferences() {
         didSet {
             guard hasFinishedInit, asura != oldValue else { return }
+            if asura.features != oldValue.features {
+                extras.featuresChanged(added: asura.features.subtracting(oldValue.features))
+            }
             do {
                 UserDefaults.standard.set(try JSONEncoder().encode(asura), forKey: AsuraPreferences.defaultsKey)
             } catch {
@@ -713,6 +717,7 @@ final class AppModel {
         }
 
         overlay.appModel = self
+        extras.start(with: self)
         overlay.restoreDisplayPreference()
         overlay.startObservingDisplayChanges()
         overlay.onStatusMessage = { [weak self] message in
@@ -933,7 +938,7 @@ final class AppModel {
         }
     }
 
-    private func projectGroupName(for session: AgentSession) -> String {
+    func projectGroupName(for session: AgentSession) -> String {
         if let workspace = session.jumpTarget?.workspaceName.trimmingCharacters(in: .whitespacesAndNewlines),
            !workspace.isEmpty {
             return workspace
@@ -1644,6 +1649,7 @@ final class AppModel {
         }
 
         state.apply(event)
+        extras.track(event, sessions: state.sessions)
         reconcileIslandSurfaceAfterStateChange()
         if ingress == .bridge {
             monitoring.markSessionAttached(for: event)

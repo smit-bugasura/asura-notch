@@ -95,8 +95,10 @@ final class AsuraLayerView: NSView {
         case .hello: return [("asura-face-4", 1.6), ("asura-face-1", 1.4)]
         case .search: return [("asura-face-5", 1.8), ("asura-face-6", 1.4)]
         case .run: return [("asura-face-6", 0)]
-        case .ask: return [("asura-face-9", 0)]
-        case .done: return [("asura-face-2", 2.2), ("asura-face-3", 1.4)]
+        case .ask, .meeting: return [("asura-face-9", 0)]
+        case .nap: return [("asura-blink", 0)]
+        case .tired: return [("asura-face-5", 0)]
+        case .done, .music: return [("asura-face-2", 2.2), ("asura-face-3", 1.4)]
         case .fail: return [("asura-face-7", 0)]
         case .code, .read, .plan, .test, .idle: return [("asura-face-1", 3.4), ("asura-blink", 0.16)]
         }
@@ -194,6 +196,10 @@ final class AsuraLayerView: NSView {
         case .test: return [(turn, [-0.045, 0.045, -0.045], 0.9)]
         case .ask: return [(lift, [0, hop, 0, 0], 0.8), (stretch, [0.94, 1.03, 0.94, 1, 0.94], 0.8)]
         case .done: return [(lift, [0, hop, 0], 0.6), (turn, [-0.05, 0.05, -0.05], 1.2)]
+        case .meeting: return [(turn, [-0.08, 0.08, -0.08], 0.7)]
+        case .music: return [(turn, [-0.09, 0.09, -0.09], 1.1), (lift, [0, hop * 0.5, 0], 0.55)]
+        case .nap: return [(stretch, [1, 1.03, 1], 3.6)]
+        case .tired: return [(turn, [-0.03, 0.03, -0.03], 4.5)]
         case .fail: return [(turn, [-0.03, 0.03, -0.03], 2.6)]
         // The closed notch rests completely when nothing runs; it only blinks.
         case .idle: return style == .body ? [(stretch, [1, 1.018, 1], 3.0)] : []

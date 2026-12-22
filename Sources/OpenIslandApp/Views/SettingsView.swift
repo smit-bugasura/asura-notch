@@ -11,6 +11,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case sound
     case appearance
     case asura
+    case features
     case watch
     case shortcuts
     case lab
@@ -24,6 +25,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .setup:      lang.t("settings.tab.setup")
         case .appearance: lang.t("settings.tab.appearance")
         case .asura:      lang.t("settings.tab.asura")
+        case .features:   lang.t("settings.tab.features")
         case .display:    lang.t("settings.tab.display")
         case .sound:      lang.t("settings.tab.sound")
         case .watch:      "Watch"
@@ -39,6 +41,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .setup:      "arrow.down.circle.fill"
         case .appearance: "paintbrush.fill"
         case .asura:      "flame.fill"
+        case .features:   "square.grid.2x2.fill"
         case .display:    "textformat.size"
         case .sound:      "speaker.wave.2.fill"
         case .watch:      "applewatch"
@@ -54,6 +57,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .setup:      .orange
         case .appearance: .purple
         case .asura:      .red
+        case .features:   .orange
         case .display:    .blue
         case .sound:      .green
         case .watch:      .cyan
@@ -65,7 +69,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var section: SettingsSection {
         switch self {
-        case .general, .setup, .display, .sound, .appearance, .asura, .watch: .system
+        case .general, .setup, .display, .sound, .appearance, .asura, .features, .watch: .system
         case .shortcuts, .lab:                                        .advanced
         case .about:                                                  .app
         }
@@ -105,7 +109,7 @@ struct SettingsView: View {
         } detail: {
             detailView
         }
-        .frame(minWidth: 680, idealWidth: 780, minHeight: 480, idealHeight: 560)
+        .frame(minWidth: 760, idealWidth: 960, minHeight: 520, idealHeight: 720)
         .preferredColorScheme(.dark)
         .onReceive(NotificationCenter.default.publisher(for: .openIslandSelectSetupTab)) { _ in
             selectedTab = .setup
@@ -148,6 +152,8 @@ struct SettingsView: View {
                 AppearanceSettingsPane(model: model)
             case .asura:
                 AsuraSettingsPane(model: model)
+            case .features:
+                FeaturesSettingsPane(model: model)
             case .display:
                 DisplaySettingsPane(model: model)
             case .sound:

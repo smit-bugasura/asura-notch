@@ -4,6 +4,7 @@ import OpenIslandCore
 /// What the Asura avatar is doing, derived from live session state.
 enum AsuraMood: String, CaseIterable {
     case hello, code, read, search, run, plan, test, ask, done, fail, idle
+    case meeting, nap, tired, music
 
     /// How long a finished turn keeps its celebration before the avatar rests.
     static let finishedDuration: TimeInterval = 45
@@ -11,7 +12,7 @@ enum AsuraMood: String, CaseIterable {
     var isWorking: Bool {
         switch self {
         case .code, .read, .search, .run, .plan, .test: true
-        case .hello, .ask, .done, .fail, .idle: false
+        case .hello, .ask, .done, .fail, .idle, .meeting, .nap, .tired, .music: false
         }
     }
 
@@ -28,7 +29,21 @@ enum AsuraMood: String, CaseIterable {
         case .done: "thumbs"
         case .fail: "pose-4"
         case .idle: "item-18"
+        case .meeting: "pose-9"
+        case .nap: "item-16"
+        case .tired: "pose-5"
+        case .music: "item-5"
         }
+    }
+
+    /// Lets the optional features show on Asura without hiding what matters more.
+    func reacting(onBreak: Bool, meetingSoon: Bool, nearLimit: Bool, musicPlaying: Bool) -> AsuraMood {
+        if self == .ask { return self }
+        if onBreak { return .nap }
+        if self == .done || self == .fail { return self }
+        if meetingSoon { return .meeting }
+        if nearLimit { return .tired }
+        return musicPlaying && self == .idle ? .music : self
     }
 
     init(sessions: [AgentSession], at date: Date) {

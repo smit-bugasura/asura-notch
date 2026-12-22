@@ -229,6 +229,8 @@ struct V6ClosedPill: View {
     /// Nil keeps the bars.
     var asuraMood: AsuraMood?
     var asuraAnimated = true
+    var projectColor: Color?
+    var focus: FocusTimer?
 
     var body: some View {
         switch layout {
@@ -272,7 +274,7 @@ struct V6ClosedPill: View {
             HStack(spacing: 0) {
                 Group {
                     if let asuraMood {
-                        AsuraView(mood: asuraMood, style: .face, size: 30, animated: asuraAnimated)
+                        AsuraFaceBadge(mood: asuraMood, size: 30, animated: asuraAnimated, projectColor: projectColor, focus: focus)
                     } else {
                         UnifiedBars(mode: mode, size: 24)
                     }
@@ -317,7 +319,7 @@ struct V6ClosedPill: View {
                     if let asuraMood {
                         // Centered in the 44pt wing beside the camera housing, so the
                         // face can be larger than the bars without going under it.
-                        AsuraView(mood: asuraMood, style: .face, size: 34, animated: asuraAnimated)
+                        AsuraFaceBadge(mood: asuraMood, size: 34, animated: asuraAnimated, projectColor: projectColor, focus: focus)
                             .offset(x: 22 - (pad + 12))
                     } else {
                         UnifiedBars(mode: mode, size: 24)

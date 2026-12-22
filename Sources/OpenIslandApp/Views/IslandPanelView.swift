@@ -198,6 +198,7 @@ struct IslandPanelView: View {
         }
         .onChange(of: model.notchStatus) { _, status in
             syncOpenedSurfaceMount(with: status)
+            if status == .opened { model.extras.panelOpened() }
         }
         .task {
             guard (try? await Task.sleep(for: .seconds(6))) != nil else { return }
@@ -212,16 +213,18 @@ struct IslandPanelView: View {
 
     private var asuraMood: AsuraMood {
         let mood = AsuraMood(sessions: model.surfacedSessions, at: max(asuraClock, .now))
-        return asuraSaysHello && mood != .ask ? .hello : mood
+        return asuraSaysHello && mood != .ask ? .hello : model.extras.reaction(to: mood)
     }
 
     /// The full Asura with a short line about what is going on.
     private func asuraStage<Detail: View>(
         mood: AsuraMood,
-        agentName: String,
+        session: AgentSession?,
         @ViewBuilder detail: () -> Detail
     ) -> some View {
-        HStack(spacing: 12) {
+        let project = session.map { model.projectGroupName(for: $0) }
+        let projectColor = project.flatMap { model.asura.projectColor(for: $0) }
+        return HStack(spacing: 12) {
             AsuraView(
                 mood: mood,
                 style: .body,
@@ -229,11 +232,32 @@ struct IslandPanelView: View {
                 art: model.asura.art(for: mood),
                 animated: model.asura.isAnimated
             )
+            .background {
+                if let projectColor {
+                    RadialGradient(colors: [projectColor.opacity(0.38), .clear], center: .center, startRadius: 4, endRadius: 46)
+                }
+            }
             VStack(alignment: .leading, spacing: 5) {
-                Text(mood == .ask ? lang.t("asura.mood.ask", agentName) : lang.t("asura.mood.\(mood.rawValue)"))
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .foregroundStyle(V6Palette.paper)
-                    .lineLimit(1)
+                HStack(spacing: 8) {
+                    Text(mood == .ask
+                        ? lang.t("asura.mood.ask", session?.tool.displayName ?? "")
+                        : lang.t("asura.mood.\(mood.rawValue)"))
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(V6Palette.paper)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                    if let project, let projectColor {
+                        HStack(spacing: 5) {
+                            Circle().fill(projectColor).frame(width: 7, height: 7)
+                            Text(project).lineLimit(1).truncationMode(.middle)
+                        }
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(V6Palette.paper.opacity(0.75))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(projectColor.opacity(0.16)))
+                    }
+                }
                 detail()
             }
             Spacer(minLength: 0)
@@ -348,7 +372,9 @@ struct IslandPanelView: View {
             minWidth: 70,
             background: model.islandBackgroundStyle.color,
             asuraMood: model.asura.isEnabled ? asuraMood : nil,
-            asuraAnimated: model.asura.isAnimated
+            asuraAnimated: model.asura.isAnimated,
+            projectColor: model.islandClosedSpotlight.flatMap { model.asura.projectColor(for: model.projectGroupName(for: $0)) },
+            focus: model.extras.focus
         )
     }
 
@@ -514,6 +540,7 @@ struct IslandPanelView: View {
                 emptyState
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
+                IslandExtrasView(model: model, sideInset: sessionListSideInset)
             } else {
                 sessionList
             }
@@ -647,6 +674,7 @@ struct IslandPanelView: View {
             } else {
                 VStack(spacing: 0) {
                     sessionPanelHeader(referenceDate: referenceDate)
+                    IslandExtrasView(model: model, sideInset: sessionListSideInset)
 
                     ScrollView(.vertical) {
                         sessionRowsContent(referenceDate: referenceDate)
@@ -672,7 +700,7 @@ struct IslandPanelView: View {
                 if model.asura.showsStage {
                     asuraStage(
                         mood: AsuraMood(session: session, at: session.phase == .completed ? session.updatedAt : referenceDate),
-                        agentName: session.tool.displayName
+                        session: session
                     ) {
                         EmptyView()
                     }
@@ -793,6 +821,15 @@ struct IslandPanelView: View {
                         },
                         onReplyHeight: { model.expandedReplyHeight = $0 }
                     )
+                    .overlay(alignment: .leading) {
+                        if let color = model.asura.projectColor(for: model.projectGroupName(for: session)) {
+                            Capsule()
+                                .fill(color.opacity(0.85))
+                                .frame(width: 3)
+                                .padding(.vertical, 10)
+                                .padding(.leading, max(4, sessionListSideInset - 14))
+                        }
+                    }
                 }
             }
         }
@@ -805,7 +842,7 @@ struct IslandPanelView: View {
         if model.asura.showsStage {
             asuraStage(
                 mood: asuraMood,
-                agentName: model.islandClosedSpotlight?.tool.displayName ?? ""
+                session: model.islandClosedSpotlight
             ) {
                 ViewThatFits(in: .horizontal) {
                     sessionOverviewView(overview, compact: false)

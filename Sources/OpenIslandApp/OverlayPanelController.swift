@@ -8,8 +8,6 @@ private let overlayLog = Logger(subsystem: "app.openisland", category: "overlay"
 
 @MainActor
 final class OverlayPanelController {
-    private static let preferredNotchOpenedPanelWidth: CGFloat = 540
-    private static let preferredTopBarOpenedPanelWidth: CGFloat = 520
     private static let preferredNotificationPanelWidth: CGFloat = 620
     private static let openedContentWidthPadding: CGFloat = 0
     private static let openedContentBottomPadding: CGFloat = 0
@@ -399,12 +397,9 @@ final class OverlayPanelController {
         return Self.rectContainsIncludingEdges(contentRect, point: screenPoint)
     }
 
-    func openedPanelWidth(for screen: NSScreen?) -> CGFloat {
-        guard let screen else { return Self.preferredTopBarOpenedPanelWidth }
-        let preferredWidth = screen.safeAreaInsets.top > 0
-            ? Self.preferredNotchOpenedPanelWidth
-            : Self.preferredTopBarOpenedPanelWidth
-        return max(360, min(preferredWidth, screen.visibleFrame.width - 32))
+    func openedPanelWidth(for screen: NSScreen?, preferred: IslandPanelWidth) -> CGFloat {
+        guard let screen else { return preferred.points }
+        return max(360, min(preferred.points, screen.visibleFrame.width - 32))
     }
 
     func notificationPanelWidth(for screen: NSScreen?) -> CGFloat {
@@ -494,12 +489,12 @@ final class OverlayPanelController {
 
         guard let model else {
             return CGSize(
-                width: openedPanelWidth(for: screen) + Self.openedContentWidthPadding + (insets.horizontal * 2),
+                width: openedPanelWidth(for: screen, preferred: .wide) + Self.openedContentWidthPadding + (insets.horizontal * 2),
                 height: screen.notchSize.height + Self.openedEmptyStateHeight + Self.openedContentBottomPadding + insets.bottom
             )
         }
 
-        let panelWidth = openedPanelWidth(for: screen)
+        let panelWidth = openedPanelWidth(for: screen, preferred: model.asura.panelWidth)
         let contentHeight = openedContentHeight(for: model)
         // Use at least the empty-state height so the window doesn't shrink
         // when sessions come and go while opened.
@@ -536,7 +531,7 @@ final class OverlayPanelController {
         )
 
         if visibleSessions.isEmpty {
-            return Self.openedEmptyStateHeight
+            return Self.openedEmptyStateHeight + IslandExtrasView.height(for: model.asura.features)
         }
 
         let actionableID = model.islandSurface.sessionID
@@ -576,12 +571,14 @@ final class OverlayPanelController {
         let spacingHeight = CGFloat(max(0, rowHeights.count - 1)) * Self.openedRowSpacing
         let listHeight = rowsHeight + spacingHeight
         // Cap to match AutoHeightScrollView's maxHeight in IslandPanelView.
-        let cappedListHeight = min(listHeight, Self.maxSessionListHeight)
+        // The extras take their room from the list's cap, so a full panel still fits the screen.
+        let extrasHeight = IslandExtrasView.height(for: model.asura.features)
+        let cappedListHeight = min(listHeight, Self.maxSessionListHeight - extrasHeight)
         // The Asura stage takes the place of the plain text header.
         let stageHeight = model.asura.showsStage
             ? IslandPanelView.asuraStageHeight - IslandPanelView.sessionHeaderHeight
             : 0
-        return cappedListHeight + Self.openedContentVerticalInsets + stageHeight
+        return cappedListHeight + Self.openedContentVerticalInsets + stageHeight + extrasHeight
     }
 
     /// Additional height for the actionable session's inline action area.

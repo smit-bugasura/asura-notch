@@ -103,7 +103,11 @@ cat > "$plist_path" <<EOF
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Open Island needs automation access to focus Terminal and iTerm sessions for jump-back.</string>
+    <string>Open Island uses this to jump back to your terminal sessions and to control your music app.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>Shows today's reminders in the notch and lets you tick them off. Nothing leaves this Mac.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Shows a countdown to your next meeting in the notch. Nothing leaves this Mac.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>

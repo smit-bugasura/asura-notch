@@ -100,6 +100,7 @@ struct OpenIslandApp: App {
             SettingsWindowContent(model: appDelegate.model)
         }
         .windowResizability(.contentMinSize)
+        .defaultSize(width: 960, height: 720)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") {
