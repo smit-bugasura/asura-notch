@@ -308,6 +308,17 @@ final class AppModel {
             UserDefaults.standard.set(keepNotchOpenUntilDecision, forKey: Self.keepNotchOpenUntilDecisionDefaultsKey)
         }
     }
+    var asura = AsuraPreferences() {
+        didSet {
+            guard hasFinishedInit, asura != oldValue else { return }
+            do {
+                UserDefaults.standard.set(try JSONEncoder().encode(asura), forKey: AsuraPreferences.defaultsKey)
+            } catch {
+                lastActionMessage = "Could not save the Asura settings: \(error.localizedDescription)"
+            }
+            refreshOverlayPlacementIfVisible()
+        }
+    }
     var showCodexUsage: Bool = false {
         didSet {
             guard hasFinishedInit, showCodexUsage != oldValue else { return }
@@ -674,6 +685,13 @@ final class AppModel {
         showDockIcon = UserDefaults.standard.bool(forKey: Self.showDockIconDefaultsKey)
         hapticFeedbackEnabled = UserDefaults.standard.bool(forKey: Self.hapticFeedbackEnabledDefaultsKey)
         keepNotchOpenUntilDecision = UserDefaults.standard.bool(forKey: Self.keepNotchOpenUntilDecisionDefaultsKey)
+        if let data = UserDefaults.standard.data(forKey: AsuraPreferences.defaultsKey) {
+            do {
+                asura = try JSONDecoder().decode(AsuraPreferences.self, from: data)
+            } catch {
+                lastActionMessage = "Could not read the Asura settings: \(error.localizedDescription)"
+            }
+        }
         suppressFrontmostNotifications = UserDefaults.standard.bool(forKey: Self.suppressFrontmostNotificationsDefaultsKey)
         if UserDefaults.standard.object(forKey: Self.showCodexUsageDefaultsKey) != nil {
             showCodexUsage = UserDefaults.standard.bool(forKey: Self.showCodexUsageDefaultsKey)

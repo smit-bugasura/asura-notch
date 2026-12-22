@@ -104,6 +104,12 @@ struct IslandPanelView: View {
     var model: AppModel
     private var lang: LanguageManager { model.lang }
 
+    /// Room for the full Asura above the sessions or the notification card.
+    static let asuraStageHeight: CGFloat = 92
+    static let sessionHeaderHeight: CGFloat = 36
+
+    @State private var asuraSaysHello = true
+    @State private var asuraClock = Date.now
     @State private var isHovering = false
     @State private var showingQuitConfirmation = false
     @State private var keepsOpenedSurfaceMounted = false
@@ -192,6 +198,52 @@ struct IslandPanelView: View {
         }
         .onChange(of: model.notchStatus) { _, status in
             syncOpenedSurfaceMount(with: status)
+        }
+        .task {
+            guard (try? await Task.sleep(for: .seconds(6))) != nil else { return }
+            asuraSaysHello = false
+        }
+        .task(id: model.surfacedSessions.map(\.updatedAt).max()) {
+            // Nothing in the model changes when a celebration runs out, so look again then.
+            guard (try? await Task.sleep(for: .seconds(AsuraMood.finishedDuration + 1))) != nil else { return }
+            asuraClock = .now
+        }
+    }
+
+    private var asuraMood: AsuraMood {
+        let mood = AsuraMood(sessions: model.surfacedSessions, at: max(asuraClock, .now))
+        return asuraSaysHello && mood != .ask ? .hello : mood
+    }
+
+    /// The full Asura with a short line about what is going on.
+    private func asuraStage<Detail: View>(
+        mood: AsuraMood,
+        agentName: String,
+        @ViewBuilder detail: () -> Detail
+    ) -> some View {
+        HStack(spacing: 12) {
+            AsuraView(
+                mood: mood,
+                style: .body,
+                size: 84,
+                art: model.asura.art(for: mood),
+                animated: model.asura.isAnimated
+            )
+            VStack(alignment: .leading, spacing: 5) {
+                Text(mood == .ask ? lang.t("asura.mood.ask", agentName) : lang.t("asura.mood.\(mood.rawValue)"))
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(V6Palette.paper)
+                    .lineLimit(1)
+                detail()
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, sessionListSideInset)
+        .frame(height: Self.asuraStageHeight)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(.white.opacity(0.055))
+                .frame(height: 1)
         }
     }
 
@@ -294,7 +346,9 @@ struct IslandPanelView: View {
             height: closedNotchHeight,
             physicalNotchWidth: layout == .macbook ? physicalNotchWidth : 0,
             minWidth: 70,
-            background: model.islandBackgroundStyle.color
+            background: model.islandBackgroundStyle.color,
+            asuraMood: model.asura.isEnabled ? asuraMood : nil,
+            asuraAnimated: model.asura.isAnimated
         )
     }
 
@@ -523,17 +577,26 @@ struct IslandPanelView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Spacer()
-            Text(model.lang.t("island.noTerminals"))
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.white.opacity(0.4))
-            Text(model.recentSessions.isEmpty
-                ? model.lang.t("island.startAgent")
-                : model.lang.t("island.recentSessions"))
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.25))
-            Spacer()
+        HStack(spacing: 14) {
+            if model.asura.showsStage {
+                AsuraView(
+                    mood: asuraMood,
+                    style: .body,
+                    size: 84,
+                    art: model.asura.art(for: asuraMood),
+                    animated: model.asura.isAnimated
+                )
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(model.lang.t("island.noTerminals"))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+                Text(model.recentSessions.isEmpty
+                    ? model.lang.t("island.startAgent")
+                    : model.lang.t("island.recentSessions"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.4))
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -606,6 +669,15 @@ struct IslandPanelView: View {
             }
 
             if isNotificationMode, let session = model.activeIslandCardSession {
+                if model.asura.showsStage {
+                    asuraStage(
+                        mood: AsuraMood(session: session, at: session.phase == .completed ? session.updatedAt : referenceDate),
+                        agentName: session.tool.displayName
+                    ) {
+                        EmptyView()
+                    }
+                }
+
                 IslandSessionRow(
                     session: session,
                     referenceDate: referenceDate,
@@ -726,29 +798,41 @@ struct IslandPanelView: View {
         }
     }
 
+    @ViewBuilder
     private func sessionPanelHeader(referenceDate: Date) -> some View {
         let overview = sessionOverviewItems(referenceDate: referenceDate)
 
-        return HStack(spacing: 8) {
-            Text(lang.t("island.sessionList.title").uppercased())
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                .tracking(1.4)
-                .foregroundStyle(V6Palette.paper.opacity(0.55))
-
-            ViewThatFits(in: .horizontal) {
-                sessionOverviewView(overview, compact: false)
-                sessionOverviewView(overview, compact: true)
+        if model.asura.showsStage {
+            asuraStage(
+                mood: asuraMood,
+                agentName: model.islandClosedSpotlight?.tool.displayName ?? ""
+            ) {
+                ViewThatFits(in: .horizontal) {
+                    sessionOverviewView(overview, compact: false)
+                    sessionOverviewView(overview, compact: true)
+                }
             }
+        } else {
+            HStack(spacing: 8) {
+                Text(lang.t("island.sessionList.title").uppercased())
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundStyle(V6Palette.paper.opacity(0.55))
 
-            Spacer(minLength: 0)
-        }
-        .padding(.leading, sessionListSideInset)
-        .padding(.trailing, sessionListSideInset)
-        .frame(height: 36)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(.white.opacity(0.055))
-                .frame(height: 1)
+                ViewThatFits(in: .horizontal) {
+                    sessionOverviewView(overview, compact: false)
+                    sessionOverviewView(overview, compact: true)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, sessionListSideInset)
+            .frame(height: Self.sessionHeaderHeight)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(.white.opacity(0.055))
+                    .frame(height: 1)
+            }
         }
     }
 

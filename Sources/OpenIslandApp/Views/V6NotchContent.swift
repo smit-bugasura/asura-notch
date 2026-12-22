@@ -225,6 +225,11 @@ struct V6ClosedPill: View {
     /// Island surface fill — see `IslandBackgroundStyle`.
     var background: Color = V6Palette.ink
 
+    /// Drives the Asura face that sits where the bars glyph used to be.
+    /// Nil keeps the bars.
+    var asuraMood: AsuraMood?
+    var asuraAnimated = true
+
     var body: some View {
         switch layout {
         case .external: externalBody
@@ -265,8 +270,14 @@ struct V6ClosedPill: View {
                 .fill(background)
 
             HStack(spacing: 0) {
-                UnifiedBars(mode: mode, size: 24)
-                    .frame(width: glyphW, height: 24)
+                Group {
+                    if let asuraMood {
+                        AsuraView(mood: asuraMood, style: .face, size: 30, animated: asuraAnimated)
+                    } else {
+                        UnifiedBars(mode: mode, size: 24)
+                    }
+                }
+                .frame(width: glyphW, height: 24)
 
                 if let label {
                     V6CenterLabelView(text: label)
@@ -302,8 +313,17 @@ struct V6ClosedPill: View {
                 .fill(background)
 
             HStack(spacing: 0) {
-                UnifiedBars(mode: mode, size: 24)
-                    .frame(width: 24, height: 24)
+                Group {
+                    if let asuraMood {
+                        // Centered in the 44pt wing beside the camera housing, so the
+                        // face can be larger than the bars without going under it.
+                        AsuraView(mood: asuraMood, style: .face, size: 34, animated: asuraAnimated)
+                            .offset(x: 22 - (pad + 12))
+                    } else {
+                        UnifiedBars(mode: mode, size: 24)
+                    }
+                }
+                .frame(width: 24, height: 24)
 
                 Spacer(minLength: 0)
 
@@ -345,6 +365,7 @@ struct IslandPreviewPill: View {
     let layout: V6ClosedLayout
     let physicalNotchWidth: CGFloat
     var background: Color = V6Palette.ink
+    var showsAsura = false
     let now: Date
 
     var body: some View {
@@ -354,7 +375,8 @@ struct IslandPreviewPill: View {
             rightSlot: rightSlot,
             layout: layout,
             physicalNotchWidth: physicalNotchWidth,
-            background: background
+            background: background,
+            asuraMood: showsAsura ? (mode == .waiting ? .ask : (mode == .running ? .code : .idle)) : nil
         )
         .frame(maxWidth: .infinity, alignment: .center)
     }

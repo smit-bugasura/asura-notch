@@ -230,5 +230,77 @@
 "completion.done" = "完成";
 "completion.replyPlaceholder" = "回覆 %@…";
 
+/* Asura avatar */
+"asura.mood.hello" = "你好！";
+"asura.mood.code" = "正在寫程式";
+"asura.mood.read" = "正在閱讀";
+"asura.mood.search" = "正在搜尋";
+"asura.mood.run" = "正在執行指令";
+"asura.mood.plan" = "正在規劃";
+"asura.mood.test" = "正在測試";
+"asura.mood.ask" = "%@ 需要你！";
+"asura.mood.done" = "全部完成！";
+"asura.mood.fail" = "出了點問題";
+"asura.mood.idle" = "休息一下";
+
+/* Asura settings */
+"settings.tab.asura" = "Asura";
+"asura.moment.hello" = "應用程式啟動";
+"asura.moment.code" = "寫程式";
+"asura.moment.read" = "閱讀";
+"asura.moment.search" = "搜尋";
+"asura.moment.run" = "執行指令";
+"asura.moment.plan" = "規劃";
+"asura.moment.test" = "測試";
+"asura.moment.ask" = "需要你";
+"asura.moment.done" = "任務完成";
+"asura.moment.fail" = "出現問題";
+"asura.moment.idle" = "閒置";
+"asura.art.pose-1" = "歡迎";
+"asura.art.pose-2" = "堅定";
+"asura.art.pose-3" = "你好";
+"asura.art.pose-4" = "猶豫";
+"asura.art.pose-5" = "無聊";
+"asura.art.pose-6" = "星星眼";
+"asura.art.pose-7" = "生氣";
+"asura.art.pose-8" = "大笑";
+"asura.art.pose-9" = "驚訝";
+"asura.art.thumbs" = "按讚";
+"asura.art.item-1" = "眼鏡";
+"asura.art.item-2" = "單片眼鏡";
+"asura.art.item-3" = "夜視鏡";
+"asura.art.item-4" = "VR 頭戴裝置";
+"asura.art.item-5" = "耳機";
+"asura.art.item-6" = "放大鏡";
+"asura.art.item-7" = "安全帽";
+"asura.art.item-8" = "皇冠";
+"asura.art.item-9" = "頭盔";
+"asura.art.item-10" = "鎚子";
+"asura.art.item-11" = "劍";
+"asura.art.item-12" = "筆記型電腦";
+"asura.art.item-13" = "藍圖";
+"asura.art.item-14" = "書";
+"asura.art.item-15" = "實驗工具";
+"asura.art.item-16" = "爆米花";
+"asura.art.item-17" = "遊戲手把";
+"asura.art.item-18" = "咖啡";
+"asura.art.item-19" = "一疊書";
+"asura.art.item-20" = "好主意";
+"asura.settings.moments" = "時刻";
+"asura.settings.moments.note" = "選擇一個時刻來預覽並更換造型。";
+"asura.settings.look" = "此時刻的造型";
+"asura.settings.look.note" = "展開時顯示。收起時顯示對應的表情。";
+"asura.settings.reset" = "恢復原始造型";
+"asura.settings.options" = "選項";
+"asura.settings.enabled" = "顯示 Asura";
+"asura.settings.enabled.note" = "關閉後恢復原本的長條圖示。";
+"asura.settings.body" = "展開時顯示全身";
+"asura.settings.body.note" = "顯示在工作階段上方，並在卡片中跳出。";
+"asura.settings.animated" = "動畫";
+"asura.settings.animated.note" = "關閉後顯示靜態圖片。";
+"asura.settings.card" = "回覆卡片停留時間";
+"asura.settings.card.note" = "將指標移到卡片上可保持開啟。";
+"asura.settings.seconds" = "%d 秒";
+
 /* Window Titles */
 "window.settings" = "Open Island 設定";

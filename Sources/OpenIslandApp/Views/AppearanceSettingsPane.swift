@@ -181,6 +181,7 @@ struct AppearanceSettingsPane: View {
                     layout: previewLayout,
                     physicalNotchWidth: physicalNotchW,
                     background: editingPreferences.background.color,
+                    showsAsura: model.asura.isEnabled,
                     now: context.date
                 )
             }

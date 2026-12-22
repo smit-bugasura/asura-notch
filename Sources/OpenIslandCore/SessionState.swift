@@ -157,6 +157,7 @@ public struct SessionState: Equatable, Sendable {
             session.permissionRequest = nil
             session.questionPrompt = nil
             session.updatedAt = payload.timestamp
+            session.lastTurnFailed = payload.isFailure == true
             if payload.isSessionEnd == true {
                 session.isSessionEnded = true
             }

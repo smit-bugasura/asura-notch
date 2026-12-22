@@ -7,7 +7,6 @@ import OpenIslandCore
 @Observable
 final class OverlayUICoordinator {
 
-    private static let notificationSurfaceAutoCollapseDelay: TimeInterval = 30
 
     var notchStatus: NotchStatus = .closed
     var notchOpenReason: NotchOpenReason?
@@ -453,9 +452,10 @@ final class OverlayUICoordinator {
             return
         }
 
+        let delay = appModel?.asura.replyCardSeconds ?? AsuraPreferences().replyCardSeconds
         notificationAutoCollapseTask = Task { @MainActor [weak self] in
             do {
-                try await Task.sleep(for: .seconds(Self.notificationSurfaceAutoCollapseDelay))
+                try await Task.sleep(for: .seconds(delay))
             } catch {
                 // Task was cancelled (e.g. a new event reset the timer).
                 // Do NOT proceed — the replacement task owns the new timer.

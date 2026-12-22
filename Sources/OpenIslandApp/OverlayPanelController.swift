@@ -555,7 +555,8 @@ final class OverlayPanelController {
                let session = model.state.session(id: actionableID) {
                 let rowHeight = session.estimatedIslandRowHeight(at: now)
                 let bodyHeight = actionableBodyHeight(for: session, model: model)
-                return rowHeight + bodyHeight + Self.notificationEstimatedVerticalInsets
+                let stageHeight = model.asura.showsStage ? IslandPanelView.asuraStageHeight : 0
+                return rowHeight + bodyHeight + Self.notificationEstimatedVerticalInsets + stageHeight
             }
             return 300
         }
@@ -576,7 +577,11 @@ final class OverlayPanelController {
         let listHeight = rowsHeight + spacingHeight
         // Cap to match AutoHeightScrollView's maxHeight in IslandPanelView.
         let cappedListHeight = min(listHeight, Self.maxSessionListHeight)
-        return cappedListHeight + Self.openedContentVerticalInsets
+        // The Asura stage takes the place of the plain text header.
+        let stageHeight = model.asura.showsStage
+            ? IslandPanelView.asuraStageHeight - IslandPanelView.sessionHeaderHeight
+            : 0
+        return cappedListHeight + Self.openedContentVerticalInsets + stageHeight
     }
 
     /// Additional height for the actionable session's inline action area.

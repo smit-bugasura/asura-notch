@@ -431,6 +431,10 @@ public struct AgentSession: Equatable, Identifiable, Codable, Sendable {
     /// Only meaningful for hook-managed sessions.
     public var isSessionEnded: Bool = false
 
+    /// Whether the last finished turn stopped because of an error.
+    /// Runtime-only: never persisted.
+    public var lastTurnFailed: Bool = false
+
     /// Whether the agent process is currently alive according to process discovery.
     /// Used for non-hook-managed sessions (e.g. Codex, synthetic Claude sessions).
     public var isProcessAlive: Bool = false

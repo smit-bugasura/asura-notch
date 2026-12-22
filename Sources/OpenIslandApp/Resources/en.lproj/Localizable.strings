@@ -231,5 +231,77 @@
 "completion.done" = "Done";
 "completion.replyPlaceholder" = "Reply to %@…";
 
+/* Asura avatar */
+"asura.mood.hello" = "Hey there!";
+"asura.mood.code" = "Writing code";
+"asura.mood.read" = "Reading";
+"asura.mood.search" = "Searching";
+"asura.mood.run" = "Running commands";
+"asura.mood.plan" = "Planning";
+"asura.mood.test" = "Testing";
+"asura.mood.ask" = "%@ needs you!";
+"asura.mood.done" = "All done!";
+"asura.mood.fail" = "Something went wrong";
+"asura.mood.idle" = "Coffee break";
+
+/* Asura settings */
+"settings.tab.asura" = "Asura";
+"asura.moment.hello" = "App starts";
+"asura.moment.code" = "Writing code";
+"asura.moment.read" = "Reading";
+"asura.moment.search" = "Searching";
+"asura.moment.run" = "Running commands";
+"asura.moment.plan" = "Planning";
+"asura.moment.test" = "Testing";
+"asura.moment.ask" = "Needs you";
+"asura.moment.done" = "Task done";
+"asura.moment.fail" = "Problem";
+"asura.moment.idle" = "Nothing running";
+"asura.art.pose-1" = "Welcome";
+"asura.art.pose-2" = "Determined";
+"asura.art.pose-3" = "Hi!";
+"asura.art.pose-4" = "Unsure";
+"asura.art.pose-5" = "Bored";
+"asura.art.pose-6" = "Starry eyes";
+"asura.art.pose-7" = "Grumpy";
+"asura.art.pose-8" = "Laughing";
+"asura.art.pose-9" = "Surprised";
+"asura.art.thumbs" = "Thumbs up";
+"asura.art.item-1" = "Glasses";
+"asura.art.item-2" = "Monocle";
+"asura.art.item-3" = "Night vision";
+"asura.art.item-4" = "VR headset";
+"asura.art.item-5" = "Headset";
+"asura.art.item-6" = "Magnifier";
+"asura.art.item-7" = "Hard hat";
+"asura.art.item-8" = "Crown";
+"asura.art.item-9" = "Helmet";
+"asura.art.item-10" = "Hammer";
+"asura.art.item-11" = "Sword";
+"asura.art.item-12" = "Laptop";
+"asura.art.item-13" = "Blueprint";
+"asura.art.item-14" = "Book";
+"asura.art.item-15" = "Lab kit";
+"asura.art.item-16" = "Popcorn";
+"asura.art.item-17" = "Gamepad";
+"asura.art.item-18" = "Coffee";
+"asura.art.item-19" = "Book stack";
+"asura.art.item-20" = "Bright idea";
+"asura.settings.moments" = "Moments";
+"asura.settings.moments.note" = "Pick a moment to preview it and choose its look.";
+"asura.settings.look" = "Look for this moment";
+"asura.settings.look.note" = "Shown when the notch opens. The closed notch shows the matching face.";
+"asura.settings.reset" = "Use the original looks";
+"asura.settings.options" = "Options";
+"asura.settings.enabled" = "Show Asura";
+"asura.settings.enabled.note" = "Turn off to bring back the original bars.";
+"asura.settings.body" = "Full body when the notch opens";
+"asura.settings.body.note" = "Above your sessions, and jumping out on cards.";
+"asura.settings.animated" = "Movement";
+"asura.settings.animated.note" = "Turn off for still pictures.";
+"asura.settings.card" = "Keep reply cards open for";
+"asura.settings.card.note" = "Move the pointer onto a card to keep it open longer.";
+"asura.settings.seconds" = "%d seconds";
+
 /* Window Titles */
 "window.settings" = "Open Island Settings";

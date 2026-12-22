@@ -122,6 +122,8 @@ public struct SessionCompleted: Equatable, Codable, Sendable {
     /// turn-level completion (`Stop`/`StopFailure`) where the CLI is still
     /// running and waiting for the next user prompt.
     public var isSessionEnd: Bool?
+    /// When `true`, the turn stopped because of an error (`StopFailure`).
+    public var isFailure: Bool?
     public var antigravityMetadata: AntigravitySessionMetadata?
 
     public init(
@@ -130,6 +132,7 @@ public struct SessionCompleted: Equatable, Codable, Sendable {
         timestamp: Date,
         isInterrupt: Bool? = nil,
         isSessionEnd: Bool? = nil,
+        isFailure: Bool? = nil,
         antigravityMetadata: AntigravitySessionMetadata? = nil
     ) {
         self.sessionID = sessionID
@@ -137,6 +140,7 @@ public struct SessionCompleted: Equatable, Codable, Sendable {
         self.timestamp = timestamp
         self.isInterrupt = isInterrupt
         self.isSessionEnd = isSessionEnd
+        self.isFailure = isFailure
         self.antigravityMetadata = antigravityMetadata
     }
 }
