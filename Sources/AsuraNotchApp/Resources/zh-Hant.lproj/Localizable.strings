@@ -404,3 +404,6 @@
 "notice.battery.pluggedIn" = "正在充電";
 "notice.battery.unplugged" = "使用電池";
 "notice.battery.low" = "電量不足";
+"extras.feature.headphones" = "耳機";
+"extras.feature.headphones.note" = "聲音切換到耳機時顯示耳機名稱。";
+"notice.headphones.connected" = "已連接";
