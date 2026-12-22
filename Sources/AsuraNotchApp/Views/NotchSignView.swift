@@ -15,6 +15,8 @@ enum NotchSign: Hashable {
 /// a solid badge when one needs you, a tick when all of them are done.
 struct NotchSignView: View {
     let sign: NotchSign
+    /// A cup in the ring, in place of the number: closing the lid won't stop the work.
+    var staysAwake = false
 
     static let size: CGFloat = 20
 
@@ -27,7 +29,13 @@ struct NotchSignView: View {
                 ZStack {
                     Circle().strokeBorder(.white.opacity(0.15), lineWidth: SignMotion.lineWidth)
                     SignMotion(kind: .turningArc, color: NSColor(NotchDesignPalette.Status.running), isAnimated: !reduceMotion)
-                    if count > 1 { number(count).foregroundStyle(.white.opacity(0.95)) }
+                    if staysAwake {
+                        Image(systemName: "cup.and.saucer.fill")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.95))
+                    } else if count > 1 {
+                        number(count).foregroundStyle(.white.opacity(0.95))
+                    }
                 }
                 .transition(change)
             case let .needsYou(count):
