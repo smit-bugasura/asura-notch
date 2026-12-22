@@ -7,7 +7,7 @@ import SwiftUI
 /// Optional features the user can switch on in Settings.
 enum NotchFeature: String, CaseIterable, Codable {
     case todo, music, meeting, focus, usage, recap, outfits, icons
-    case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones, shelf, clipboard
+    case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones, shelf, clipboard, sameFile
 
     /// Shown as their own group in Settings.
     static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .restart]
@@ -36,6 +36,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .headphones: .blue
         case .shelf: .cyan
         case .clipboard: .indigo
+        case .sameFile: .orange
         }
     }
 
@@ -59,6 +60,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .headphones: "headphones"
         case .shelf: "tray.full.fill"
         case .clipboard: "doc.on.clipboard"
+        case .sameFile: "exclamationmark.triangle.fill"
         }
     }
 }
@@ -133,6 +135,7 @@ final class NotchExtras {
     var alerts: [UsageAlert] = []
     let shelf = FileShelf()
     let clipboard = ClipboardHistory()
+    private(set) var sameFileEdits = SameFileEdits()
     var quickNotice: QuickNotice?
     @ObservationIgnored private var batteryWatch: BatteryWatch?
     @ObservationIgnored private var headphoneWatch: HeadphoneWatch?
@@ -253,6 +256,7 @@ final class NotchExtras {
         } else {
             shelf.stopWatching()
         }
+        if !features.contains(.sameFile) { sameFileEdits = SameFileEdits() }
         if features.contains(.clipboard) { clipboard.start() } else { clipboard.stop() }
         if features.contains(.headphones), headphoneWatch == nil {
             headphoneWatch = HeadphoneWatch { [weak self] name in
@@ -698,6 +702,29 @@ final class NotchExtras {
             starts[session.id] = runStarts[session.id] ?? now
         }
         runStarts = starts
+        if features.contains(.sameFile) { trackEdits(event, sessions: sessions) }
+    }
+
+    private func trackEdits(_ event: AgentEvent, sessions: [AgentSession]) {
+        let edit: (sessionID: String, path: String?)? = switch event {
+        case let .claudeSessionMetadataUpdated(update): (update.sessionID, update.claudeMetadata.editedFile)
+        case let .cursorSessionMetadataUpdated(update): (update.sessionID, update.cursorMetadata.editedFile)
+        default: nil
+        }
+        var next = sameFileEdits
+        // Files on another computer only look the same.
+        let local = sessions.filter { !$0.isRemote }
+        next.keep(Set(local.filter { $0.phase != .completed || $0.id == edit?.sessionID }.map(\.id)))
+        if let edit, let path = edit.path, local.contains(where: { $0.id == edit.sessionID }),
+           next.edited(path, by: edit.sessionID) != nil, let model {
+            quickNotice = QuickNotice(
+                icon: "exclamationmark.triangle.fill", tint: .orange,
+                title: model.lang.t("notice.sameFile"), value: URL(filePath: path).lastPathComponent
+            )
+            NotificationSoundService.playNotification(isMuted: model.isSoundMuted)
+        }
+        // Setting an observed value redraws the notch, even when it is the same.
+        if next != sameFileEdits { sameFileEdits = next }
     }
 
     // MARK: - Asura's reactions

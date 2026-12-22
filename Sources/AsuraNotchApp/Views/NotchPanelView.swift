@@ -1437,11 +1437,19 @@ private struct NotchSessionRow: View {
         // A request or an open reply is shown in full right below.
         let detail = showsActionBody || isReplyExpanded ? nil : session.phase == .completed
             ? session.lastAssistantMessageText : session.activityText(in: lang)
+        let clash = model.extras.sameFileEdits.clashes[session.id]
+        let other = clash.flatMap { clash in model.surfacedSessions.first { $0.id == clash.otherSessionID } }
         return SessionLine(
             title: prompt ?? place,
             project: prompt == nil ? session.completionReplyRecipientName : place,
             // One plain line, without Markdown marks.
             detail: detail?.replacing(#/[`*#]+/#, with: "").split(whereSeparator: \.isWhitespace).joined(separator: " "),
+            warning: clash.map {
+                lang.t(
+                    "sameFile.warning", URL(filePath: $0.path).lastPathComponent,
+                    other?.spotlightHeadlinePromptText ?? other?.spotlightWorkspaceName ?? lang.t("sameFile.other")
+                )
+            },
             projectColor: projectColor,
             projectPicture: model.extras.projectPicture(
                 for: model.projectGroupName(for: session), in: session.jumpTarget?.workingDirectory

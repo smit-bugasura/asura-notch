@@ -189,6 +189,8 @@ public struct CursorSessionMetadata: Equatable, Codable, Sendable {
     public var currentCommandPreview: String?
     public var model: String?
     public var transcriptPath: String?
+    /// Full path of the file this call changed.
+    public var editedFile: String?
 
     public init(
         conversationId: String? = nil,
@@ -201,8 +203,10 @@ public struct CursorSessionMetadata: Equatable, Codable, Sendable {
         currentToolInputPreview: String? = nil,
         currentCommandPreview: String? = nil,
         model: String? = nil,
-        transcriptPath: String? = nil
+        transcriptPath: String? = nil,
+        editedFile: String? = nil
     ) {
+        self.editedFile = editedFile
         self.conversationId = conversationId
         self.generationId = generationId
         self.workspaceRoots = workspaceRoots
@@ -270,7 +274,10 @@ public extension CursorHookPayload {
             currentToolInputPreview: toolInputPreview,
             currentCommandPreview: commandPreview,
             model: model,
-            transcriptPath: transcriptPath
+            transcriptPath: transcriptPath,
+            editedFile: hookEventName == .afterFileEdit ? filePath.map {
+                URL(filePath: $0, relativeTo: URL(filePath: primaryWorkspaceRoot, directoryHint: .isDirectory)).standardizedFileURL.path
+            } : nil
         )
     }
 

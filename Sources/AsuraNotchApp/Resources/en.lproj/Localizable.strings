@@ -425,3 +425,10 @@
 "extras.feature.clipboard.note" = "The last 10 texts you copied. Never passwords from a password manager, never saved to disk.";
 "clipboard.allow" = "Allow pasting for Asura Notch in System Settings";
 "clipboard.clear" = "Clear the list";
+
+/* Two sessions, one file */
+"extras.feature.sameFile" = "Same-file warning";
+"extras.feature.sameFile.note" = "Tells you when two sessions that are both working change the same file. For Claude Code and Cursor.";
+"notice.sameFile" = "Edited twice";
+"sameFile.warning" = "%1$@ is also being changed by “%2$@”";
+"sameFile.other" = "another session";
