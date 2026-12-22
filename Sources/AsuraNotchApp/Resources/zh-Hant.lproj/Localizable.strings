@@ -397,3 +397,10 @@
 "lid.status.lowBattery" = "已暫停：電量低於 20%。";
 "lid.status.hot" = "已暫停：Mac 過熱。";
 "lid.status.failed" = "未能生效。請關閉後重新開啟。";
+
+/* Short messages beside the camera */
+"extras.feature.battery" = "電池";
+"extras.feature.battery.note" = "接上或拔下充電器時，以及電量為 20% 和 10% 時提示。";
+"notice.battery.pluggedIn" = "正在充電";
+"notice.battery.unplugged" = "使用電池";
+"notice.battery.low" = "電量不足";

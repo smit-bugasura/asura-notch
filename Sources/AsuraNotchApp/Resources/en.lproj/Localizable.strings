@@ -398,3 +398,10 @@
 "lid.status.lowBattery" = "Paused: battery below 20%.";
 "lid.status.hot" = "Paused: the Mac is too hot.";
 "lid.status.failed" = "Did not work. Switch it off and on to try again.";
+
+/* Short messages beside the camera */
+"extras.feature.battery" = "Battery";
+"extras.feature.battery.note" = "When the charger comes or goes, and at 20% and 10%.";
+"notice.battery.pluggedIn" = "Charging";
+"notice.battery.unplugged" = "On battery";
+"notice.battery.low" = "Low battery";

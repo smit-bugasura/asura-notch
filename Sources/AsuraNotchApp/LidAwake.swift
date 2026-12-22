@@ -123,7 +123,7 @@ final class LidAwake {
     }
 
     /// Nil on a Mac without a battery.
-    private static func battery() -> Battery? {
+    static func battery() -> Battery? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
         for source in sources {

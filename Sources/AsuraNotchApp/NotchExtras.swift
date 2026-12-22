@@ -7,10 +7,14 @@ import SwiftUI
 /// Optional features the user can switch on in Settings.
 enum NotchFeature: String, CaseIterable, Codable {
     case todo, music, meeting, focus, usage, recap, outfits, icons
-    case diff, plans, shortcuts, restart, usageAlerts, tasks
+    case diff, plans, shortcuts, restart, usageAlerts, tasks, battery
 
     /// Shown as their own group in Settings.
     static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .restart]
+
+    /// A Mac without a battery has nothing to tell about it.
+    @MainActor
+    var isAvailable: Bool { self != .battery || LidAwake.battery() != nil }
 
     var color: Color {
         switch self {
@@ -28,6 +32,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .restart: .teal
         case .usageAlerts: .orange
         case .tasks: .brown
+        case .battery: .green
         }
     }
 
@@ -47,6 +52,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .restart: "arrow.clockwise"
         case .usageAlerts: "bell.badge.fill"
         case .tasks: "server.rack"
+        case .battery: "battery.100percent.bolt"
         }
     }
 }
@@ -119,6 +125,8 @@ final class NotchExtras {
     var recap = DailyRecap(day: .now)
     /// Limit alerts waiting to be shown, first one first.
     var alerts: [UsageAlert] = []
+    var quickNotice: QuickNotice?
+    @ObservationIgnored private var batteryWatch: BatteryWatch?
     var tasks: [BackgroundTask] = []
     var stoppingTasks: Set<String> = []
     var taskError: String?
@@ -209,6 +217,18 @@ final class NotchExtras {
 
         if !features.contains(.focus) { stopFocus() }
         if !features.contains(.usageAlerts) { alerts = [] }
+        if !features.contains(.battery) {
+            batteryWatch = nil
+        } else if batteryWatch == nil {
+            batteryWatch = BatteryWatch { [weak self] news, percent in
+                guard let self, let lang = self.model?.lang else { return }
+                self.quickNotice = switch news {
+                case .pluggedIn: QuickNotice(icon: "bolt.fill", tint: .green, title: lang.t("notice.battery.pluggedIn"), value: "\(percent)%")
+                case .unplugged: QuickNotice(icon: "battery.75percent", tint: .white, title: lang.t("notice.battery.unplugged"), value: "\(percent)%")
+                case .low: QuickNotice(icon: "battery.25percent", tint: percent <= 10 ? .red : .orange, title: lang.t("notice.battery.low"), value: "\(percent)%")
+                }
+            }
+        }
         if !features.contains(.tasks) {
             tasksLoop?.cancel()
             tasksLoop = nil
