@@ -22,6 +22,7 @@ enum AgentGridCell: Equatable {
 /// `notchRightSlot` preference; the view side is agnostic to which
 /// setting produced it.
 enum NotchRightSlotContent: Equatable {
+    case sign(NotchSign)
     case count(Int)              // "×N" badge
     case agents([AgentGridCell]) // balanced grid, one tile per session
     case usage(Int)              // percent of the 5-hour limit
@@ -34,6 +35,8 @@ struct V6RightSlotView: View {
 
     var body: some View {
         switch content {
+        case .sign(let sign):
+            NotchSignView(sign: sign)
         case .count(let n):
             Text("×\(n)")
                 .font(.system(size: 11, weight: .semibold).monospacedDigit())
@@ -66,6 +69,8 @@ struct V6RightSlotView: View {
     /// without HStack compression forcing a wrap.
     static func intrinsicWidth(of content: NotchRightSlotContent) -> CGFloat {
         switch content {
+        case .sign:
+            return NotchSignView.size
         case .count(let n):
             let digits = Double(max(1, String(n).count))
             // "×" + digits at 11pt mono ≈ 7.2pt/char.
@@ -187,7 +192,7 @@ private struct AgentsGridTileView: View {
 
 /// Pulses with Core Animation: an endless SwiftUI animation would redraw the
 /// whole window on every screen refresh.
-private struct PulsingTile: NSViewRepresentable {
+struct PulsingTile: NSViewRepresentable {
     let color: Color
     let radius: CGFloat
 
@@ -216,7 +221,7 @@ private struct PulsingTile: NSViewRepresentable {
             let pulse = CABasicAnimation(keyPath: "opacity")
             pulse.fromValue = 0.35
             pulse.toValue = 1
-            pulse.duration = 0.7
+            pulse.duration = 0.9
             pulse.autoreverses = true
             pulse.repeatCount = .infinity
             pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -271,7 +276,6 @@ struct V6ClosedPill: View {
     /// Nil keeps the bars.
     var asuraMood: AsuraMood?
     var asuraAnimated = true
-    var projectColor: Color?
     var focus: FocusTimer?
 
     var body: some View {
@@ -290,6 +294,9 @@ struct V6ClosedPill: View {
     // label) and the right-slot content so they never touch at small widths.
     private static let innerGap: CGFloat = 6
 
+    /// Room on each side of the camera housing.
+    private static let wingWidth: CGFloat = 44
+
     var resolvedWidth: CGFloat {
         switch layout {
         case .external:
@@ -300,7 +307,7 @@ struct V6ClosedPill: View {
             let rightBlock = rightSlot == nil ? 0 : Self.innerGap + rightWidth
             return max(minWidth, pad * 2 + glyphWidth + labelBlock + rightBlock)
         case .macbook:
-            return 44 + physicalNotchWidth + 44
+            return Self.wingWidth + physicalNotchWidth + Self.wingWidth
         }
     }
 
@@ -316,7 +323,7 @@ struct V6ClosedPill: View {
             HStack(spacing: 0) {
                 Group {
                     if let asuraMood {
-                        AsuraFaceBadge(mood: asuraMood, size: 30, animated: asuraAnimated, projectColor: projectColor, focus: focus)
+                        AsuraFaceBadge(mood: asuraMood, size: height - 2, animated: asuraAnimated, focus: focus)
                     } else {
                         UnifiedBars(mode: mode, size: 24)
                     }
@@ -356,26 +363,23 @@ struct V6ClosedPill: View {
             V6ClosedPillShape()
                 .fill(background)
 
+            // Both sides sit in the middle of their wing beside the camera housing.
             HStack(spacing: 0) {
                 Group {
                     if let asuraMood {
-                        // Centered in the 44pt wing beside the camera housing, so the
-                        // face can be larger than the bars without going under it.
-                        AsuraFaceBadge(mood: asuraMood, size: 34, animated: asuraAnimated, projectColor: projectColor, focus: focus)
-                            .offset(x: 22 - (pad + 12))
+                        AsuraFaceBadge(mood: asuraMood, size: 32, animated: asuraAnimated, focus: focus)
                     } else {
                         UnifiedBars(mode: mode, size: 24)
                     }
                 }
-                .frame(width: 24, height: 24)
+                .frame(width: Self.wingWidth)
 
                 Spacer(minLength: 0)
 
                 if let rightSlot {
-                    V6RightSlotView(content: rightSlot)
+                    V6RightSlotView(content: rightSlot).frame(width: Self.wingWidth)
                 }
             }
-            .padding(.horizontal, pad)
         }
         .frame(width: resolvedWidth, height: height)
     }
@@ -387,12 +391,14 @@ enum V6ClosedLayout: Equatable {
 }
 
 private enum RightSlotKey: Hashable {
+    case sign
     case count(Int)
     case agents(Int)
     case usage(Int)
 
     init(_ content: NotchRightSlotContent) {
         switch content {
+        case .sign:            self = .sign
         case .count(let n):    self = .count(n)
         case .agents(let cs):  self = .agents(cs.count)
         case .usage(let p):    self = .usage(p)

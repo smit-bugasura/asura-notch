@@ -4,26 +4,21 @@ public enum WorkspaceNameResolver {
     private static let worktreeMarkers = ["/.claude/worktrees/", "/.git/worktrees/"]
 
     public static func workspaceName(for cwd: String) -> String {
-        // Decode `\xHH` path dumps (non-ASCII cwd) before taking the last
-        // path component so titles show readable text, not byte escapes.
-        let normalizedCWD = HexEscapedUTF8.decodeIfNeeded(cwd)
-        let url = URL(fileURLWithPath: normalizedCWD)
-        let path = url.standardizedFileURL.path
+        let name = HexEscapedUTF8.decodeIfNeeded(URL(fileURLWithPath: projectPath(for: cwd)).lastPathComponent)
+        return name.isEmpty ? "Workspace" : name
+    }
 
+    /// The project's own folder, also when the agent works in one of its worktrees.
+    public static func projectPath(for cwd: String) -> String {
+        // Decode `\xHH` path dumps (non-ASCII cwd) first, so titles show
+        // readable text, not byte escapes.
+        let path = URL(fileURLWithPath: HexEscapedUTF8.decodeIfNeeded(cwd)).standardizedFileURL.path
         for marker in worktreeMarkers {
-            if let range = path.range(of: marker) {
-                let projectPath = String(path[path.startIndex..<range.lowerBound])
-                let projectName = HexEscapedUTF8.decodeIfNeeded(
-                    URL(fileURLWithPath: projectPath).lastPathComponent
-                )
-                if !projectName.isEmpty {
-                    return projectName
-                }
+            if let range = path.range(of: marker), range.lowerBound > path.startIndex {
+                return String(path[..<range.lowerBound])
             }
         }
-
-        let name = HexEscapedUTF8.decodeIfNeeded(url.lastPathComponent)
-        return name.isEmpty ? "Workspace" : name
+        return path
     }
 
     public static func worktreeBranch(for cwd: String) -> String? {

@@ -355,6 +355,37 @@ extension AgentSession {
         return "\(label) \(preview)"
     }
 
+    /// What the agent is doing now, in plain words: "Editing Login.tsx", not a path or data.
+    func activityText(in lang: LanguageManager) -> String? {
+        guard phase == .running, let tool = currentToolName?.trimmedForSurface, !tool.isEmpty else {
+            return spotlightActivityLineText
+        }
+        if ["browser", "chrome"].contains(where: tool.lowercased().contains) {
+            return lang.t("session.activity.browser")
+        }
+
+        // Tools of a connected service are called mcp__service__tool.
+        let name = tool.components(separatedBy: "__").last ?? tool, mood = AsuraMood(toolName: name, input: nil)
+        let summary = claudeMetadata?.currentToolSummary
+        let text = summary ?? currentCommandPreviewText?.trimmedForSurface ?? ""
+        let isReadable = !text.isEmpty && !text.hasPrefix("{") && !text.hasPrefix("[")
+
+        switch mood {
+        case .read where isReadable:
+            return lang.t("session.activity.read", URL(filePath: text).lastPathComponent)
+        case .search where isReadable:
+            return lang.t(name.lowercased().contains("fetch") ? "session.activity.read" : "session.activity.search", text)
+        case .code where isReadable && ["edit", "write", "patch"].contains(where: name.lowercased().contains):
+            return lang.t("session.activity.edit", URL(filePath: text).lastPathComponent)
+        case .code:
+            // Any other tool: a whole sentence speaks for itself, a single word needs the tool's name.
+            let label = Self.currentToolDisplayName(for: name)
+            return !isReadable ? label : summary?.contains(" ") == true ? text : "\(label) \(text)"
+        default:
+            return isReadable ? text : lang.t("asura.mood.\(mood.rawValue)")
+        }
+    }
+
     var displayCurrentToolName: String? {
         guard let currentTool = currentToolName?.trimmedForSurface,
               !currentTool.isEmpty else {

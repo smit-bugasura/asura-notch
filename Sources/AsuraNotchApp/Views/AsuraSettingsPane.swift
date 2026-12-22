@@ -30,7 +30,7 @@ struct AsuraSettingsPane: View {
             V6ClosedPill(
                 mode: mood == .ask ? .waiting : (mood.isWorking ? .running : .idle),
                 label: nil,
-                rightSlot: .count(3),
+                rightSlot: .sign(mood == .ask ? .needsYou(1) : mood.isWorking ? .working(2) : mood == .done ? .done : mood == .fail ? .failed : .resting),
                 layout: .macbook,
                 height: 36,
                 physicalNotchWidth: 180,
@@ -107,12 +107,8 @@ struct AsuraSettingsPane: View {
                         model.asura.setArt(art, for: mood)
                     } label: {
                         VStack(spacing: 4) {
-                            if let image = AsuraLayerView.image("asura-art-\(art)") {
-                                Image(decorative: image, scale: 1)
-                                    .resizable()
-                                    .interpolation(.high)
-                                    .scaledToFit()
-                                    .frame(height: 72)
+                            if let image = AsuraLayerView.image("asura-art-\(art)", height: 144) {
+                                Image(decorative: image, scale: 2)
                             }
                             Text(lang.t("asura.art.\(art)"))
                                 .font(.system(size: 10.5, weight: .medium))

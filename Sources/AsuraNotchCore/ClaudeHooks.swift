@@ -183,6 +183,8 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
     public var lastAssistantMessage: String?
     public var currentTool: String?
     public var currentToolInputPreview: String?
+    /// What the call is for in a few words: Claude's own description, or the name of the file.
+    public var currentToolSummary: String?
     public var model: String?
     public var startupSource: ClaudeSessionStartSource?
     public var permissionMode: ClaudePermissionMode?
@@ -199,6 +201,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
         lastAssistantMessage: String? = nil,
         currentTool: String? = nil,
         currentToolInputPreview: String? = nil,
+        currentToolSummary: String? = nil,
         model: String? = nil,
         startupSource: ClaudeSessionStartSource? = nil,
         permissionMode: ClaudePermissionMode? = nil,
@@ -214,6 +217,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
         self.lastAssistantMessage = lastAssistantMessage
         self.currentTool = currentTool
         self.currentToolInputPreview = currentToolInputPreview
+        self.currentToolSummary = currentToolSummary
         self.model = model
         self.startupSource = startupSource
         self.permissionMode = permissionMode
@@ -231,6 +235,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
             && lastAssistantMessage == nil
             && currentTool == nil
             && currentToolInputPreview == nil
+            && currentToolSummary == nil
             && model == nil
             && startupSource == nil
             && permissionMode == nil
@@ -648,6 +653,7 @@ public extension ClaudeHookPayload {
             lastAssistantMessage: lastAssistantMessage ?? assistantMessagePreview,
             currentTool: toolName,
             currentToolInputPreview: toolInputPreview,
+            currentToolSummary: toolSummary,
             model: model,
             startupSource: source,
             permissionMode: permissionMode,
@@ -726,6 +732,13 @@ public extension ClaudeHookPayload {
             }
         }
         return clipped(stringValue(for: toolInput))
+    }
+
+    var toolSummary: String? {
+        guard case let .object(input) = toolInput else { return nil }
+        if let description = clipped(input["description"]?.stringValue) { return description }
+        if let file = (input["file_path"] ?? input["notebook_path"])?.stringValue { return URL(filePath: file).lastPathComponent }
+        return (input["url"]?.stringValue).flatMap { URL(string: $0)?.host() }
     }
 
     var toolResponsePreview: String? {

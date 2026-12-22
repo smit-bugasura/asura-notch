@@ -21,20 +21,21 @@ Then open Settings → Setup and turn on the coding agents you use. Asura Notch 
 
 ## What it does
 
-- **Sessions:** see which are running, waiting or done, with the full reply.
+- **One look is enough:** the closed notch shows Asura's face and one sign: working, needs you, or done.
+- **Sessions:** see which are running, waiting or done, what each one is doing in plain words, each project's own icon, and the full reply.
 - **Asura:** reacts to what is happening. Choose a look for each moment.
 - **Check before you allow:** the added and removed lines of an edit, and Claude's whole plan, right in the notch. ⌘Y allows, ⌘N denies and ⌘1–4 picks an answer. Waiting requests come back if the app restarts within 2 minutes.
 - **Your limits:** a short alert when a limit is nearly used, used up or reset, and an optional percentage on the closed notch.
 - **Background tasks (off by default):** see, open and stop the commands Claude left running.
 - **Your day:** to-dos from Apple Reminders, your next meeting, Apple Music or Spotify, a focus timer and a daily recap.
 - **Your style:** black, graphite or Glass (macOS 26 and later), and your own sounds.
-- **Settings:** switch every feature on or off, choose the notch width, and give each project a colour.
+- **Settings:** switch every feature on or off, choose the notch width, and give each project an icon and a colour.
 
 It works with Claude Code, Codex, Cursor, Gemini CLI, OpenCode and the other agents Open Island supports.
 
 ## Privacy
 
-No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app.
+No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app. To show project icons, the hook helper looks for an icon file in the project once a day and copies it to the app's folder on your Mac. Turn that off in Settings → Features → Project icons.
 
 ## Build it
 

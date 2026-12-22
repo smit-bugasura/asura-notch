@@ -27,6 +27,7 @@ enum TrackedEventIngress {
 /// What the closed island renders in the right slot. Chosen in the
 /// Personalization tab; the pill layout only varies by content width.
 enum NotchRightSlot: String, CaseIterable, Identifiable, Sendable {
+    case sign    // one sign for all sessions: working, needs you or done
     case count   // "×N" badge
     case agents  // colored dot stack, one per active agent tool
     case usage   // how much of the 5-hour limit is used
@@ -56,7 +57,7 @@ enum NotchAppearanceDisplayProfile: String, CaseIterable, Identifiable, Sendable
 }
 
 struct NotchAppearancePreferences: Equatable, Sendable {
-    var rightSlot: NotchRightSlot = .count
+    var rightSlot: NotchRightSlot = .sign
     var centerLabel: NotchCenterLabel = .agentAction
     var usageDisplay: NotchUsageDisplay = .compact
     var sessionStateIndicator: NotchSessionStateIndicator = .animatedDot
@@ -118,11 +119,6 @@ enum NotchSessionStateIndicator: String, CaseIterable, Identifiable, Sendable {
     case tint
 
     var id: String { rawValue }
-
-    func timelineInterval(presence: NotchSessionPresence, isActionable: Bool) -> TimeInterval? {
-        guard self == .animatedDot else { return nil }
-        return presence == .running || isActionable ? 1.0 / 15.0 : nil
-    }
 }
 
 enum NotchSessionGroup: String, CaseIterable, Identifiable, Sendable {

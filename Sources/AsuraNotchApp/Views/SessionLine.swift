@@ -9,6 +9,7 @@ struct SessionLine<Trailing: View>: View {
     let project: String
     let detail: String?
     let projectColor: Color?
+    var projectPicture: ProjectPicture?
     let phase: SessionPhase
     var isIdle = false
     var indicator: NotchSessionStateIndicator = .glyph
@@ -46,17 +47,11 @@ struct SessionLine<Trailing: View>: View {
         }
     }
 
-    /// The project's initial in its colour, with the state on the corner like a presence badge.
+    /// The project, with the state on the corner like a presence badge.
     private var tile: some View {
         let hasBadge = !isIdle && (indicator == .glyph || indicator == .animatedDot)
         let badgeSize: CGFloat = indicator == .glyph ? 14 : 9
-        return RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill((projectColor ?? .white).opacity(isIdle ? 0.12 : 0.26))
-            .overlay {
-                Text(project.first { $0.isLetter || $0.isNumber }.map { String($0).uppercased() } ?? "·")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle((projectColor ?? .white).opacity(isIdle ? 0.55 : 0.95))
-            }
+        return ProjectTile(project: project, color: projectColor, picture: projectPicture, isIdle: isIdle)
             .overlay(alignment: .bottomTrailing) {
                 if hasBadge {
                     // Cuts a gap around the badge, so it also reads on Glass.
@@ -67,7 +62,6 @@ struct SessionLine<Trailing: View>: View {
             .overlay(alignment: .bottomTrailing) {
                 if hasBadge { badge.frame(width: badgeSize, height: badgeSize).offset(x: 3, y: 3) }
             }
-            .frame(width: 32, height: 32)
             .accessibilityHidden(true)
     }
 
@@ -79,14 +73,52 @@ struct SessionLine<Trailing: View>: View {
                     .font(.system(size: 8, weight: .heavy))
                     .foregroundStyle(.black.opacity(0.85))
             }
-        } else if isAnimated, let interval = indicator.timelineInterval(presence: phase == .running ? .running : .active, isActionable: phase.requiresAttention) {
-            TimelineView(.periodic(from: .now, by: interval)) { context in
-                let pulse = (sin(context.date.timeIntervalSinceReferenceDate * 3.2) + 1) / 2
-                Circle().fill(tint).opacity(0.55 + pulse * 0.45)
-            }
+        } else if isAnimated, phase == .running || phase.requiresAttention {
+            PulsingTile(color: tint, radius: 4.5)
         } else {
             Circle().fill(tint)
         }
+    }
+}
+
+/// A project's own icon, or else its initial on a tile in its colour.
+struct ProjectTile: View {
+    let project: String
+    let color: Color?
+    var picture: ProjectPicture?
+    var isIdle = false
+    var size: CGFloat = 32
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+        Group {
+            if let picture {
+                shape
+                    .fill(.white.opacity(picture.isDark && !picture.coversTile ? 0.92 : 0.1))
+                    .overlay {
+                        Image(decorative: picture.image, scale: 1)
+                            .resizable()
+                            .interpolation(.high)
+                            // A little larger than the tile, so no soft edge of the icon shows.
+                            .padding(picture.coversTile ? -size * 0.02 : size * 0.16)
+                    }
+            } else {
+                shape
+                    .fill(LinearGradient(
+                        colors: [0.62, 0.36].map((color ?? .white).opacity), startPoint: .top, endPoint: .bottom
+                    ))
+                    .overlay {
+                        Text(project.first { $0.isLetter || $0.isNumber }.map { String($0).uppercased() } ?? "·")
+                            .font(.system(size: size * 0.47, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+            }
+        }
+        .clipShape(shape)
+        // Keeps the shape of icons that are black at the edge.
+        .overlay { shape.strokeBorder(.white.opacity(0.12), lineWidth: 0.5) }
+        .opacity(isIdle ? 0.5 : 1)
+        .frame(width: size, height: size)
     }
 }
 

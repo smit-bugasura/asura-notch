@@ -4,14 +4,6 @@ import Observation
 import AsuraNotchCore
 import SwiftUI
 
-extension Notification.Name {
-    /// Posted by `AppModel.showOnboarding()` to ask `SettingsView` to
-    /// switch to the Setup tab. Lets the empty-state CTAs deliver the
-    /// user to the right place without `SettingsView`'s `@State` having
-    /// to leak into `AppModel`.
-    static let asuraNotchSelectSetupTab = Notification.Name("asuraNotchSelectSetupTab")
-}
-
 @MainActor
 @Observable
 final class AppModel {
@@ -542,7 +534,7 @@ final class AppModel {
                 rawValue: defaults.string(forKey: appearanceDefaultsKey(profile, "rightSlot"))
                     ?? defaults.string(forKey: notchRightSlotDefaultsKey)
                     ?? ""
-            ) ?? .count,
+            ) ?? .sign,
             centerLabel: NotchCenterLabel(
                 rawValue: defaults.string(forKey: appearanceDefaultsKey(profile, "centerLabel"))
                     ?? defaults.string(forKey: notchCenterLabelDefaultsKey)
@@ -907,6 +899,12 @@ final class AppModel {
         switch notchRightSlot {
         case .none:
             return nil
+        case .sign:
+            if liveAttentionCount > 0 { return .sign(.needsYou(liveAttentionCount)) }
+            if liveRunningCount > 0 { return .sign(.working(liveRunningCount)) }
+            guard let latest = surfacedSessions.max(by: { $0.updatedAt < $1.updatedAt }) else { return nil }
+            guard Date.now.timeIntervalSince(latest.updatedAt) <= AsuraMood.finishedDuration else { return .sign(.resting) }
+            return .sign(latest.lastTurnFailed ? .failed : .done)
         case .count:
             let n = sessions.count
             guard n > 0 else { return nil }
@@ -1231,8 +1229,8 @@ final class AppModel {
     /// dedicated first-run onboarding window will replace this in a
     /// later PR; until then this is the canonical entry point.
     func showOnboarding() {
+        UserDefaults.standard.set(SettingsTab.setup.rawValue, forKey: SettingsTab.defaultsKey)
         showSettings()
-        NotificationCenter.default.post(name: .asuraNotchSelectSetupTab, object: nil)
     }
 
     func toggleSoundMuted() {

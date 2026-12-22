@@ -20,6 +20,8 @@ Blocking hook sources receive a `BridgeResponse` through `AsuraNotchHooks` stdou
 
 **Fail-open principle**: if the bridge is unavailable, managed hook processes exit without writing to stdout and Pi-family extensions ignore socket errors, so the agent continues running unchanged.
 
+**Project icons**: after its answer, the hook CLI may look for the project's own icon (`ProjectIcon.update`). It runs at most once a day per project, stops searching after 0.3 seconds, goes by file names, reads the header of possible icons, and copies one picture to `~/Library/Application Support/asura-notch/project-icons`. The app creates that folder while the feature is on and deletes it when it is switched off; without the folder the CLI looks for nothing. Nothing leaves the Mac.
+
 ## Skip Hooks For Delegated Control
 
 Set `ASURA_NOTCH_SKIP_HOOKS=1` on a child agent process when another local controller intentionally owns permission handling for that run. The hook CLI exits immediately without reading or forwarding the payload, so the agent continues without Asura Notch UI intervention.

@@ -889,6 +889,31 @@ struct ClaudeHooksTests {
     }
 
     @Test
+    func toolCallsAreSummedUpInPlainWords() throws {
+        func payload(_ input: String) throws -> ClaudeHookPayload {
+            try JSONDecoder().decode(ClaudeHookPayload.self, from: Data(
+                #"{"cwd":"/tmp","hook_event_name":"PreToolUse","session_id":"s","tool_name":"Tool","tool_input":\#(input)}"#.utf8
+            ))
+        }
+        let described = try payload(#"{"command":"cd /a && swift test","description":"Run all tests"}"#)
+        #expect(described.defaultClaudeMetadata.currentToolSummary == "Run all tests")
+        // The approval card still gets the real command.
+        #expect(described.toolInputPreview == "cd /a && swift test")
+        let longPath = "/" + String(repeating: "folder/", count: 30) + "Login.tsx"
+        #expect(try payload(#"{"file_path":"\#(longPath)"}"#).defaultClaudeMetadata.currentToolSummary == "Login.tsx")
+        #expect(try payload(#"{"url":"https://example.com/a?b=c"}"#).defaultClaudeMetadata.currentToolSummary == "example.com")
+
+        let socketURL = BridgeSocketLocation.uniqueTestURL()
+        let server = BridgeServer(socketURL: socketURL)
+        try server.start()
+        defer { server.stop() }
+        for (input, expected) in [(described, "Run all tests"), (try payload(#"{"command":"ls"}"#), nil)] {
+            _ = try BridgeCommandClient(socketURL: socketURL).send(.processClaudeHook(input))
+            #expect(server.sessionStateSnapshotForTests().session(id: "s")?.claudeMetadata?.currentToolSummary == expected)
+        }
+    }
+
+    @Test
     func claudeNotificationSubtypeCanIdentifyAwaySummary() throws {
         let data = Data("""
         {

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FeaturesSettingsPane: View {
     @Bindable var model: AppModel
+    @State private var iconError: String?
 
     private var lang: LanguageManager { model.lang }
 
@@ -92,38 +93,113 @@ struct FeaturesSettingsPane: View {
                 }
             }
 
-            if model.asura.features.contains(.outfits) {
-                let projects = Set(model.surfacedSessions.map { model.projectGroupName(for: $0) })
-                    .union(model.asura.projectColors.keys).sorted()
-                Section(lang.t("extras.settings.colors")) {
-                    if projects.isEmpty {
-                        Text(lang.t("extras.settings.noProjects")).foregroundStyle(.secondary)
-                    }
-                    ForEach(projects, id: \.self) { project in
-                        LabeledContent(project) {
-                            HStack(spacing: 7) {
-                                ForEach(AsuraPreferences.projectPalette.indices, id: \.self) { index in
-                                    let selected = model.asura.projectColorIndex(for: project) == index
-                                    Button {
-                                        model.asura.projectColors[project] = index
-                                    } label: {
-                                        Circle()
-                                            .fill(AsuraPreferences.projectPalette[index])
-                                            .frame(width: 18, height: 18)
-                                            .overlay(Circle().stroke(.white, lineWidth: selected ? 2 : 0))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(lang.t("extras.settings.color", index + 1))
-                                    .accessibilityAddTraits(selected ? .isSelected : [])
-                                }
-                            }
-                        }
-                    }
+            if model.asura.features.contains(.music) {
+                Section(lang.t("extras.feature.music")) {
+                    Toggle(lang.t("extras.settings.musicGlow"), isOn: $model.asura.musicGlows)
                 }
             }
+
+            if !model.asura.features.isDisjoint(with: [.outfits, .icons]) { projects }
         }
         .formStyle(.grouped)
         .navigationTitle(lang.t("settings.tab.features"))
+    }
+
+    private var projects: some View {
+        let folders = Dictionary(
+            model.surfacedSessions.map { (model.projectGroupName(for: $0), $0.jumpTarget?.workingDirectory) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let names = Set(folders.keys).union(model.asura.projectColors.keys).union(model.asura.projectPictures.keys).sorted()
+        return Section {
+            if names.isEmpty {
+                Text(lang.t("extras.settings.noProjects")).foregroundStyle(.secondary)
+            }
+            ForEach(names, id: \.self) { project in
+                LabeledContent {
+                    if model.asura.features.contains(.outfits) { colorPicker(for: project) }
+                } label: {
+                    HStack(spacing: 10) {
+                        ProjectTile(
+                            project: project, color: model.asura.projectColor(for: project),
+                            picture: model.extras.projectPicture(for: project, in: folders[project] ?? nil), size: 28
+                        )
+                        Text(project).lineLimit(1).truncationMode(.middle)
+                        if model.asura.features.contains(.icons) { iconPicker(for: project) }
+                    }
+                }
+            }
+        } header: {
+            Text(lang.t("extras.settings.projects"))
+        } footer: {
+            if let iconError { Text(iconError).foregroundStyle(.orange) }
+        }
+    }
+
+    private func colorPicker(for project: String) -> some View {
+        HStack(spacing: 10) {
+            ForEach(AsuraPreferences.projectPalette.indices, id: \.self) { index in
+                let selected = model.asura.projectColorIndex(for: project) == index
+                Button {
+                    model.asura.projectColors[project] = index
+                } label: {
+                    Circle()
+                        .fill(AsuraPreferences.projectPalette[index])
+                        .frame(width: 16, height: 16)
+                        // With a gap, so it also shows around the white one.
+                        .overlay(Circle().stroke(.white, lineWidth: selected ? 1.5 : 0).padding(-3))
+                        .frame(width: 18, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(lang.t("extras.settings.color", index + 1))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+
+    private func iconPicker(for project: String) -> some View {
+        Menu {
+            Picker(lang.t("extras.feature.icons"), selection: Binding(
+                get: { model.asura.projectPictures[project] },
+                set: { choice in
+                    if choice == .custom { chooseIcon(for: project) } else { model.asura.projectPictures[project] = choice }
+                }
+            )) {
+                Text(lang.t("extras.settings.icon.automatic")).tag(ProjectPicture.Choice?.none)
+                Text(lang.t("extras.settings.icon.letter")).tag(ProjectPicture.Choice?.some(.letter))
+                Text(lang.t("extras.settings.icon.custom")).tag(ProjectPicture.Choice?.some(.custom))
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(lang.t("extras.feature.icons"))
+    }
+
+    private func chooseIcon(for project: String) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let picture = ProjectPicture(contentsOf: url) else {
+            iconError = lang.t("extras.settings.icon.unreadable")
+            return
+        }
+        // A copy, so it keeps working when the original moves.
+        let file = ProjectPicture.customFile(for: project)
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try NSBitmapImageRep(cgImage: picture.image).representation(using: .png, properties: [:])?.write(to: file)
+            iconError = nil
+            model.asura.projectPictures[project] = .custom
+            model.extras.refreshProjectPictures()
+        } catch {
+            iconError = error.localizedDescription
+        }
     }
 
     private func featureSection(

@@ -11,11 +11,9 @@ import AsuraNotchCore
 /// avatars) was cut in the v6 redesign round.
 struct AppearanceSettingsPane: View {
     var model: AppModel
+    @Environment(\.appearsActive) private var appearsActive
     @State private var previewMode: UnifiedBars.Mode = .idle
     @State private var previewAutoCycle: Bool = true
-
-    private static let autoCycleOrder: [UnifiedBars.Mode] = [.idle, .running, .waiting]
-    private static let autoCycleInterval: TimeInterval = 2.0
 
     private var lang: LanguageManager { model.lang }
     private var editingProfile: NotchAppearanceDisplayProfile { model.appearanceSettingsProfile }
@@ -173,6 +171,8 @@ struct AppearanceSettingsPane: View {
                 background: editingPreferences.background.color,
                 showsAsura: model.asura.isEnabled
             )
+            // Only here: animating the change itself would redraw the whole page.
+            .animation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.45), value: previewMode)
         }
         .frame(height: pillHeight)
         .frame(maxWidth: .infinity, alignment: .center)
@@ -200,8 +200,13 @@ struct AppearanceSettingsPane: View {
 
             Spacer(minLength: 0)
         }
-        .task(id: previewAutoCycle) {
-            await runAutoCycle()
+        // Rests while another app is in front.
+        .task(id: previewAutoCycle && appearsActive) {
+            guard previewAutoCycle, appearsActive else { return }
+            let order: [UnifiedBars.Mode] = [.idle, .running, .waiting]
+            while (try? await Task.sleep(for: .seconds(4))) != nil {
+                previewMode = order[((order.firstIndex(of: previewMode) ?? 0) + 1) % order.count]
+            }
         }
     }
 
@@ -225,22 +230,6 @@ struct AppearanceSettingsPane: View {
         .padding(.top, 8)
     }
 
-    private func runAutoCycle() async {
-        guard previewAutoCycle else { return }
-
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(Int(Self.autoCycleInterval * 1_000)))
-            guard !Task.isCancelled, previewAutoCycle else { return }
-
-            let order = Self.autoCycleOrder
-            let current = order.firstIndex(of: previewMode) ?? 0
-            let next = order[(current + 1) % order.count]
-            withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.45)) {
-                previewMode = next
-            }
-        }
-    }
-
     // MARK: - 01 · Right slot
 
     @ViewBuilder
@@ -251,6 +240,8 @@ struct AppearanceSettingsPane: View {
         )
 
         HStack(spacing: 12) {
+            rightSlotCard(.sign,   icon: { NotchSignView(sign: previewSign) },
+                          title: lang.t("settings.appearance.rightSlot.sign"))
             rightSlotCard(.count,  icon: { CountBadgePreview(count: 3) },
                           title: lang.t("settings.appearance.rightSlot.count"))
             rightSlotCard(.agents, icon: { AgentsMiniGridPreview() },
@@ -590,6 +581,14 @@ struct AppearanceSettingsPane: View {
         }
     }
 
+    private var previewSign: NotchSign {
+        switch previewMode {
+        case .idle: .done
+        case .running: .working(2)
+        case .waiting: .needsYou(1)
+        }
+    }
+
     private var previewLabel: String? {
         guard previewLayout == .external,
               editingPreferences.centerLabel != .off else { return nil }
@@ -605,6 +604,7 @@ struct AppearanceSettingsPane: View {
     private var previewRightContent: NotchRightSlotContent? {
         switch editingPreferences.rightSlot {
         case .none: return nil
+        case .sign: return .sign(previewSign)
         case .count: return .count(3)
         case .agents:
             return .agents(previewAgentCells)

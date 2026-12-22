@@ -719,3 +719,10 @@ private func runAppleScript(_ script: String) throws -> String {
 
     return output
 }
+
+private final class KeystrokeInjectorSpy: KeystrokeInjector, @unchecked Sendable {
+    var callCount = 0
+    func sendCmdShiftRightBracket() {
+        callCount += 1
+    }
+}

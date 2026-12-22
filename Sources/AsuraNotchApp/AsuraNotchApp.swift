@@ -26,7 +26,8 @@ final class AsuraNotchAppDelegate: NSObject, NSApplicationDelegate {
 
     private static func hideAllAppWindows() {
         for window in NSApp.windows {
-            window.orderOut(nil)
+            // Settings must be closed: SwiftUI doesn't notice a window that is only hidden.
+            if window.title == "Asura Notch Settings" { window.close() } else { window.orderOut(nil) }
         }
     }
 
@@ -63,16 +64,27 @@ struct AsuraNotchApp: App {
 
 /// Refreshes the `openWindow` registration each time the settings
 /// window opens, keeping the closure current after window recreation.
+/// The pages exist only while the window is open: in a closed window
+/// SwiftUI would keep updating them all day.
 private struct SettingsWindowContent: View {
     var model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @State private var isOpen = false
 
     var body: some View {
-        SettingsView(model: model)
-            .onAppear {
-                model.openSettingsWindow = { [openWindow] in
-                    openWindow(id: "settings")
-                }
+        Group {
+            if isOpen {
+                SettingsView(model: model)
+            } else {
+                Color.clear.frame(minWidth: 760, minHeight: 520)
             }
+        }
+        .onAppear {
+            isOpen = true
+            model.openSettingsWindow = { [openWindow] in
+                openWindow(id: "settings")
+            }
+        }
+        .onDisappear { isOpen = false }
     }
 }

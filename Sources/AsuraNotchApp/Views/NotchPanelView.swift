@@ -74,14 +74,37 @@ private let closeAnimation = Animation.smooth(duration: 0.3)
 private let popAnimation = Animation.spring(response: 0.3, dampingFraction: 0.5)
 private let openedSurfaceUnmountDelay: TimeInterval = 0.36
 
-private struct ConditionalDrawingGroup: ViewModifier {
-    let enabled: Bool
+/// When the notch opens, its parts flow in from above, one just after the other.
+/// They leave together, and fast, so closing never feels slow.
+private struct Arrival: ViewModifier {
+    let order: Int
+    let hasArrived: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        if enabled {
-            content.drawingGroup()
-        } else {
-            content
+        content
+            .modifier(Flow(progress: hasArrived ? 1 : 0, distance: reduceMotion ? 0 : 18))
+            .animation(
+                hasArrived
+                    ? .spring(response: 0.42, dampingFraction: 0.82).delay(0.05 + 0.03 * Double(min(order, 9)))
+                    : .easeIn(duration: 0.12),
+                value: hasArrived
+            )
+    }
+
+    /// One value moves both, so the place and the fade can never drift apart.
+    private struct Flow: ViewModifier, Animatable {
+        var progress: CGFloat
+        let distance: CGFloat
+
+        nonisolated var animatableData: CGFloat {
+            get { progress }
+            set { progress = newValue }
+        }
+
+        func body(content: Content) -> some View {
+            content.opacity(progress).offset(y: (progress - 1) * distance)
         }
     }
 }
@@ -109,6 +132,7 @@ struct NotchPanelView: View {
     @State private var isHovering = false
     @State private var showingQuitConfirmation = false
     @State private var keepsOpenedSurfaceMounted = false
+    @State private var hasArrived = false
     @State private var openedSurfaceMountGeneration: UInt64 = 0
 
     private var isOpened: Bool {
@@ -212,6 +236,7 @@ struct NotchPanelView: View {
             model.extras.alerts.removeAll { $0.id == alert.id }
         }
         .task(id: model.surfacedSessions.map(\.updatedAt).max()) {
+            model.extras.refreshProjectPictures()
             // Nothing in the model changes when a celebration runs out, so look again then.
             guard (try? await Task.sleep(for: .seconds(AsuraMood.finishedDuration + 1))) != nil else { return }
             asuraClock = .now
@@ -237,6 +262,7 @@ struct NotchPanelView: View {
     ) -> some View {
         HStack(spacing: 14) {
             if model.asura.showsStage {
+                // He lands first, on his own; see `AsuraLayerView`.
                 AsuraView(
                     mood: mood,
                     style: .body,
@@ -244,6 +270,7 @@ struct NotchPanelView: View {
                     art: model.asura.art(for: mood),
                     animated: model.asura.isAnimated
                 )
+                .modifier(Arrival(order: 0, hasArrived: model.asura.isAnimated ? isOpened : hasArrived))
             }
             VStack(alignment: .leading, spacing: 4) {
                 // The project's name leaves before it shrinks to a few dots.
@@ -265,8 +292,9 @@ struct NotchPanelView: View {
                 .lineLimit(1)
                 detail()
             }
+            .modifier(Arrival(order: 1, hasArrived: hasArrived))
             Spacer(minLength: 12)
-            trailing()
+            trailing().modifier(Arrival(order: 2, hasArrived: hasArrived))
         }
         .padding(.horizontal, sessionListSideInset)
         .frame(height: model.asura.showsStage ? Self.asuraStageHeight : Self.sessionHeaderHeight)
@@ -298,18 +326,22 @@ struct NotchPanelView: View {
                     closedPill: resolvedClosedPill
                 )
 
-                if shouldRenderOpenedSurface {
-                    openedSurfaceContent(width: openedWidth, height: openedHeight)
-                        .frame(
-                            width: usesOpenedVisualState ? openedWidth : resolvedClosedPill.resolvedWidth,
-                            height: usesOpenedVisualState ? openedHeight : closedNotchHeight,
-                            alignment: .top
-                        )
-                        .clipShape(transitionSurfaceShape)
-                        .opacity(usesOpenedVisualState ? 1 : 0)
-                        .transition(.opacity.animation(.easeOut(duration: 0.18).delay(0.12)))
-                        .allowsHitTesting(usesOpenedVisualState)
+                // The cut-out is always there, so it grows and shrinks with the surface
+                // and nothing ever shows outside of it.
+                ZStack(alignment: .top) {
+                    if shouldRenderOpenedSurface {
+                        openedSurfaceContent(width: openedWidth, height: openedHeight)
+                            .onAppear { hasArrived = isOpened }
+                            .transition(.identity)
+                    }
                 }
+                .frame(
+                    width: usesOpenedVisualState ? openedWidth : resolvedClosedPill.resolvedWidth,
+                    height: usesOpenedVisualState ? openedHeight : closedNotchHeight,
+                    alignment: .top
+                )
+                .clipShape(transitionSurfaceShape)
+                .allowsHitTesting(usesOpenedVisualState)
 
                 if let alert = visibleAlert {
                     UsageAlertBanner(alert: alert, model: model, notchHeight: closedNotchHeight)
@@ -318,8 +350,11 @@ struct NotchPanelView: View {
                         .allowsHitTesting(false)
                 }
 
+                // The face and the sign make room at once, and return when the notch has nearly closed.
                 v6ClosedSurface(resolvedClosedPill)
-                    .opacity(usesOpenedVisualState ? 0 : 1)
+                    .animation(usesOpenedVisualState ? .easeOut(duration: 0.1) : .easeOut(duration: 0.18).delay(0.14)) {
+                        $0.opacity(usesOpenedVisualState ? 0 : 1)
+                    }
                     .allowsHitTesting(!usesOpenedVisualState)
             }
             .frame(maxWidth: .infinity, alignment: .top)
@@ -348,8 +383,11 @@ struct NotchPanelView: View {
 
         switch status {
         case .opened:
+            // Freshly opened, the parts arrive once they are on screen.
+            if keepsOpenedSurfaceMounted { hasArrived = true }
             keepsOpenedSurfaceMounted = true
         case .closed, .popping:
+            hasArrived = false
             guard !immediate else {
                 keepsOpenedSurfaceMounted = false
                 return
@@ -386,7 +424,6 @@ struct NotchPanelView: View {
             background: model.notchBackgroundStyle.color,
             asuraMood: model.asura.isEnabled ? asuraMood : nil,
             asuraAnimated: model.asura.isAnimated,
-            projectColor: model.notchClosedSpotlight.flatMap { model.asura.projectColor(for: model.projectGroupName(for: $0)) },
             focus: model.extras.focus
         )
     }
@@ -463,11 +500,12 @@ struct NotchPanelView: View {
         VStack(spacing: 0) {
             openedHeaderContent
                 .frame(height: closedNotchHeight)
+                .modifier(Arrival(order: 2, hasArrived: hasArrived))
 
+            // Not clipped here: Asura drops in from above, past the header.
             openedContent
                 .frame(width: openedWidth)
                 .frame(maxHeight: max(0, openedHeight - closedNotchHeight), alignment: .top)
-                .clipped()
         }
         .frame(width: openedWidth, height: openedHeight, alignment: .top)
     }
@@ -580,6 +618,7 @@ struct NotchPanelView: View {
                     NotchStats(model: model)
                 }
                 NotchExtrasView(model: model, sideInset: sessionListSideInset)
+                    .modifier(Arrival(order: 3, hasArrived: hasArrived))
             } else {
                 sessionList
             }
@@ -685,7 +724,9 @@ struct NotchPanelView: View {
                 VStack(spacing: 0) {
                     sessionPanelHeader(referenceDate: referenceDate)
                     NotchExtrasView(model: model, sideInset: sessionListSideInset)
-                    hairline
+                        .modifier(Arrival(order: 3, hasArrived: hasArrived))
+                        .zIndex(-1) // The glow of the music stays behind everything else.
+                    hairline.modifier(Arrival(order: 3, hasArrived: hasArrived))
 
                     ScrollView(.vertical) {
                         sessionRowsContent(referenceDate: referenceDate)
@@ -751,6 +792,7 @@ struct NotchPanelView: View {
                     onJump: { model.jumpToSession(session) }
                 )
                 .id(notificationCardIdentity(for: session))
+                .modifier(Arrival(order: 3, hasArrived: hasArrived))
 
                 if model.allSessions.count > 1 {
                     Button {
@@ -784,7 +826,9 @@ struct NotchPanelView: View {
 
     @ViewBuilder
     private func sessionRowsContent(referenceDate: Date) -> some View {
-        ForEach(model.notchSessionSections) { section in
+        let sections = model.notchSessionSections
+        let shownIDs = sections.flatMap(\.sessions).map(\.id)
+        ForEach(sections) { section in
             VStack(alignment: .leading, spacing: 0) {
                 if model.notchSessionGroup != .none {
                     sessionSectionHeader(section)
@@ -816,6 +860,7 @@ struct NotchPanelView: View {
                         cardInset: sessionListSideInset - 8,
                         projectColor: model.asura.projectColor(for: model.projectGroupName(for: session))
                     )
+                    .modifier(Arrival(order: 4 + (shownIDs.firstIndex(of: session.id) ?? 0), hasArrived: hasArrived))
                 }
             }
         }
@@ -1318,15 +1363,16 @@ private struct NotchSessionRow: View {
         if Set(model.notchListSessions.map(\.tool)).count > 1 { place += " · \(session.completionReplyRecipientName)" }
         // A request or an open reply is shown in full right below.
         let detail = showsActionBody || isReplyExpanded ? nil : session.phase == .completed
-            ? session.lastAssistantMessageText
-            : (session.currentCommandPreviewText?.trimmedForNotificationCard.isEmpty == false
-                ? session.currentCommandPreviewText : session.spotlightActivityLineText)
+            ? session.lastAssistantMessageText : session.activityText(in: lang)
         return SessionLine(
             title: prompt ?? place,
             project: prompt == nil ? session.completionReplyRecipientName : place,
             // One plain line, without Markdown marks.
             detail: detail?.replacing(#/[`*#]+/#, with: "").split(whereSeparator: \.isWhitespace).joined(separator: " "),
             projectColor: projectColor,
+            projectPicture: model.extras.projectPicture(
+                for: model.projectGroupName(for: session), in: session.jumpTarget?.workingDirectory
+            ),
             phase: session.phase,
             isIdle: isIdle,
             indicator: stateIndicator,

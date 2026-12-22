@@ -190,19 +190,16 @@ struct NotchExtrasView: View {
     // MARK: - Music card
 
     private var musicCard: some View {
-        HStack(spacing: 14) {
+        let playerColor: Color = extras.nowPlaying?.bundleID == NotchExtras.spotifyBundleID ? .green : .pink
+        return HStack(spacing: 14) {
             Group {
                 if let artwork = extras.artwork {
                     Image(nsImage: artwork).resizable().scaledToFill()
                 } else {
-                    LinearGradient(
-                        colors: extras.nowPlaying?.bundleID == NotchExtras.spotifyBundleID ? [.green, .teal] : [.pink, .orange],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    )
-                    .overlay {
+                    Rectangle().fill(.white.opacity(0.08)).overlay {
                         Image(systemName: "music.note")
-                            .font(.system(size: 34, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.95))
+                            .font(.system(size: 32, weight: .semibold))
+                            .foregroundStyle(playerColor)
                     }
                 }
             }
@@ -233,6 +230,23 @@ struct NotchExtrasView: View {
             .padding(.vertical, 1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(alignment: .topLeading) {
+            if model.asura.musicGlows, let track = extras.nowPlaying {
+                let color = extras.artwork == nil ? playerColor : extras.artworkColor ?? .white
+                // Fades out long before its edge, so it reads as light and not as a box.
+                RadialGradient(
+                    stops: [(0, 0.38), (0.2, 0.26), (0.4, 0.14), (0.6, 0.06), (0.8, 0.015), (1, 0)].map {
+                        Gradient.Stop(color: color.opacity($0.1), location: $0.0)
+                    },
+                    center: .center, startRadius: 0, endRadius: 210
+                )
+                .frame(width: 420, height: 420)
+                .offset(x: 44 - 210, y: 44 - 210)
+                .opacity(track.isPlaying ? 1 : 0.5)
+                .animation(.easeInOut(duration: 0.6), value: track.isPlaying)
+                .allowsHitTesting(false)
+            }
+        }
     }
 
     private func musicButton(_ icon: String, _ key: String, command: String, isMain: Bool = false) -> some View {
@@ -285,12 +299,11 @@ struct ColorIcon: View {
     }
 }
 
-/// Asura's face in the closed notch, with the focus ring and project colour.
+/// Asura's face in the closed notch, with the focus ring.
 struct AsuraFaceBadge: View {
     let mood: AsuraMood
     let size: CGFloat
     let animated: Bool
-    let projectColor: Color?
     let focus: FocusTimer?
 
     var body: some View {
@@ -309,14 +322,6 @@ struct AsuraFaceBadge: View {
                         }
                         .padding(1)
                     }
-                }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if let projectColor {
-                    Circle()
-                        .fill(projectColor)
-                        .stroke(.black, lineWidth: 1.5)
-                        .frame(width: 9, height: 9)
                 }
             }
     }

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Optional features the user can switch on in Settings.
 enum NotchFeature: String, CaseIterable, Codable {
-    case todo, music, meeting, focus, usage, recap, outfits
+    case todo, music, meeting, focus, usage, recap, outfits, icons
     case diff, plans, shortcuts, restart, usageAlerts, tasks
 
     /// Shown as their own group in Settings.
@@ -21,6 +21,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .usage: .yellow
         case .recap: .green
         case .outfits: .purple
+        case .icons: .cyan
         case .diff: .green
         case .plans: .indigo
         case .shortcuts: .gray
@@ -39,6 +40,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .usage: "gauge.with.dots.needle.67percent"
         case .recap: "chart.bar.fill"
         case .outfits: "paintpalette.fill"
+        case .icons: "square.grid.2x2.fill"
         case .diff: "plus.forwardslash.minus"
         case .plans: "list.bullet.clipboard.fill"
         case .shortcuts: "command"
@@ -109,6 +111,8 @@ final class NotchExtras {
         }
     }
     var artwork: NSImage?
+    /// The strongest colour of the cover, for the glow around it.
+    var artworkColor: Color?
     var musicError: String?
     var focus: FocusTimer?
     var recap = DailyRecap(day: .now)
@@ -119,6 +123,10 @@ final class NotchExtras {
     var taskError: String?
     @ObservationIgnored private var tasksLoop: Task<Void, Never>?
     @ObservationIgnored private var alertLog = UsageAlertLog()
+    /// Icons that are ready to draw, by the file they were read from.
+    private(set) var projectPictures: [URL: ProjectPicture] = [:]
+    /// When each of those files was written, also for projects without an icon.
+    @ObservationIgnored private var projectPictureDates: [URL: Date] = [:]
     /// Moves once a minute while a meeting countdown is on.
     var clock = Date.now
 
@@ -184,6 +192,20 @@ final class NotchExtras {
             nowPlaying = nil
         }
 
+        do {
+            // The hook helper looks for icons only while this folder exists.
+            if features.contains(.icons) {
+                try FileManager.default.createDirectory(at: ProjectIcon.folder, withIntermediateDirectories: true)
+                refreshProjectPictures()
+            } else if FileManager.default.fileExists(atPath: ProjectIcon.folder.path) {
+                try FileManager.default.removeItem(at: ProjectIcon.folder)
+                projectPictures = [:]
+                projectPictureDates = [:]
+            }
+        } catch {
+            model?.lastActionMessage = "Could not prepare the project icons: \(error.localizedDescription)"
+        }
+
         if !features.contains(.focus) { stopFocus() }
         if !features.contains(.usageAlerts) { alerts = [] }
         if !features.contains(.tasks) {
@@ -204,6 +226,42 @@ final class NotchExtras {
         refreshMeeting()
         if nowPlaying == nil { readCurrentTrack() }
         watchTasks()
+    }
+
+    // MARK: - Project icons
+
+    /// The icon of a project; nil shows its first letter.
+    func projectPicture(for project: String, in directory: String?) -> ProjectPicture? {
+        projectPictureFile(for: project, in: directory).flatMap { projectPictures[$0] }
+    }
+
+    private func projectPictureFile(for project: String, in directory: String?) -> URL? {
+        guard features.contains(.icons) else { return nil }
+        switch model?.asura.projectPictures[project] {
+        case .letter: return nil
+        case .custom: return ProjectPicture.customFile(for: project)
+        case nil: return directory.map { ProjectIcon.file(for: $0) }
+        }
+    }
+
+    /// Reads the icons that are new since the last time.
+    func refreshProjectPictures() {
+        guard let model else { return }
+        var files = Set(model.asura.projectPictures.filter { $0.value == .custom }.keys.map(ProjectPicture.customFile))
+        for session in model.surfacedSessions {
+            if let file = projectPictureFile(for: model.projectGroupName(for: session), in: session.jumpTarget?.workingDirectory) {
+                files.insert(file)
+            }
+        }
+        for file in files {
+            // Not there yet: the helper writes it with the project's next hook.
+            guard let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  projectPictureDates[file] != date else { continue }
+            projectPictureDates[file] = date
+            Task {
+                projectPictures[file] = await Task.detached(priority: .utility) { ProjectPicture(contentsOf: file) }.value
+            }
+        }
     }
 
     // MARK: - Background tasks
@@ -439,6 +497,7 @@ final class NotchExtras {
     /// web address, and this app does not download pictures.
     private func readArtwork() {
         artwork = nil
+        artworkColor = nil
         guard let track = nowPlaying, track.bundleID == Self.musicBundleID else { return }
         tell(Self.musicBundleID, "get raw data of artwork 1 of current track", reportsErrors: false) { [weak self] output in
             // Printed as «data JPEGFFD8…»: a four-letter type, then hexadecimal bytes.
@@ -451,7 +510,36 @@ final class NotchExtras {
                 data.append(byte)
             }
             self.artwork = NSImage(data: data)
+            self.artworkColor = self.artwork?.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(Self.strongestColor)
         }
+    }
+
+    /// The colour a cover is remembered by. An average of all its colours is mostly a muddy brown.
+    nonisolated static func strongestColor(of cover: CGImage) -> Color? {
+        let side = 24
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: space,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return nil }
+        context.draw(cover, in: CGRect(x: 0, y: 0, width: side, height: side))
+
+        // Twelve groups around the colour wheel; bright, strong colours count most.
+        var groups = [SIMD4<Double>](repeating: .zero, count: 12)
+        for pixel in stride(from: 0, to: pixels.count, by: 4) {
+            let color = SIMD3(Double(pixels[pixel]), Double(pixels[pixel + 1]), Double(pixels[pixel + 2])) / 255
+            let high = color.max(), chroma = high - color.min()
+            guard chroma > 0.1 else { continue }
+            let sector = high == color.x ? (color.y - color.z) / chroma
+                : high == color.y ? 2 + (color.z - color.x) / chroma : 4 + (color.x - color.y) / chroma
+            groups[(Int((sector * 2).rounded()) + 12) % 12] += SIMD4(color, 1) * chroma * high
+        }
+        guard let strongest = groups.max(by: { $0.w < $1.w }), strongest.w > Double(side * side) * 0.01 else {
+            return nil // Black and white.
+        }
+        let highest = max(strongest.x, strongest.y, strongest.z)
+        return Color(.sRGB, red: strongest.x / highest, green: strongest.y / highest, blue: strongest.z / highest)
     }
 
     private var runningPlayer: String? {

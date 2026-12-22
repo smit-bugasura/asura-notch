@@ -3371,6 +3371,10 @@ public final class BridgeServer: @unchecked Sendable {
                 update: update.currentToolInputPreview,
                 hookEventName: hookEventName
             ),
+            // A new call never keeps the words of the one before it.
+            currentToolSummary: update.currentTool != nil ? update.currentToolSummary : mergedClaudeCurrentToolInputPreview(
+                existing: existing?.currentToolSummary, update: nil, hookEventName: hookEventName
+            ),
             model: update.model ?? existing?.model,
             startupSource: update.startupSource ?? existing?.startupSource,
             permissionMode: update.permissionMode ?? existing?.permissionMode,

@@ -14,6 +14,8 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case setup
     case about
 
+    static let defaultsKey = "settings.selectedTab"
+
     var id: String { rawValue }
 
     func label(_ lang: LanguageManager) -> String {
@@ -84,7 +86,7 @@ enum SettingsSection: String, CaseIterable {
 struct SettingsView: View {
     var model: AppModel
     // Reopens on the page used last.
-    @AppStorage("settings.selectedTab") private var selectedTab: SettingsTab = .general
+    @AppStorage(SettingsTab.defaultsKey) private var selectedTab: SettingsTab = .general
 
     private var lang: LanguageManager { model.lang }
 
@@ -97,9 +99,6 @@ struct SettingsView: View {
         }
         .frame(minWidth: 760, idealWidth: 960, minHeight: 520, idealHeight: 720)
         .preferredColorScheme(.dark)
-        .onReceive(NotificationCenter.default.publisher(for: .asuraNotchSelectSetupTab)) { _ in
-            selectedTab = .setup
-        }
     }
 
     // MARK: Sidebar
