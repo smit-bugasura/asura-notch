@@ -114,6 +114,25 @@ struct ClaudeUsageTests {
     }
 
     @Test
+    func newestReadingWinsAndFinishedPeriodsAreLeftOut() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("usage-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let statusLine = folder.appendingPathComponent("rl.json"), claudeFile = folder.appendingPathComponent(".claude.json")
+        try Data(#"{"seven_day":{"used_percentage":37,"resets_at":1798048800}}"#.utf8).write(to: statusLine)
+        // Read by Claude at 1797949223, with the week ending at 1798048800.
+        try Data(#"{"cachedUsageUtilization":{"fetchedAtMs":1797949223000,"utilization":{"five_hour":null,"seven_day":{"utilization":43,"resets_at":"2026-12-23T18:00:00+00:00"}}}}"#.utf8).write(to: claudeFile)
+        func load(statusLineAt written: TimeInterval, now: TimeInterval) throws -> ClaudeUsageSnapshot? {
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: written)], ofItemAtPath: statusLine.path)
+            return try ClaudeUsageLoader.load(statusLineCaches: [statusLine], claudeFile: claudeFile, now: Date(timeIntervalSince1970: now))
+        }
+
+        #expect(try load(statusLineAt: 1_797_919_000, now: 1_797_950_000)?.sevenDay?.usedPercentage == 43)
+        #expect(try load(statusLineAt: 1_797_949_900, now: 1_797_950_000)?.sevenDay?.usedPercentage == 37)
+        #expect(try load(statusLineAt: 1_797_919_000, now: 1_798_048_801) == nil)
+    }
+
+    @Test
     func claudeStatusLineInstallationManagerInstallsManagedScriptWithoutOverwritingCustomCommand() throws {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("asura-notch-claude-status-\(UUID().uuidString)", isDirectory: true)

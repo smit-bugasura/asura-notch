@@ -388,3 +388,13 @@
 "usage.alert.resetsIn" = "resets in %@";
 
 /* Window Titles */
+
+/* Lid */
+"lid.title" = "Keep awake with the lid closed";
+"lid.note" = "While a session works, you can close the lid and it goes on. The Mac sleeps 3 minutes after the work ends or when a session waits for you, and also below 20% battery or when it gets too hot. Never put it in a bag while this is on.";
+"lid.status.off" = "Off";
+"lid.status.ready" = "On. Nothing is working, so the Mac sleeps as usual.";
+"lid.status.holding" = "On. You can close the lid now.";
+"lid.status.lowBattery" = "Paused: battery below 20%.";
+"lid.status.hot" = "Paused: the Mac is too hot.";
+"lid.status.failed" = "Did not work. Switch it off and on to try again.";

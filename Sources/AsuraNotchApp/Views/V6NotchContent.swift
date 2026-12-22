@@ -32,11 +32,12 @@ enum NotchRightSlotContent: Equatable {
 
 struct V6RightSlotView: View {
     let content: NotchRightSlotContent
+    var staysAwake = false
 
     var body: some View {
         switch content {
         case .sign(let sign):
-            NotchSignView(sign: sign)
+            NotchSignView(sign: sign, staysAwake: staysAwake)
         case .count(let n):
             Text("×\(n)")
                 .font(.system(size: 11, weight: .semibold).monospacedDigit())
@@ -277,6 +278,8 @@ struct V6ClosedPill: View {
     var asuraMood: AsuraMood?
     var asuraAnimated = true
     var focus: FocusTimer?
+    /// Shows a cup in the working sign: closing the lid won't stop the work.
+    var staysAwake = false
 
     var body: some View {
         switch layout {
@@ -340,7 +343,7 @@ struct V6ClosedPill: View {
                 Spacer(minLength: Self.innerGap)
 
                 if let rightSlot {
-                    V6RightSlotView(content: rightSlot)
+                    V6RightSlotView(content: rightSlot, staysAwake: staysAwake)
                         .transition(.opacity.combined(with: .move(edge: .trailing)))
                 }
             }
@@ -378,7 +381,7 @@ struct V6ClosedPill: View {
                 Spacer(minLength: 0)
 
                 if let rightSlot {
-                    V6RightSlotView(content: rightSlot).frame(width: Self.wingWidth)
+                    V6RightSlotView(content: rightSlot, staysAwake: staysAwake).frame(width: Self.wingWidth)
                 }
             }
         }

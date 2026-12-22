@@ -38,8 +38,39 @@ public enum ClaudeUsageLoader {
     public static let defaultCacheURL = URL(fileURLWithPath: "/tmp/asura-notch-rl.json")
     public static let legacyCacheURL = URL(fileURLWithPath: "/tmp/open-island-rl.json")
 
-    public static func load() throws -> ClaudeUsageSnapshot? {
-        try load(from: [defaultCacheURL, legacyCacheURL])
+    /// The newest reading Claude left on this Mac, without periods that are already over.
+    /// The status line runs only in a terminal; sessions in Claude's desktop app leave theirs in `.claude.json`.
+    public static func load(
+        statusLineCaches: [URL] = [defaultCacheURL, legacyCacheURL],
+        claudeFile: URL = claudeFileURL,
+        now: Date = .now
+    ) throws -> ClaudeUsageSnapshot? {
+        var newest = try load(from: statusLineCaches)
+        // Claude rewrites this file often. If it can't be read just now, the next look in 30 seconds will do.
+        // Only the usage numbers are taken from it.
+        if let data = try? Data(contentsOf: claudeFile),
+           let cache = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["cachedUsageUtilization"] as? [String: Any],
+           let payload = cache["utilization"] as? [String: Any],
+           let milliseconds = number(from: cache["fetchedAtMs"]) {
+            let readAt = Date(timeIntervalSince1970: milliseconds / 1_000)
+            if readAt > newest?.cachedAt ?? .distantPast {
+                newest = ClaudeUsageSnapshot(
+                    fiveHour: usageWindow(for: "five_hour", in: payload),
+                    sevenDay: usageWindow(for: "seven_day", in: payload),
+                    cachedAt: readAt
+                )
+            }
+        }
+        if let reset = newest?.fiveHour?.resetsAt, reset <= now { newest?.fiveHour = nil }
+        if let reset = newest?.sevenDay?.resetsAt, reset <= now { newest?.sevenDay = nil }
+        return newest?.isEmpty == false ? newest : nil
+    }
+
+    /// `.claude.json` is beside the default `~/.claude`, but inside a folder the user chose.
+    public static var claudeFileURL: URL {
+        let folder = ClaudeConfigDirectory.resolved().standardizedFileURL
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
+        return (folder.path == home.appendingPathComponent(".claude").path ? home : folder).appendingPathComponent(".claude.json")
     }
 
     public static func load(from url: URL) throws -> ClaudeUsageSnapshot? {

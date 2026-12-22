@@ -10,7 +10,7 @@ fi
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 app_name="${ASURA_NOTCH_APP_NAME:-Asura Notch}"
 bundle_identifier="${ASURA_NOTCH_BUNDLE_ID:-app.asuranotch.AsuraNotch}"
-version="${ASURA_NOTCH_VERSION:-1.1.1}"
+version="${ASURA_NOTCH_VERSION:-1.2.0}"
 build_number="${ASURA_NOTCH_BUILD_NUMBER:-$(git -C "$repo_root" rev-list --count HEAD 2>/dev/null || echo 1)}"
 package_root="${ASURA_NOTCH_PACKAGE_ROOT:-$repo_root/output/package}"
 bundle_dir="${ASURA_NOTCH_BUNDLE_DIR:-$package_root/$app_name.app}"

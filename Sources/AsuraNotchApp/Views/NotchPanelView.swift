@@ -195,7 +195,8 @@ struct NotchPanelView: View {
     }
 
     private var openedHeaderButtonsWidth: CGFloat {
-        (Self.headerControlButtonSize * 3) + (Self.headerControlSpacing * 2)
+        let count: CGFloat = LidSleep.hasLid ? 4 : 3
+        return Self.headerControlButtonSize * count + Self.headerControlSpacing * (count - 1)
     }
 
     private var openedHeaderHorizontalPadding: CGFloat {
@@ -433,7 +434,8 @@ struct NotchPanelView: View {
             background: model.notchBackgroundStyle.color,
             asuraMood: model.asura.isEnabled ? asuraMood : nil,
             asuraAnimated: model.asura.isAnimated,
-            focus: model.extras.focus
+            focus: model.extras.focus,
+            staysAwake: model.lid.status == .holding
         )
     }
 
@@ -573,6 +575,18 @@ struct NotchPanelView: View {
 
     private var openedHeaderButtons: some View {
         HStack(spacing: Self.headerControlSpacing) {
+            if LidSleep.hasLid {
+                let lid = model.lid
+                headerIconButton(
+                    systemName: [.lowBattery, .hot, .failed].contains(lid.status)
+                        ? "exclamationmark.triangle.fill" : (lid.isOn ? "cup.and.saucer.fill" : "cup.and.saucer"),
+                    label: "\(model.lang.t("lid.title")): \(model.lang.t("lid.status.\(lid.status.rawValue)"))",
+                    isOn: lid.isOn
+                ) {
+                    lid.isOn.toggle()
+                }
+            }
+
             headerIconButton(
                 systemName: model.isSoundMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                 label: model.lang.t("settings.sound.mute"),

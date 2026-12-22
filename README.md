@@ -34,6 +34,7 @@ Then open Settings → Setup and turn on the coding agents you use. Asura Notch 
 - **Background tasks (off by default):** see, open and stop the commands Claude left running.
 - **Your day:** to-dos from Apple Reminders, your next meeting, Apple Music or Spotify, a focus timer and a daily recap.
 - **Your style:** black, graphite or Glass (macOS 26 and later), and your own sounds.
+- **Lid closed, work goes on:** click the cup in the open notch and a working session keeps going when you close your MacBook. The Mac sleeps 3 minutes after the work ends, below 20% battery or when it gets too hot. No password needed. Never put it in a bag while this is on. macOS has no official setting for this, so an update could break it.
 - **Out of the way:** no Dock icon. Open Settings with the gear in the open notch, or by opening the app again.
 - **Settings:** switch every feature on or off, choose the notch width, and give each project an icon and a colour.
 
@@ -41,7 +42,7 @@ It works with Claude Code, Codex, Cursor, Gemini CLI, OpenCode and the other age
 
 ## Privacy
 
-No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app. To show a session's name, the hook helper reads it from the end of Claude's own log of that session. To show project icons, it looks for an icon file in the project once a day and copies it to the app's folder on your Mac. Turn that off in Settings → Features → Project icons.
+No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app. To show a session's name, the hook helper reads it from the end of Claude's own log of that session. To show your Claude limits, the app reads the last usage numbers Claude saved in `~/.claude.json`, and nothing else from that file. To show project icons, it looks for an icon file in the project once a day and copies it to the app's folder on your Mac. Turn that off in Settings → Features → Project icons.
 
 ## Build it
 

@@ -36,6 +36,7 @@ final class AppModel {
             _cachedSessionBuckets = nil
             pruneAgentsGridObservationTicketsIfNeeded()
             bridgeServer.updateStateSnapshot(state)
+            lid.update()
         }
     }
     @ObservationIgnored private var _cachedSessionBuckets: (primary: [AgentSession], overflow: [AgentSession])?
@@ -292,6 +293,7 @@ final class AppModel {
         }
     }
     let extras = NotchExtras()
+    let lid = LidAwake()
     let shortcuts = NotchShortcuts()
     var asura = AsuraPreferences() {
         didSet {
