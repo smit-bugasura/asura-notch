@@ -80,11 +80,21 @@ struct AsuraNotchHooksCLI {
                 payload.terminalApp = payload.terminalApp ?? HostAppResolver.hostAppName()
                 payload.hookSource = sourceString
 
-                let timeout = payload.hookEventName == .permissionRequest
-                    ? interactiveClaudeHookTimeout
-                    : 45
+                let isRequest = payload.hookEventName == .permissionRequest
+                if isRequest, payload.toolName == "Write",
+                   case let .object(fields) = payload.toolInput, case let .string(path)? = fields["file_path"] {
+                    payload.fileExists = FileManager.default.fileExists(atPath: path)
+                    let size = try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int
+                    if let size, size <= 256 * 1_024 {
+                        payload.previousFileContent = try? String(contentsOfFile: path, encoding: .utf8)
+                    }
+                }
 
-                guard let response = try? client.send(.processClaudeHook(payload), timeout: timeout) else {
+                let command = BridgeCommand.processClaudeHook(payload)
+                let response = isRequest
+                    ? try? client.sendSurvivingRestart(command, timeout: interactiveClaudeHookTimeout)
+                    : try? client.send(command, timeout: 45)
+                guard let response else {
                     logStderr("bridge unavailable for claude hook (\(payload.hookEventName.rawValue))")
                     return
                 }

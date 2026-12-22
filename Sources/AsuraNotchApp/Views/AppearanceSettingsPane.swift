@@ -229,7 +229,7 @@ struct AppearanceSettingsPane: View {
                 showsSections: editingPreferences.sessionGroup != .none,
                 indicator: editingPreferences.sessionStateIndicator,
                 profile: editingProfile,
-                background: editingPreferences.background.color,
+                background: editingPreferences.background.previewColor,
                 lang: lang
             )
             .padding(.horizontal, 18)
@@ -267,6 +267,8 @@ struct AppearanceSettingsPane: View {
                           title: lang.t("settings.appearance.rightSlot.count"))
             rightSlotCard(.agents, icon: { AgentsMiniGridPreview() },
                           title: lang.t("settings.appearance.rightSlot.agents"))
+            rightSlotCard(.usage,  icon: { V6RightSlotView(content: .usage(42)) },
+                          title: lang.t("settings.appearance.rightSlot.usage"))
             rightSlotCard(.none,   icon: { Text("—")
                                       .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
                                       .foregroundStyle(V6Palette.paper.opacity(0.5)) },
@@ -338,7 +340,7 @@ struct AppearanceSettingsPane: View {
         )
 
         HStack(spacing: 12) {
-            ForEach(NotchBackgroundStyle.allCases) { option in
+            ForEach(NotchBackgroundStyle.available) { option in
                 optionCard(
                     selected: editingPreferences.background == option,
                     title: title(for: option)
@@ -346,9 +348,13 @@ struct AppearanceSettingsPane: View {
                     model.updateAppearancePreferences(for: editingProfile) { $0.background = option }
                 } icon: {
                     V6ClosedPillShape()
-                        .fill(option.color)
-                        .overlay(V6ClosedPillShape().stroke(Color.white.opacity(0.12), lineWidth: 1))
+                        .fill(option.previewColor)
+                        .overlay(V6ClosedPillShape().stroke(Color.white.opacity(option == .glass ? 0.45 : 0.12), lineWidth: 1))
                         .frame(width: 72, height: 22)
+                        .frame(width: 112, height: 40, alignment: .top)
+                        // A small wallpaper, so Glass can be told apart from black.
+                        .background(LinearGradient(colors: [.orange, .pink, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
             }
         }
@@ -358,6 +364,7 @@ struct AppearanceSettingsPane: View {
         switch option {
         case .graphite: lang.t("settings.appearance.background.graphite")
         case .black:    lang.t("settings.appearance.background.black")
+        case .glass:    lang.t("settings.appearance.background.glass")
         }
     }
 
@@ -689,6 +696,7 @@ struct AppearanceSettingsPane: View {
         case .count: return .count(3)
         case .agents:
             return .agents(previewAgentCells)
+        case .usage: return .usage(42)
         }
     }
 

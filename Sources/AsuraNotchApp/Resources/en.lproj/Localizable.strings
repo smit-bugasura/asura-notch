@@ -48,7 +48,7 @@
 "settings.appearance.state.auto.on" = "auto ✓";
 "settings.appearance.state.auto.off" = "auto";
 "settings.appearance.rightSlot.title" = "Right slot";
-"settings.appearance.rightSlot.note" = "What shows on the right of the closed island.";
+"settings.appearance.rightSlot.note" = "What shows on the right of the closed notch.";
 "settings.appearance.rightSlot.count" = "Count";
 "settings.appearance.rightSlot.agents" = "Agents";
 "settings.appearance.rightSlot.none" = "None";
@@ -58,7 +58,7 @@
 "settings.appearance.centerLabel.sessionName" = "Session name";
 "settings.appearance.centerLabel.off" = "Off";
 "settings.appearance.background.title" = "Background";
-"settings.appearance.background.note" = "Pure black blends the island into the MacBook's physical notch.";
+"settings.appearance.background.note" = "Pure black blends into the MacBook's own notch. Glass lets your wallpaper shine through.";
 "settings.appearance.background.graphite" = "Graphite";
 "settings.appearance.background.black" = "Pure black";
 "settings.appearance.notchPart.title" = "Notch";
@@ -71,7 +71,7 @@
 "settings.appearance.profile.macbook.title" = "MacBook notch";
 "settings.appearance.profile.macbook.note" = "Built-in notch surface with notch-aware geometry.";
 "settings.appearance.usageDisplay.title" = "Usage";
-"settings.appearance.usageDisplay.note" = "Controls whether the opened island shows compact agent usage.";
+"settings.appearance.usageDisplay.note" = "Controls whether the open notch shows compact agent usage.";
 "settings.appearance.usageDisplay.hidden" = "Hidden";
 "settings.appearance.usageDisplay.compact" = "Compact";
 "settings.appearance.stateIndicator.title" = "Session state";
@@ -340,5 +340,52 @@
 "extras.music.previous" = "Previous song";
 "extras.music.playPause" = "Play or pause";
 "extras.music.next" = "Next song";
+
+/* Requests, alerts and background tasks */
+"settings.appearance.background.glass" = "Glass";
+"settings.appearance.rightSlot.usage" = "Usage";
+"settings.sound.add" = "Add your own sound…";
+"settings.sound.add.note" = "Any sound file up to %d seconds. Asura Notch keeps its own copy.";
+"settings.sound.remove" = "Remove this sound";
+"settings.sound.unreadable" = "This file cannot be played as a sound.";
+"settings.sound.tooLong" = "Please choose a sound of %d seconds or less.";
+"extras.settings.requests" = "Requests";
+"extras.settings.extras" = "Extras";
+"extras.feature.diff" = "Show the change";
+"extras.feature.diff.note" = "See the added and removed lines before you allow an edit.";
+"extras.feature.plans" = "Read plans";
+"extras.feature.plans.note" = "Read Claude’s whole plan in the notch, approve it or send feedback.";
+"extras.feature.shortcuts" = "Keyboard shortcuts";
+"extras.feature.shortcuts.note" = "⌘Y allows, ⌘N denies, ⌘1–4 picks an answer. Only while a request is on screen, in any app.";
+"extras.feature.restart" = "Keep requests after a restart";
+"extras.feature.restart.note" = "Claude’s waiting requests come back when Asura Notch reopens within 2 minutes.";
+"extras.feature.usageAlerts" = "Limit alerts";
+"extras.feature.usageAlerts.note" = "A short message when a limit is nearly used, used up or reset.";
+"extras.feature.tasks" = "Background tasks";
+"extras.feature.tasks.note" = "Dev servers and other commands Claude left running, with Open and Stop.";
+"extras.settings.shortcutError" = "macOS did not accept a shortcut (error %d). Another app may be using it.";
+"extras.settings.alertLevel" = "At %d%%";
+"extras.settings.alertPreview" = "Show an example";
+"extras.settings.alertNote" = "You are always told when a limit is used up and when it resets. The numbers come from Claude and Codex on this Mac.";
+"diff.replacesFile" = "This replaces the whole file. The old text is not shown.";
+"diff.hidden" = "%d more lines are not shown here.";
+"plan.title" = "%@’s plan";
+"plan.feedback" = "What should change?";
+"plan.send" = "Send feedback";
+"plan.keepPlanning" = "Keep planning";
+"plan.approve" = "Approve";
+"plan.approveEdits" = "Approve + allow edits";
+"plan.approveEdits.help" = "Approve the plan and allow file edits in this session without asking.";
+"tasks.background.open" = "Open";
+"tasks.background.log" = "Output";
+"tasks.background.stop" = "Stop";
+"tasks.background.confirm" = "Stop now?";
+"tasks.background.stopping" = "Stopping…";
+"usage.limit.5h" = "5-hour limit";
+"usage.limit.7d" = "Weekly limit";
+"usage.alert.level" = "%@: %d%% used";
+"usage.alert.usedUp" = "%@: limit used up";
+"usage.alert.reset" = "%@: limit has reset";
+"usage.alert.resetsIn" = "resets in %@";
 
 /* Window Titles */

@@ -309,6 +309,11 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
     /// dispatch to the correct `AgentTool`.
     public var hookSource: String?
 
+    /// Text of the file a Write would replace. The hook reads it, because it already
+    /// runs with the agent's access; the app would make macOS ask for permission.
+    public var previousFileContent: String?
+    public var fileExists: Bool?
+
     private enum CodingKeys: String, CodingKey {
         case cwd
         case hookEventName = "hook_event_name"
@@ -342,6 +347,8 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
         case terminalTitle = "terminal_title"
         case warpPaneUUID = "warp_pane_uuid"
         case remote
+        case previousFileContent = "previous_file_content"
+        case fileExists = "file_exists"
     }
 
     public init(
@@ -862,6 +869,13 @@ public extension ClaudeHookPayload {
         }
 
         return "\(agent) needs permission to continue."
+    }
+
+    var planText: String? {
+        guard toolName == "ExitPlanMode", case let .object(fields) = toolInput,
+              case let .string(plan)? = fields["plan"],
+              !plan.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return plan
     }
 
     var permissionAffectedPath: String {

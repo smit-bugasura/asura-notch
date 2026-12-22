@@ -536,11 +536,12 @@ final class OverlayPanelController {
         }
 
         let rowHeights = visibleSessions.map { session -> CGFloat in
-            if session.id == actionableID {
-                return session.estimatedNotchRowHeight(at: now)
-                    + actionableBodyHeight(for: session, model: model)
-            }
-            return session.estimatedNotchRowHeight(at: now)
+            let height = session.estimatedNotchRowHeight(at: now)
+                + BackgroundTasksView.height(for: model.extras.tasks(for: session, now: now).count)
+            // A row that waits for the user always shows its request.
+            return session.id == actionableID || session.phase.requiresAttention
+                ? height + actionableBodyHeight(for: session, model: model)
+                : height
         }
 
         let replyHeight = visibleSessions.contains { $0.id == model.expandedReplySessionID }
@@ -564,6 +565,10 @@ final class OverlayPanelController {
     private func actionableBodyHeight(for session: AgentSession, model: AppModel) -> CGFloat {
         switch session.phase {
         case .waitingForApproval:
+            if session.permissionRequest?.plan != nil, model.asura.features.contains(.plans) { return 480 }
+            if let change = session.permissionRequest?.change, model.asura.features.contains(.diff) {
+                return 118 + min(248, CGFloat(change.lines.count) * 17 + 8)
+            }
             return 118
         case .waitingForAnswer:
             return questionCardHeight(for: session.questionPrompt) - 44

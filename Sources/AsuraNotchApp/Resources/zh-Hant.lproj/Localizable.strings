@@ -340,4 +340,51 @@
 "extras.music.playPause" = "播放或暫停";
 "extras.music.next" = "下一首";
 
+/* Requests, alerts and background tasks */
+"settings.appearance.background.glass" = "玻璃";
+"settings.appearance.rightSlot.usage" = "用量";
+"settings.sound.add" = "加入自己的聲音…";
+"settings.sound.add.note" = "任何不超過 %d 秒的聲音檔案。Asura Notch 會保留自己的副本。";
+"settings.sound.remove" = "移除此聲音";
+"settings.sound.unreadable" = "無法播放此檔案。";
+"settings.sound.tooLong" = "請選擇不超過 %d 秒的聲音。";
+"extras.settings.requests" = "請求";
+"extras.settings.extras" = "更多功能";
+"extras.feature.diff" = "顯示變更";
+"extras.feature.diff.note" = "允許編輯之前，先查看新增和刪除的行。";
+"extras.feature.plans" = "閱讀計畫";
+"extras.feature.plans.note" = "在瀏海中閱讀 Claude 的完整計畫，核准或傳送意見。";
+"extras.feature.shortcuts" = "鍵盤快速鍵";
+"extras.feature.shortcuts.note" = "⌘Y 允許，⌘N 拒絕，⌘1–4 選擇答案。僅在螢幕上有請求時生效，適用於任何 App。";
+"extras.feature.restart" = "重新啟動後保留請求";
+"extras.feature.restart.note" = "如果 Asura Notch 在 2 分鐘內重新開啟，Claude 等待中的請求會恢復。";
+"extras.feature.usageAlerts" = "限額提醒";
+"extras.feature.usageAlerts.note" = "限額快用完、已用完或已重置時顯示簡短訊息。";
+"extras.feature.tasks" = "背景工作";
+"extras.feature.tasks.note" = "Claude 留下執行的開發伺服器和其他指令，可開啟或停止。";
+"extras.settings.shortcutError" = "macOS 未接受某個快速鍵（錯誤 %d）。可能有其他 App 正在使用。";
+"extras.settings.alertLevel" = "達到 %d%% 時";
+"extras.settings.alertPreview" = "顯示範例";
+"extras.settings.alertNote" = "限額用完和重置時一定會提醒你。數據來自這台 Mac 上的 Claude 和 Codex。";
+"diff.replacesFile" = "這會取代整個檔案。未顯示舊內容。";
+"diff.hidden" = "還有 %d 行未在此顯示。";
+"plan.title" = "%@ 的計畫";
+"plan.feedback" = "需要改什麼？";
+"plan.send" = "傳送意見";
+"plan.keepPlanning" = "繼續規劃";
+"plan.approve" = "核准";
+"plan.approveEdits" = "核准並允許編輯";
+"plan.approveEdits.help" = "核准計畫，並在此工作階段中允許編輯檔案而不再詢問。";
+"tasks.background.open" = "開啟";
+"tasks.background.log" = "輸出";
+"tasks.background.stop" = "停止";
+"tasks.background.confirm" = "現在停止？";
+"tasks.background.stopping" = "正在停止…";
+"usage.limit.5h" = "5 小時限額";
+"usage.limit.7d" = "每週限額";
+"usage.alert.level" = "%@：已用 %d%%";
+"usage.alert.usedUp" = "%@：限額已用完";
+"usage.alert.reset" = "%@：限額已重置";
+"usage.alert.resetsIn" = "%@後重置";
+
 /* Window Titles */

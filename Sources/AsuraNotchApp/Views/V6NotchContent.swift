@@ -24,6 +24,7 @@ enum AgentGridCell: Equatable {
 enum NotchRightSlotContent: Equatable {
     case count(Int)              // "×N" badge
     case agents([AgentGridCell]) // balanced grid, one tile per session
+    case usage(Int)              // percent of the 5-hour limit
 }
 
 // MARK: - Right-slot renderers
@@ -41,6 +42,21 @@ struct V6RightSlotView: View {
                 .foregroundStyle(V6Palette.paper.opacity(0.72))
         case .agents(let cells):
             AgentsGridBody(cells: cells)
+        case .usage(let percent):
+            VStack(spacing: 3) {
+                Text("\(percent)%")
+                    .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(V6Palette.paper.opacity(0.9))
+                Capsule()
+                    .fill(.white.opacity(0.18))
+                    .frame(width: 24, height: 3)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(Color.usage(Double(percent)))
+                            .frame(width: 24 * CGFloat(min(100, max(0, percent))) / 100)
+                    }
+            }
+            .lineLimit(1)
+            .fixedSize()
         }
     }
 
@@ -54,6 +70,8 @@ struct V6RightSlotView: View {
             let digits = Double(max(1, String(n).count))
             // "×" + digits at 11pt mono ≈ 7.2pt/char.
             return CGFloat(14.4 + max(0.0, digits - 1.0) * 7.2)
+        case .usage(let percent):
+            return percent >= 100 ? 33 : 27
         case .agents(let cells):
             let n = cells.count
             guard n > 0 else { return 0 }
@@ -347,11 +365,13 @@ enum V6ClosedLayout: Equatable {
 private enum RightSlotKey: Hashable {
     case count(Int)
     case agents(Int)
+    case usage(Int)
 
     init(_ content: NotchRightSlotContent) {
         switch content {
         case .count(let n):    self = .count(n)
         case .agents(let cs):  self = .agents(cs.count)
+        case .usage(let p):    self = .usage(p)
         }
     }
 }

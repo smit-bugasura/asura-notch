@@ -18,7 +18,7 @@ private struct ContentHeightKey: PreferenceKey {
 
 /// Auto-height container: renders content directly (auto-sizing).
 /// When content exceeds maxHeight, wraps in ScrollView at fixed maxHeight.
-private struct AutoHeightScrollView<Content: View>: View {
+struct AutoHeightScrollView<Content: View>: View {
     let maxHeight: CGFloat
     @ViewBuilder let content: () -> Content
     @State private var contentHeight: CGFloat = 0
@@ -206,11 +206,26 @@ struct NotchPanelView: View {
             guard (try? await Task.sleep(for: .seconds(6))) != nil else { return }
             asuraSaysHello = false
         }
+        .task(id: model.shortcutTarget) {
+            model.shortcuts.disarm()
+            guard let target = model.shortcutTarget,
+                  (try? await Task.sleep(for: NotchShortcuts.armingDelay)) != nil else { return }
+            model.shortcuts.arm(target)
+        }
+        .task(id: visibleAlert?.id) {
+            // Counts only while the banner can be seen.
+            guard let alert = visibleAlert, (try? await Task.sleep(for: UsageAlertBanner.duration)) != nil else { return }
+            model.extras.alerts.removeAll { $0.id == alert.id }
+        }
         .task(id: model.surfacedSessions.map(\.updatedAt).max()) {
             // Nothing in the model changes when a celebration runs out, so look again then.
             guard (try? await Task.sleep(for: .seconds(AsuraMood.finishedDuration + 1))) != nil else { return }
             asuraClock = .now
         }
+    }
+
+    private var visibleAlert: UsageAlert? {
+        model.notchStatus == .closed ? model.extras.alerts.first : nil
     }
 
     private var asuraMood: AsuraMood {
@@ -304,6 +319,13 @@ struct NotchPanelView: View {
                         .allowsHitTesting(usesOpenedVisualState)
                 }
 
+                if let alert = visibleAlert {
+                    UsageAlertBanner(alert: alert, model: model, notchHeight: closedNotchHeight)
+                        .id(alert.id)
+                        .transition(.scale(scale: 0.6, anchor: .top).combined(with: .opacity))
+                        .allowsHitTesting(false)
+                }
+
                 v6ClosedSurface(resolvedClosedPill)
                     .opacity(usesOpenedVisualState ? 0 : 1)
                     .allowsHitTesting(!usesOpenedVisualState)
@@ -314,6 +336,7 @@ struct NotchPanelView: View {
         .padding(.horizontal, panelShadowHorizontalInset)
         .padding(.bottom, panelShadowBottomInset)
         .animation(notchTransitionAnimation, value: model.notchStatus)
+        .animation(openAnimation, value: visibleAlert?.id)
         .contentShape(Rectangle())
         .onHover { hovering in
             withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
@@ -392,8 +415,27 @@ struct NotchPanelView: View {
         closedPill: V6ClosedPill
     ) -> some View {
         let shape = transitionSurfaceShape
-        shape
-            .fill(model.notchBackgroundStyle.color)
+        ZStack {
+            if model.notchBackgroundStyle == .glass, #available(macOS 26, *) {
+                Color.clear
+                    .glassEffect(.regular.tint(.black.opacity(0.45)), in: shape)
+                    .overlay {
+                        // Black where the camera housing is, then a shade that keeps small text readable on a bright wallpaper.
+                        shape.fill(LinearGradient(
+                            stops: [
+                                .init(color: .black, location: 0),
+                                .init(color: .black, location: closedNotchHeight / max(openedHeight, 1)),
+                                .init(color: .black.opacity(0.58), location: min(1, (closedNotchHeight + 56) / max(openedHeight, 1))),
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        ))
+                    }
+                    .opacity(usesOpenedVisualState ? 1 : 0)
+                shape.fill(.black).opacity(usesOpenedVisualState ? 0 : 1)
+            } else {
+                shape.fill(model.notchBackgroundStyle.color)
+            }
+        }
             .overlay {
                 shape.stroke(
                     Color.white.opacity(usesOpenedVisualState ? model.notchBackgroundStyle.openedEdgeStrokeOpacity : 0),
@@ -702,6 +744,7 @@ struct NotchPanelView: View {
                 }
 
                 NotchSessionRow(
+                    model: model,
                     session: session,
                     referenceDate: referenceDate,
                     stateIndicator: model.notchSessionStateIndicator,
@@ -744,6 +787,7 @@ struct NotchPanelView: View {
 
                         ForEach(section.sessions) { session in
                             NotchSessionRow(
+                                model: model,
                                 session: session,
                                 referenceDate: referenceDate,
                                 stateIndicator: model.notchSessionStateIndicator,
@@ -794,6 +838,7 @@ struct NotchPanelView: View {
 
                 ForEach(section.sessions) { session in
                     NotchSessionRow(
+                        model: model,
                         session: session,
                         referenceDate: referenceDate,
                         stateIndicator: model.notchSessionStateIndicator,
@@ -1210,7 +1255,7 @@ struct NotchPanelView: View {
 
                     Text("\(window.roundedUsedPercentage)%")
                         .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(usageColor(for: window.usedPercentage))
+                        .foregroundStyle(Color.usage(window.usedPercentage))
 
                     if layout.showsRemaining,
                        let resetsAt = window.resetsAt,
@@ -1242,17 +1287,6 @@ struct NotchPanelView: View {
             return parts.joined(separator: " ")
         }
         .joined(separator: " · ")
-    }
-
-    private func usageColor(for percentage: Double) -> Color {
-        switch percentage {
-        case 90...:
-            .red.opacity(0.95)
-        case 70..<90:
-            .orange.opacity(0.95)
-        default:
-            .green.opacity(0.95)
-        }
     }
 
     private func remainingDurationString(until date: Date) -> String? {
@@ -1344,6 +1378,7 @@ private enum NotchSessionRowPresentation {
 }
 
 private struct NotchSessionRow: View {
+    let model: AppModel
     let session: AgentSession
     let referenceDate: Date
     var stateIndicator: NotchSessionStateIndicator = .animatedDot
@@ -1374,6 +1409,10 @@ private struct NotchSessionRow: View {
         rowBody(referenceDate: referenceDate)
     }
 
+    /// Whether the shortcuts answer this session's request, and whether they already work.
+    private var hasShortcuts: Bool { model.shortcutTarget?.sessionID == session.id }
+    private var isArmed: Bool { model.shortcuts.armed?.sessionID == session.id }
+
     private func rowBody(referenceDate: Date) -> some View {
         let rawPresence = session.notchPresence(at: referenceDate)
         let isStaleCompleted = session.isStaleCompletedForNotch(
@@ -1386,6 +1425,7 @@ private struct NotchSessionRow: View {
         let presence = isStaleCompleted
             ? .inactive
             : ((showsDetail && rawPresence == .inactive) ? .active : rawPresence)
+        let tasks = model.extras.tasks(for: session, now: referenceDate)
         return VStack(alignment: .leading, spacing: 0) {
             rowSummary(presence: presence, showsDetail: showsDetail)
 
@@ -1398,6 +1438,23 @@ private struct NotchSessionRow: View {
                         .padding(.trailing, sideInset)
                         .padding(.bottom, 13)
                 }
+            }
+
+            if !tasks.isEmpty, presentation == .list {
+                BackgroundTasksView(tasks: tasks, extras: model.extras, lang: lang)
+                    .contentShape(Rectangle())
+                    .onTapGesture {} // A near miss must not trigger the row's jump.
+                    .padding(.leading, detailLeadingInset)
+                    .padding(.trailing, sideInset)
+                    .padding(.bottom, 11)
+            }
+        }
+        .onChange(of: model.shortcuts.lastPress) { _, press in
+            guard session.phase == .waitingForApproval, let press, press.requestID == session.permissionRequest?.id else { return }
+            switch press.key {
+            case .allow: onApprove?(.allowOnce)
+            case .deny: sendBack()
+            case .option: break
             }
         }
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(rowFillColor(for: presence)))
@@ -1421,7 +1478,7 @@ private struct NotchSessionRow: View {
         }
         .opacity(isStaleCompleted ? 0.7 : 1)
         // A scroll view cannot render inside a drawing group.
-        .modifier(ConditionalDrawingGroup(enabled: useDrawingGroup && !isActionable && !showsFullReply))
+        .modifier(ConditionalDrawingGroup(enabled: useDrawingGroup && !isActionable && !showsFullReply && tasks.isEmpty))
         .contentShape(Rectangle())
         .padding(.horizontal, cardInset)
         .padding(.vertical, presentation == .list ? 3 : 0)
@@ -1837,40 +1894,120 @@ private struct NotchSessionRow: View {
 
     // MARK: - Approval action area
 
+    /// Turns a request down, along with anything the user typed about a plan.
+    private func sendBack() {
+        let text = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
+        replyText = ""
+        onApprove?(text.isEmpty ? .deny : .feedback(text))
+    }
+
+    private func planActionBody(_ plan: String) -> some View {
+        let hasFeedback = !replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(alignment: .leading, spacing: 9) {
+            Label(lang.t("plan.title", agentBadgeTitle), systemImage: "list.bullet.clipboard.fill")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(V6Palette.paper.opacity(0.92))
+
+            AutoHeightScrollView(maxHeight: 340) {
+                Markdown(plan)
+                    .markdownTheme(.completionCard)
+                    .markdownImageProvider(BlockedImageProvider())
+                    .markdownInlineImageProvider(BlockedInlineImageProvider())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+            }
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            ReplyTextField(placeholder: lang.t("plan.feedback"), text: $replyText) {
+                if hasFeedback { sendBack() }
+            }
+            .frame(height: 22)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(.white.opacity(0.06), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.09)))
+
+            HStack(spacing: 8) {
+                Button { sendBack() } label: {
+                    KeyedLabel(title: lang.t(hasFeedback ? "plan.send" : "plan.keepPlanning"), key: hasShortcuts ? "⌘N" : nil, isArmed: isArmed)
+                }
+                .buttonStyle(NotchActionButtonStyle(kind: hasFeedback ? .primary : .secondary, expands: true))
+                Button { onApprove?(.allowOnce) } label: {
+                    KeyedLabel(title: lang.t("plan.approve"), key: hasShortcuts ? "⌘Y" : nil, isArmed: isArmed)
+                }
+                .buttonStyle(NotchActionButtonStyle(kind: hasFeedback ? .secondary : .primary, expands: true))
+                Button(lang.t("plan.approveEdits")) {
+                    onApprove?(.allowWithUpdates([.setMode(destination: .session, mode: .acceptEdits)]))
+                }
+                .buttonStyle(NotchActionButtonStyle(kind: .secondary, expands: true))
+                .help(lang.t("plan.approveEdits.help"))
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {} // Reading the plan must not trigger the row's jump.
+    }
+
+    @ViewBuilder
     private var approvalActionBody: some View {
+        if let plan = session.permissionRequest?.plan, model.asura.features.contains(.plans) {
+            planActionBody(plan)
+        } else {
+            toolApprovalBody
+        }
+    }
+
+    private var toolApprovalBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(lang.t("approval.toolPermissionRequested"))
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(V6Palette.paper.opacity(0.86))
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text(commandPreviewText)
-                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    .fontDesign(.monospaced)
-                    .foregroundStyle(V6Palette.paper.opacity(0.78))
-                    .fixedSize(horizontal: false, vertical: true)
+            if let change = session.permissionRequest?.change, model.asura.features.contains(.diff) {
+                FileChangeView(change: change, lang: lang)
+                    .contentShape(Rectangle())
+                    .onTapGesture {} // Reading the change must not trigger the row's jump.
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(commandPreviewText)
+                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                        .fontDesign(.monospaced)
+                        .foregroundStyle(V6Palette.paper.opacity(0.78))
+                        .fixedSize(horizontal: false, vertical: true)
 
-                if let path = session.permissionRequest?.affectedPath.trimmedForNotificationCard,
-                   !path.isEmpty {
-                    Text(path)
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(V6Palette.paper.opacity(0.42))
-                        .lineLimit(1)
+                    if let path = session.permissionRequest?.affectedPath.trimmedForNotificationCard,
+                       !path.isEmpty {
+                        Text(path)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(V6Palette.paper.opacity(0.42))
+                            .lineLimit(1)
+                    }
                 }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.white.opacity(0.045))
+                )
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(Color.white.opacity(0.045))
-            )
 
             HStack(spacing: 8) {
-                Button(session.permissionRequest?.secondaryActionTitle ?? lang.t("approval.deny")) { onApprove?(.deny) }
+                Button { onApprove?(.deny) } label: {
+                    KeyedLabel(
+                        title: session.permissionRequest?.secondaryActionTitle ?? lang.t("approval.deny"),
+                        key: hasShortcuts ? "⌘N" : nil, isArmed: isArmed
+                    )
+                }
                     .buttonStyle(NotchActionButtonStyle(kind: .secondary, expands: true))
-                Button(session.permissionRequest?.primaryActionTitle ?? lang.t("approval.allowOnce")) { onApprove?(.allowOnce) }
+                Button { onApprove?(.allowOnce) } label: {
+                    KeyedLabel(
+                        title: session.permissionRequest?.primaryActionTitle ?? lang.t("approval.allowOnce"),
+                        key: hasShortcuts ? "⌘Y" : nil, isArmed: isArmed
+                    )
+                }
                     .buttonStyle(NotchActionButtonStyle(kind: .warning, expands: true))
                 if let toolName = session.permissionRequest?.toolName {
                     Button(lang.t("approval.alwaysAllow", toolName)) {
@@ -1898,6 +2035,9 @@ private struct NotchSessionRow: View {
             StructuredQuestionPromptView(
                 prompt: session.questionPrompt,
                 lang: lang,
+                press: model.shortcuts.lastPress,
+                showsKeys: hasShortcuts,
+                isArmed: isArmed,
                 onAnswer: { onAnswer?($0) }
             )
         }
@@ -2264,6 +2404,9 @@ private struct NotchSessionRow: View {
 private struct StructuredQuestionPromptView: View {
     let prompt: QuestionPrompt?
     var lang: LanguageManager = .shared
+    var press: ShortcutPress?
+    var showsKeys = false
+    var isArmed = false
     let onAnswer: (QuestionPromptResponse) -> Void
 
     @State private var selections: [String: Set<String>] = [:]
@@ -2291,8 +2434,8 @@ private struct StructuredQuestionPromptView: View {
 
                 quickReplyField
 
-                Button(submitButtonTitle) {
-                    submitAnswer()
+                Button { submitAnswer() } label: {
+                    KeyedLabel(title: submitButtonTitle, key: showsKeys ? "⌘Y" : nil, isArmed: isArmed && canSubmit)
                 }
                 .buttonStyle(NotchActionButtonStyle(kind: canSubmit ? .primary : .secondary, expands: true))
                 .disabled(!canSubmit)
@@ -2309,6 +2452,28 @@ private struct StructuredQuestionPromptView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(.white.opacity(0.05))
         )
+        .onChange(of: press) { _, press in
+            guard let press, press.requestID == prompt?.id else { return }
+            switch press.key {
+            case .allow:
+                if canSubmit { submitAnswer() }
+            case .deny:
+                break
+            case let .option(number):
+                guard let question = keyedQuestion, question.options.indices.contains(number) else { return }
+                let option = question.options[number]
+                toggle(option: option.label, for: question)
+                // One question with one answer needs no second step.
+                if structuredQuestions.count == 1, !question.multiSelect, !option.allowsFreeform {
+                    onAnswer(QuestionPromptResponse(rawAnswer: option.label, answers: [question.question: option.label]))
+                }
+            }
+        }
+    }
+
+    /// The numbers answer the first question that has no answer yet.
+    private var keyedQuestion: QuestionPromptItem? {
+        structuredQuestions.first { selectedLabels(for: $0).isEmpty } ?? structuredQuestions.last
     }
 
     // MARK: - Per-question row
@@ -2353,10 +2518,11 @@ private struct StructuredQuestionPromptView: View {
                 toggle(option: option.label, for: question)
             } label: {
                 HStack(spacing: 10) {
-                    Text("\(optionIndex + 1)")
+                    Text(showsKeys && optionIndex < 4 && question.question == keyedQuestion?.question
+                        ? "⌘\(optionIndex + 1)" : "\(optionIndex + 1)")
                         .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(isSelected ? .black.opacity(0.82) : V6Palette.paper.opacity(0.42))
-                        .frame(width: 22, height: 20)
+                        .frame(width: 28, height: 20)
                         .background(
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
                                 .fill(isSelected ? V6Palette.paper.opacity(0.88) : Color.white.opacity(0.045))

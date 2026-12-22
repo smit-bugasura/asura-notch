@@ -300,6 +300,7 @@ final class AppModel {
         }
     }
     let extras = NotchExtras()
+    let shortcuts = NotchShortcuts()
     var asura = AsuraPreferences() {
         didSet {
             guard hasFinishedInit, asura != oldValue else { return }
@@ -636,6 +637,9 @@ final class AppModel {
             self?.isSoundMuted ?? false
         }
 
+        hooks.onUsageRead = { [weak self] in
+            self?.extras.checkLimits()
+        }
         hooks.onStatusMessage = { [weak self] message in
             self?.lastActionMessage = message
         }
@@ -907,6 +911,9 @@ final class AppModel {
             let n = sessions.count
             guard n > 0 else { return nil }
             return .count(n)
+        case .usage:
+            // Nothing to show until an agent has reported its usage once.
+            return usageLimits.first.map { .usage(Int($0.currentPercent(at: .now).rounded())) }
         case .agents:
             // Display order = order-of-first-observation-in-the-island. A
             // session that later flips visibility (e.g. attachment churn,
@@ -931,6 +938,39 @@ final class AppModel {
             }
             return cells.isEmpty ? nil : .agents(cells)
         }
+    }
+
+    /// Every known limit, Claude's 5-hour one first.
+    var usageLimits: [UsageLimit] {
+        var limits: [UsageLimit] = []
+        for (window, label) in [(claudeUsageSnapshot?.fiveHour, "5h"), (claudeUsageSnapshot?.sevenDay, "7d")] {
+            guard let window else { continue }
+            limits.append(UsageLimit(
+                id: "claude-\(label)", agent: "Claude", label: label, percent: window.usedPercentage, resetsAt: window.resetsAt
+            ))
+        }
+        if showCodexUsage, let windows = codexUsageSnapshot?.windows {
+            limits += windows.map {
+                UsageLimit(id: "codex-\($0.key)", agent: "Codex", label: $0.label, percent: $0.usedPercentage, resetsAt: $0.resetsAt)
+            }
+        }
+        return limits
+    }
+
+    /// The request on screen that ⌘Y, ⌘N and ⌘1–4 answer.
+    var shortcutTarget: ShortcutTarget? {
+        guard asura.features.contains(.shortcuts), notchStatus == .opened else { return nil }
+        let card = activeNotchCardSession
+        guard let session = card?.phase.requiresAttention == true
+            ? card : (notchOpenReason == .notification ? nil : notchListSessions.first { $0.phase.requiresAttention }) else { return nil }
+        if session.phase == .waitingForApproval, let request = session.permissionRequest, !request.requiresTerminalApproval {
+            return ShortcutTarget(sessionID: session.id, requestID: request.id, optionCount: nil)
+        }
+        if session.phase == .waitingForAnswer, let prompt = session.questionPrompt, session.tool != .antigravity {
+            let count = prompt.questions.first?.options.count ?? prompt.options.count
+            return ShortcutTarget(sessionID: session.id, requestID: prompt.id, optionCount: min(4, count))
+        }
+        return nil
     }
 
     private func stampAgentsGridObservationTickets(for sessions: [AgentSession]) {
@@ -1029,6 +1069,15 @@ final class AppModel {
         refreshOverlayDisplayConfiguration()
         ensureOverlayPanel()
         performBootAnimation()
+
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.asura.features.contains(.restart) else { return }
+                self.bridgeServer.releasePendingClaudeInteractions()
+            }
+        }
 
         do {
             try bridgeServer.start()
@@ -1274,6 +1323,9 @@ final class AppModel {
         case let .allowWithUpdates(updates):
             resolution = .allowOnce(updatedPermissions: updates)
             message = "Always allowing for \(session.title)."
+        case let .feedback(text):
+            resolution = .deny(message: text, interrupt: false)
+            message = "Sending your feedback to \(session.title)."
         }
 
         dismissNotificationSurfaceIfPresent(for: sessionID)

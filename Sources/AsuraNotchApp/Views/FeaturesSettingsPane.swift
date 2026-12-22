@@ -45,28 +45,40 @@ struct FeaturesSettingsPane: View {
                 Text(lang.t("extras.settings.width"))
             }
 
-            Section {
-                ForEach(NotchFeature.allCases, id: \.self) { feature in
-                    Toggle(isOn: Binding(
-                        get: { model.asura.features.contains(feature) },
-                        set: { isOn in
-                            if isOn { model.asura.features.insert(feature) } else { model.asura.features.remove(feature) }
-                        }
-                    )) {
-                        HStack(spacing: 12) {
-                            ColorIcon(systemName: feature.icon, color: feature.color, size: 30)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(lang.t("extras.feature.\(feature.rawValue)"))
-                                Text(lang.t("extras.feature.\(feature.rawValue).note"))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.vertical, 3)
-                    }
+            featureSection(NotchFeature.requestFeatures) {
+                Text(lang.t("extras.settings.requests"))
+            } footer: {
+                if let status = model.shortcuts.error {
+                    Text(lang.t("extras.settings.shortcutError", Int(status))).foregroundStyle(.orange)
                 }
+            }
+
+            featureSection(NotchFeature.allCases.filter { !NotchFeature.requestFeatures.contains($0) }) {
+                Text(lang.t("extras.settings.extras"))
             } footer: {
                 Text(lang.t("extras.settings.privacy"))
+            }
+
+            if model.asura.features.contains(.usageAlerts) {
+                Section {
+                    ForEach(AsuraPreferences.alertLevelChoices, id: \.self) { level in
+                        Toggle(lang.t("extras.settings.alertLevel", level), isOn: Binding(
+                            get: { model.asura.alertLevels.contains(level) },
+                            set: { isOn in
+                                if isOn { model.asura.alertLevels.insert(level) } else { model.asura.alertLevels.remove(level) }
+                            }
+                        ))
+                    }
+                    Button(lang.t("extras.settings.alertPreview")) {
+                        model.extras.show([UsageAlert(
+                            kind: .level, agent: "Claude", label: "5h", percent: 80, resetsAt: .now.addingTimeInterval(72 * 60)
+                        )])
+                    }
+                } header: {
+                    Text(lang.t("extras.feature.usageAlerts"))
+                } footer: {
+                    Text(lang.t("extras.settings.alertNote"))
+                }
             }
 
             if model.asura.features.contains(.focus) {
@@ -112,5 +124,35 @@ struct FeaturesSettingsPane: View {
         }
         .formStyle(.grouped)
         .navigationTitle(lang.t("settings.tab.features"))
+    }
+
+    private func featureSection(
+        _ features: [NotchFeature], @ViewBuilder header: () -> some View, @ViewBuilder footer: () -> some View
+    ) -> some View {
+        Section {
+            ForEach(features, id: \.self) { feature in
+                Toggle(isOn: Binding(
+                    get: { model.asura.features.contains(feature) },
+                    set: { isOn in
+                        if isOn { model.asura.features.insert(feature) } else { model.asura.features.remove(feature) }
+                    }
+                )) {
+                    HStack(spacing: 12) {
+                        ColorIcon(systemName: feature.icon, color: feature.color, size: 30)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(lang.t("extras.feature.\(feature.rawValue)"))
+                            Text(lang.t("extras.feature.\(feature.rawValue).note"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 3)
+                }
+            }
+        } header: {
+            header()
+        } footer: {
+            footer()
+        }
     }
 }

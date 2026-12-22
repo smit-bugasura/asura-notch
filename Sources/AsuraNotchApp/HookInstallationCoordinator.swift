@@ -57,6 +57,9 @@ final class HookInstallationCoordinator {
     var isClaudeUsageSetupBusy = false
 
     @ObservationIgnored
+    var onUsageRead: (() -> Void)?
+
+    @ObservationIgnored
     var onStatusMessage: ((String) -> Void)?
 
     @ObservationIgnored
@@ -1063,6 +1066,7 @@ final class HookInstallationCoordinator {
                 // Setting an observed value redraws the notch, even when it is the same.
                 if self.claudeStatusLineStatus != usageState.status { self.claudeStatusLineStatus = usageState.status }
                 if self.claudeUsageSnapshot != usageState.snapshot { self.claudeUsageSnapshot = usageState.snapshot }
+                self.onUsageRead?()
                 if usageState.repairedManagedBridge {
                     self.onStatusMessage?("Recovered the Claude usage bridge after repairing a missing managed script.")
                 }
@@ -1081,6 +1085,7 @@ final class HookInstallationCoordinator {
                     try CodexUsageLoader.load()
                 }.value
                 if self.codexUsageSnapshot != snapshot { self.codexUsageSnapshot = snapshot }
+                self.onUsageRead?()
             } catch {
                 self.onStatusMessage?("Failed to read Codex usage state: \(error.localizedDescription)")
             }

@@ -29,6 +29,7 @@ enum TrackedEventIngress {
 enum NotchRightSlot: String, CaseIterable, Identifiable, Sendable {
     case count   // "×N" badge
     case agents  // colored dot stack, one per active agent tool
+    case usage   // how much of the 5-hour limit is used
     case none    // pill collapses — useful if you just want the bars
 
     var id: String { rawValue }
@@ -71,14 +72,26 @@ struct NotchAppearancePreferences: Equatable, Sendable {
 enum NotchBackgroundStyle: String, CaseIterable, Identifiable, Sendable {
     case graphite
     case black
+    /// See-through Liquid Glass once the notch opens. Closed, it stays black like the camera housing.
+    case glass
 
     var id: String { rawValue }
+
+    /// Glass needs macOS 26; before that it is black and Settings does not offer it.
+    static var available: [NotchBackgroundStyle] {
+        if #available(macOS 26, *) { allCases } else { [.graphite, .black] }
+    }
 
     var color: Color {
         switch self {
         case .graphite: V6Palette.ink
-        case .black:    Color.black
+        case .black, .glass: Color.black
         }
+    }
+
+    /// Stand-in for the small pictures in Settings.
+    var previewColor: Color {
+        self == .glass ? .black.opacity(0.42) : color
     }
 
     /// Hairline drawn around the opened surface. It separates graphite from
@@ -86,7 +99,7 @@ enum NotchBackgroundStyle: String, CaseIterable, Identifiable, Sendable {
     var openedEdgeStrokeOpacity: Double {
         switch self {
         case .graphite: 0.07
-        case .black:    0
+        case .black, .glass: 0
         }
     }
 }
@@ -144,6 +157,16 @@ enum NotchCompletedStaleThreshold: String, CaseIterable, Identifiable, Sendable 
         case .tenMinutes:    return 10 * 60
         case .twentyMinutes: return 20 * 60
         case .never:         return .infinity
+        }
+    }
+}
+
+extension Color {
+    static func usage(_ percent: Double) -> Color {
+        switch percent {
+        case 90...: .red.opacity(0.95)
+        case 70..<90: .orange.opacity(0.95)
+        default: .green.opacity(0.95)
         }
     }
 }

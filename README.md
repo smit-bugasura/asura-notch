@@ -23,7 +23,11 @@ Then open Settings → Setup and turn on the coding agents you use. Asura Notch 
 
 - **Sessions:** see which are running, waiting or done, with the full reply.
 - **Asura:** reacts to what is happening. Choose a look for each moment.
+- **Check before you allow:** the added and removed lines of an edit, and Claude's whole plan, right in the notch. ⌘Y allows, ⌘N denies and ⌘1–4 picks an answer. Waiting requests come back if the app restarts within 2 minutes.
+- **Your limits:** a short alert when a limit is nearly used, used up or reset, and an optional percentage on the closed notch.
+- **Background tasks (off by default):** see, open and stop the commands Claude left running.
 - **Your day:** to-dos from Apple Reminders, your next meeting, Apple Music or Spotify, a focus timer and a daily recap.
+- **Your style:** black, graphite or Glass (macOS 26 and later), and your own sounds.
 - **Settings:** switch every feature on or off, choose the notch width, and give each project a colour.
 
 It works with Claude Code, Codex, Cursor, Gemini CLI, OpenCode and the other agents Open Island supports.

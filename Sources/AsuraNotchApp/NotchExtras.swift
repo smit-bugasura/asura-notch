@@ -7,6 +7,10 @@ import SwiftUI
 /// Optional features the user can switch on in Settings.
 enum NotchFeature: String, CaseIterable, Codable {
     case todo, music, meeting, focus, usage, recap, outfits
+    case diff, plans, shortcuts, restart, usageAlerts, tasks
+
+    /// Shown as their own group in Settings.
+    static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .restart]
 
     var color: Color {
         switch self {
@@ -17,6 +21,12 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .usage: .yellow
         case .recap: .green
         case .outfits: .purple
+        case .diff: .green
+        case .plans: .indigo
+        case .shortcuts: .gray
+        case .restart: .teal
+        case .usageAlerts: .orange
+        case .tasks: .brown
         }
     }
 
@@ -29,6 +39,12 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .usage: "gauge.with.dots.needle.67percent"
         case .recap: "chart.bar.fill"
         case .outfits: "paintpalette.fill"
+        case .diff: "plus.forwardslash.minus"
+        case .plans: "list.bullet.clipboard.fill"
+        case .shortcuts: "command"
+        case .restart: "arrow.clockwise"
+        case .usageAlerts: "bell.badge.fill"
+        case .tasks: "server.rack"
         }
     }
 }
@@ -96,6 +112,13 @@ final class NotchExtras {
     var musicError: String?
     var focus: FocusTimer?
     var recap = DailyRecap(day: .now)
+    /// Limit alerts waiting to be shown, first one first.
+    var alerts: [UsageAlert] = []
+    var tasks: [BackgroundTask] = []
+    var stoppingTasks: Set<String> = []
+    var taskError: String?
+    @ObservationIgnored private var tasksLoop: Task<Void, Never>?
+    @ObservationIgnored private var alertLog = UsageAlertLog()
     /// Moves once a minute while a meeting countdown is on.
     var clock = Date.now
 
@@ -110,6 +133,13 @@ final class NotchExtras {
                 recap = try JSONDecoder().decode(DailyRecap.self, from: data)
             } catch {
                 model.lastActionMessage = "Could not read the daily recap: \(error.localizedDescription)"
+            }
+        }
+        if let data = UserDefaults.standard.data(forKey: UsageAlertLog.defaultsKey) {
+            do {
+                alertLog = try JSONDecoder().decode(UsageAlertLog.self, from: data)
+            } catch {
+                model.lastActionMessage = "Could not read the limit alerts: \(error.localizedDescription)"
             }
         }
         featuresChanged(added: [])
@@ -155,6 +185,12 @@ final class NotchExtras {
         }
 
         if !features.contains(.focus) { stopFocus() }
+        if !features.contains(.usageAlerts) { alerts = [] }
+        if !features.contains(.tasks) {
+            tasksLoop?.cancel()
+            tasksLoop = nil
+            tasks = []
+        }
         refreshTodos()
         refreshMeeting()
         if added.contains(.todo) { requestAccess(to: .reminder) }
@@ -167,6 +203,91 @@ final class NotchExtras {
         refreshTodos()
         refreshMeeting()
         if nowPlaying == nil { readCurrentTrack() }
+        watchTasks()
+    }
+
+    // MARK: - Background tasks
+
+    /// Looks only while the notch is open, so it costs nothing the rest of the time.
+    private func watchTasks() {
+        guard features.contains(.tasks) else { return }
+        tasksLoop?.cancel()
+        tasksLoop = Task { [weak self] in
+            while !Task.isCancelled {
+                let result = await Task.detached(priority: .userInitiated) { Result { try BackgroundTaskFinder.find() } }.value
+                guard let self, !Task.isCancelled else { return }
+                switch result {
+                case let .success(found):
+                    if self.tasks != found {
+                        self.tasks = found
+                        self.model?.refreshOverlayPlacement()
+                    }
+                case let .failure(error):
+                    self.model?.lastActionMessage = "Could not look for background tasks: \(error.localizedDescription)"
+                }
+                guard self.model?.notchStatus == .opened, (try? await Task.sleep(for: .seconds(5))) != nil,
+                      self.model?.notchStatus == .opened else { return }
+            }
+        }
+    }
+
+    /// Commands that outlived the step that started them.
+    func tasks(for session: AgentSession, now: Date = .now) -> [BackgroundTask] {
+        tasks.filter { task in
+            guard task.sessionID == session.id, now.timeIntervalSince(task.started) > 20 else { return false }
+            // The step Claude is waiting for right now is not in the background.
+            guard session.phase == .running, session.currentToolName == "Bash",
+                  let current = session.currentCommandPreviewText?.filter({ !$0.isWhitespace }).prefix(30) else { return true }
+            return !task.command.filter { !$0.isWhitespace }.hasPrefix(current)
+        }
+    }
+
+    func open(_ task: BackgroundTask) {
+        if let port = task.port, let url = URL(string: "http://localhost:\(port)") {
+            NSWorkspace.shared.open(url)
+        } else if let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") {
+            NSWorkspace.shared.open(
+                [URL(fileURLWithPath: task.outputPath)], withApplicationAt: editor,
+                configuration: NSWorkspace.OpenConfiguration()
+            )
+        }
+    }
+
+    func stop(_ task: BackgroundTask) {
+        guard stoppingTasks.insert(task.id).inserted else { return }
+        taskError = nil
+        Task { [weak self] in
+            do {
+                try await Task.detached { try await BackgroundTaskFinder.stop(task) }.value
+            } catch {
+                self?.taskError = error.localizedDescription
+            }
+            self?.stoppingTasks.remove(task.id)
+            self?.watchTasks()
+        }
+    }
+
+    // MARK: - Limit alerts
+
+    /// Runs after every usage reading, about twice a minute.
+    func checkLimits(now: Date = .now) {
+        guard features.contains(.usageAlerts), let model else { return }
+        var log = alertLog
+        let new = log.check(model.usageLimits, levels: model.asura.alertLevels, now: now)
+        guard log != alertLog else { return }
+        alertLog = log
+        do {
+            UserDefaults.standard.set(try JSONEncoder().encode(log), forKey: UsageAlertLog.defaultsKey)
+        } catch {
+            model.lastActionMessage = "Could not save the limit alerts: \(error.localizedDescription)"
+        }
+        show(new)
+    }
+
+    func show(_ new: [UsageAlert]) {
+        guard !new.isEmpty, let model else { return }
+        alerts += new
+        NotificationSoundService.playNotification(isMuted: model.isSoundMuted)
     }
 
     // MARK: - Reminders and Calendar

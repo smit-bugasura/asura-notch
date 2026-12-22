@@ -341,4 +341,51 @@
 "extras.music.playPause" = "播放或暂停";
 "extras.music.next" = "下一首";
 
+/* Requests, alerts and background tasks */
+"settings.appearance.background.glass" = "玻璃";
+"settings.appearance.rightSlot.usage" = "用量";
+"settings.sound.add" = "添加自己的声音…";
+"settings.sound.add.note" = "任何不超过 %d 秒的声音文件。Asura Notch 会保留自己的副本。";
+"settings.sound.remove" = "移除此声音";
+"settings.sound.unreadable" = "无法播放此文件。";
+"settings.sound.tooLong" = "请选择不超过 %d 秒的声音。";
+"extras.settings.requests" = "请求";
+"extras.settings.extras" = "更多功能";
+"extras.feature.diff" = "显示改动";
+"extras.feature.diff.note" = "允许编辑之前，先查看新增和删除的行。";
+"extras.feature.plans" = "阅读计划";
+"extras.feature.plans.note" = "在刘海中阅读 Claude 的完整计划，批准或发送反馈。";
+"extras.feature.shortcuts" = "键盘快捷键";
+"extras.feature.shortcuts.note" = "⌘Y 允许，⌘N 拒绝，⌘1–4 选择答案。仅在屏幕上有请求时生效，适用于任何应用。";
+"extras.feature.restart" = "重启后保留请求";
+"extras.feature.restart.note" = "如果 Asura Notch 在 2 分钟内重新打开，Claude 等待中的请求会恢复。";
+"extras.feature.usageAlerts" = "限额提醒";
+"extras.feature.usageAlerts.note" = "限额快用完、已用完或已重置时显示简短消息。";
+"extras.feature.tasks" = "后台任务";
+"extras.feature.tasks.note" = "Claude 留下运行的开发服务器和其他命令，可打开或停止。";
+"extras.settings.shortcutError" = "macOS 未接受某个快捷键（错误 %d）。可能有其他应用正在使用。";
+"extras.settings.alertLevel" = "达到 %d%% 时";
+"extras.settings.alertPreview" = "显示示例";
+"extras.settings.alertNote" = "限额用完和重置时总会提醒你。数据来自这台 Mac 上的 Claude 和 Codex。";
+"diff.replacesFile" = "这会替换整个文件。未显示旧内容。";
+"diff.hidden" = "还有 %d 行未在此显示。";
+"plan.title" = "%@ 的计划";
+"plan.feedback" = "需要改什么？";
+"plan.send" = "发送反馈";
+"plan.keepPlanning" = "继续规划";
+"plan.approve" = "批准";
+"plan.approveEdits" = "批准并允许编辑";
+"plan.approveEdits.help" = "批准计划，并在此会话中允许编辑文件而不再询问。";
+"tasks.background.open" = "打开";
+"tasks.background.log" = "输出";
+"tasks.background.stop" = "停止";
+"tasks.background.confirm" = "现在停止？";
+"tasks.background.stopping" = "正在停止…";
+"usage.limit.5h" = "5 小时限额";
+"usage.limit.7d" = "每周限额";
+"usage.alert.level" = "%@：已用 %d%%";
+"usage.alert.usedUp" = "%@：限额已用完";
+"usage.alert.reset" = "%@：限额已重置";
+"usage.alert.resetsIn" = "%@后重置";
+
 /* Window Titles */

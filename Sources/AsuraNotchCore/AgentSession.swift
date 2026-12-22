@@ -181,6 +181,10 @@ public struct PermissionRequest: Equatable, Identifiable, Codable, Sendable {
     public var toolUseID: String?
     public var suggestedUpdates: [ClaudePermissionUpdate]
     public var requiresTerminalApproval: Bool
+    /// The lines this request would change, for tools that edit files.
+    public var change: FileChange?
+    /// The Markdown plan Claude wants approved before it starts.
+    public var plan: String?
 
     public init(
         id: UUID = UUID(),
@@ -192,7 +196,9 @@ public struct PermissionRequest: Equatable, Identifiable, Codable, Sendable {
         toolName: String? = nil,
         toolUseID: String? = nil,
         suggestedUpdates: [ClaudePermissionUpdate] = [],
-        requiresTerminalApproval: Bool = false
+        requiresTerminalApproval: Bool = false,
+        change: FileChange? = nil,
+        plan: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -204,6 +210,8 @@ public struct PermissionRequest: Equatable, Identifiable, Codable, Sendable {
         self.toolUseID = toolUseID
         self.suggestedUpdates = suggestedUpdates
         self.requiresTerminalApproval = requiresTerminalApproval
+        self.change = change
+        self.plan = plan
     }
 }
 
@@ -331,6 +339,8 @@ public enum ApprovalAction: Sendable {
     case deny
     case allowOnce
     case allowWithUpdates([ClaudePermissionUpdate])
+    /// Turn a plan down and tell the agent what to change.
+    case feedback(String)
 }
 
 public enum PermissionResolution: Equatable, Codable, Sendable {

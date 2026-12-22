@@ -286,10 +286,15 @@ public struct SessionState: Equatable, Sendable {
             return
         }
 
+        let wasPlan = session.permissionRequest?.plan != nil
         session.permissionRequest = nil
         session.updatedAt = timestamp
 
-        if resolution.isApproved {
+        if wasPlan, !resolution.isApproved {
+            // A plan sent back keeps the agent planning.
+            session.phase = .running
+            session.summary = "Plan sent back. \(session.tool.displayName) keeps planning."
+        } else if resolution.isApproved {
             session.phase = .running
             switch session.tool {
             case .claudeCode, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI, .zcode:

@@ -43,6 +43,7 @@ public final class BridgeServer: @unchecked Sendable {
 
         let clientID: UUID
         let kind: Kind
+        let event: AgentEvent
     }
 
     private struct PendingOpenCodeInteraction {
@@ -197,6 +198,17 @@ public final class BridgeServer: @unchecked Sendable {
         }
     }
 
+    /// Hands waiting Claude requests back to the agents, which then ask in the terminal.
+    /// Without this a hook waits for the app to come back.
+    public func releasePendingClaudeInteractions() {
+        queue.sync {
+            for interaction in pendingClaudeInteractions.values {
+                send(.response(.acknowledged), to: interaction.clientID)
+            }
+            pendingClaudeInteractions.removeAll()
+        }
+    }
+
     /// Pushes the authoritative session state from AppModel so BridgeServer
     /// can read session data without maintaining its own copy.
     public func updateStateSnapshot(_ snapshot: SessionState) {
@@ -341,6 +353,17 @@ public final class BridgeServer: @unchecked Sendable {
             client.role = role
             clients[clientID] = client
             send(.response(.acknowledged), to: clientID)
+
+            // A waiting hook can reach a restarted app before this observer does.
+            for (sessionID, interaction) in pendingClaudeInteractions {
+                let payload = switch interaction.kind {
+                case let .permission(payload), let .question(payload, _): payload
+                }
+                if stateSnapshot.session(id: sessionID) == nil {
+                    send(.event(claudeSessionStarted(for: payload)), to: clientID)
+                }
+                send(.event(interaction.event), to: clientID)
+            }
 
         case let .requestQuestion(sessionID, prompt):
             guard hasSession(id: sessionID) else {
@@ -768,45 +791,53 @@ public final class BridgeServer: @unchecked Sendable {
             synchronizeClaudeMetadata(for: payload)
 
             if let prompt = payload.questionPrompt {
-                emit(
-                    .questionAsked(
-                        QuestionAsked(
-                            sessionID: payload.sessionID,
-                            prompt: prompt,
-                            timestamp: .now
-                        )
+                let event = AgentEvent.questionAsked(
+                    QuestionAsked(
+                        sessionID: payload.sessionID,
+                        prompt: prompt,
+                        timestamp: .now
                     )
                 )
+                emit(event)
 
                 pendingClaudeInteractions[payload.sessionID] = PendingClaudeInteraction(
                     clientID: clientID,
-                    kind: .question(payload, prompt)
+                    kind: .question(payload, prompt),
+                    event: event
                 )
             } else {
                 let suggestions = payload.permissionSuggestions ?? []
 
-                emit(
-                    .permissionRequested(
-                        PermissionRequested(
-                            sessionID: payload.sessionID,
-                            request: PermissionRequest(
-                                title: payload.permissionRequestTitle,
-                                summary: payload.permissionRequestSummary,
-                                affectedPath: payload.permissionAffectedPath,
-                                primaryActionTitle: "Allow Once",
-                                secondaryActionTitle: "Deny",
+                let event = AgentEvent.permissionRequested(
+                    PermissionRequested(
+                        sessionID: payload.sessionID,
+                        request: PermissionRequest(
+                            title: payload.permissionRequestTitle,
+                            summary: payload.permissionRequestSummary,
+                            affectedPath: payload.permissionAffectedPath,
+                            primaryActionTitle: "Allow Once",
+                            secondaryActionTitle: "Deny",
+                            toolName: payload.toolName,
+                            toolUseID: claudeToolUseID(for: payload),
+                            suggestedUpdates: suggestions,
+                            change: FileChange(
                                 toolName: payload.toolName,
-                                toolUseID: claudeToolUseID(for: payload),
-                                suggestedUpdates: suggestions
+                                input: payload.toolInput,
+                                previousContent: payload.previousFileContent,
+                                // Remote hooks do not look, so a Write there may hide an old file.
+                                fileExists: payload.fileExists ?? true
                             ),
-                            timestamp: .now
-                        )
+                            plan: payload.planText
+                        ),
+                        timestamp: .now
                     )
                 )
+                emit(event)
 
                 pendingClaudeInteractions[payload.sessionID] = PendingClaudeInteraction(
                     clientID: clientID,
-                    kind: .permission(payload)
+                    kind: .permission(payload),
+                    event: event
                 )
             }
 
@@ -3162,20 +3193,22 @@ public final class BridgeServer: @unchecked Sendable {
             return
         }
 
-        emit(
-            .sessionStarted(
-                SessionStarted(
-                    sessionID: payload.sessionID,
-                    title: payload.sessionTitle,
-                    tool: payload.resolvedAgentTool,
-                    origin: .live,
-                    initialPhase: .completed,
-                    summary: payload.implicitStartSummary,
-                    timestamp: .now,
-                    jumpTarget: payload.defaultJumpTarget,
-                    claudeMetadata: payload.defaultClaudeMetadata.isEmpty ? nil : payload.defaultClaudeMetadata,
-                    isRemote: payload.remote == true
-                )
+        emit(claudeSessionStarted(for: payload))
+    }
+
+    private func claudeSessionStarted(for payload: ClaudeHookPayload) -> AgentEvent {
+        .sessionStarted(
+            SessionStarted(
+                sessionID: payload.sessionID,
+                title: payload.sessionTitle,
+                tool: payload.resolvedAgentTool,
+                origin: .live,
+                initialPhase: .completed,
+                summary: payload.implicitStartSummary,
+                timestamp: .now,
+                jumpTarget: payload.defaultJumpTarget,
+                claudeMetadata: payload.defaultClaudeMetadata.isEmpty ? nil : payload.defaultClaudeMetadata,
+                isRemote: payload.remote == true
             )
         )
     }
@@ -3784,12 +3817,17 @@ public final class BridgeServer: @unchecked Sendable {
             summary = payload.toolName.map { "Permission approved for \($0)." } ?? "Permission approved."
             phase = .running
 
-        case let (.permission(_), .deny(message, interrupt)):
+        case let (.permission(payload), .deny(message, interrupt)):
             directive = .permissionRequest(
                 .deny(message: message ?? "Permission denied in Asura Notch.", interrupt: interrupt)
             )
-            summary = message ?? "Permission denied in Asura Notch."
-            phase = .completed
+            if payload.planText != nil {
+                summary = "Plan sent back. \(payload.resolvedAgentTool.displayName) keeps planning."
+                phase = .running
+            } else {
+                summary = message ?? "Permission denied in Asura Notch."
+                phase = .completed
+            }
 
         case let (.question(payload, _), .allowOnce(updatedInput, updatedPermissions)):
             let finalInput = updatedInput ?? payload.toolInput
