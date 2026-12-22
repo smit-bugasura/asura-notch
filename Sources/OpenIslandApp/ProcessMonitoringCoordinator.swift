@@ -1522,9 +1522,9 @@ final class ProcessMonitoringCoordinator {
     /// `NSRunningApplication.runningApplications(withBundleIdentifier:)` can
     /// briefly return nothing while the app is open, which hid live sessions.
     private static var runningBundleIDs: Set<String> = []
-    private static let runningAppsObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.initial]) { workspace, _ in
+    private static let runningAppsObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.initial]) { _, _ in
         MainActor.assumeIsolated {
-            runningBundleIDs = Set(workspace.runningApplications.compactMap(\.bundleIdentifier))
+            runningBundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         }
     }
 
