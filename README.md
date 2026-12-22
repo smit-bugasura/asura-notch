@@ -34,6 +34,7 @@ Then open Settings → Setup and turn on the coding agents you use. Asura Notch 
 - **Background tasks (off by default):** see, open and stop the commands Claude left running.
 - **Your day:** to-dos from Apple Reminders, your next meeting, Apple Music or Spotify, a focus timer and a daily recap.
 - **Your style:** black, graphite or Glass (macOS 26 and later), and your own sounds.
+- **Out of the way:** no Dock icon. Open Settings with the gear in the open notch, or by opening the app again.
 - **Settings:** switch every feature on or off, choose the notch width, and give each project an icon and a colour.
 
 It works with Claude Code, Codex, Cursor, Gemini CLI, OpenCode and the other agents Open Island supports.
