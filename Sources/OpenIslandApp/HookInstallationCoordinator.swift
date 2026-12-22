@@ -1059,8 +1059,9 @@ final class HookInstallationCoordinator {
                     let snapshot = try ClaudeUsageLoader.load()
                     return (status: status, snapshot: snapshot, repairedManagedBridge: repairedManagedBridge)
                 }.value
-                self.claudeStatusLineStatus = usageState.status
-                self.claudeUsageSnapshot = usageState.snapshot
+                // Setting an observed value redraws the notch, even when it is the same.
+                if self.claudeStatusLineStatus != usageState.status { self.claudeStatusLineStatus = usageState.status }
+                if self.claudeUsageSnapshot != usageState.snapshot { self.claudeUsageSnapshot = usageState.snapshot }
                 if usageState.repairedManagedBridge {
                     self.onStatusMessage?("Recovered the Claude usage bridge after repairing a missing managed script.")
                 }
@@ -1078,7 +1079,7 @@ final class HookInstallationCoordinator {
                 let snapshot = try await Task.detached(priority: .utility) {
                     try CodexUsageLoader.load()
                 }.value
-                self.codexUsageSnapshot = snapshot
+                if self.codexUsageSnapshot != snapshot { self.codexUsageSnapshot = snapshot }
             } catch {
                 self.onStatusMessage?("Failed to read Codex usage state: \(error.localizedDescription)")
             }
