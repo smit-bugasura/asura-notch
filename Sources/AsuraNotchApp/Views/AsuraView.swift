@@ -144,12 +144,13 @@ final class AsuraLayerView: NSView {
 
         /// The box around everything solid in these columns, from the bottom left.
         func box(_ columns: Range<Int>) -> CGRect {
-            let solid = columns.flatMap { x in
-                (0..<height).compactMap { data[$0 * image.bytesPerRow + x * 4 + 3] > 128 ? (x: x, y: height - 1 - $0) : nil }
+            var box = CGRect.null
+            for x in columns {
+                for row in 0..<height where data[row * image.bytesPerRow + x * 4 + 3] > 128 {
+                    box = box.union(CGRect(x: x, y: height - 1 - row, width: 1, height: 1))
+                }
             }
-            guard let left = solid.map(\.x).min(), let right = solid.map(\.x).max(),
-                  let bottom = solid.map(\.y).min(), let top = solid.map(\.y).max() else { return .null }
-            return CGRect(x: left, y: bottom, width: right - left + 1, height: top - bottom + 1)
+            return box
         }
 
         // The nose keeps the two eyes apart, so each one is a run of columns.
