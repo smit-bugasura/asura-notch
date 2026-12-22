@@ -12,37 +12,57 @@ struct SessionLine<Trailing: View>: View {
     var projectPicture: ProjectPicture?
     let phase: SessionPhase
     var isIdle = false
+    /// One line instead of two.
+    var isShort = false
     var indicator: NotchSessionStateIndicator = .glyph
     var isAnimated = false
     @ViewBuilder let trailing: Trailing
+
+    static var height: CGFloat { 52 }
+    static var shortHeight: CGFloat { 34 }
 
     private var tint: Color { NotchDesignPalette.Status.tint(for: phase) }
 
     var body: some View {
         HStack(spacing: 12) {
-            tile
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(indicator == .tint && !isIdle ? tint : .white.opacity(isIdle ? 0.62 : 0.96))
-                HStack(spacing: 7) {
-                    Text(project)
-                        .foregroundStyle(.white.opacity(isIdle ? 0.4 : 0.62))
-                        .layoutPriority(1)
-                    if let detail {
-                        Text(detail).foregroundStyle(.white.opacity(isIdle ? 0.36 : 0.5))
+            // The same width either way, so all titles line up.
+            tile.frame(width: 32)
+            Group {
+                if isShort {
+                    let shortTitle = Text(title).font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
+                    // The project's name leaves before the title is cut; its icon stays.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            shortTitle.fixedSize()
+                            Text(project).font(.system(size: 12)).foregroundStyle(.white.opacity(0.36)).fixedSize()
+                        }
+                        shortTitle
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(indicator == .tint && !isIdle ? tint : .white.opacity(isIdle ? 0.62 : 0.96))
+                        HStack(spacing: 7) {
+                            Text(project)
+                                .foregroundStyle(.white.opacity(isIdle ? 0.4 : 0.62))
+                                .layoutPriority(1)
+                            if let detail {
+                                Text(detail).foregroundStyle(.white.opacity(isIdle ? 0.36 : 0.5))
+                            }
+                        }
+                        .font(.system(size: 12))
                     }
                 }
-                .font(.system(size: 12))
             }
             .lineLimit(1)
             Spacer(minLength: 12)
             trailing
         }
-        .frame(height: 52)
+        .frame(height: isShort ? Self.shortHeight : Self.height)
         .overlay(alignment: .leading) {
             if indicator == .bar {
-                Capsule().fill(tint.opacity(isIdle ? 0.3 : 1)).frame(width: 3, height: 26).offset(x: -8)
+                Capsule().fill(tint.opacity(isIdle ? 0.3 : 1)).frame(width: 3, height: isShort ? 16 : 26).offset(x: -8)
             }
         }
     }
@@ -51,7 +71,7 @@ struct SessionLine<Trailing: View>: View {
     private var tile: some View {
         let hasBadge = !isIdle && (indicator == .glyph || indicator == .animatedDot)
         let badgeSize: CGFloat = indicator == .glyph ? 14 : 9
-        return ProjectTile(project: project, color: projectColor, picture: projectPicture, isIdle: isIdle)
+        return ProjectTile(project: project, color: projectColor, picture: projectPicture, isIdle: isIdle, size: isShort ? 20 : 32)
             .overlay(alignment: .bottomTrailing) {
                 if hasBadge {
                     // Cuts a gap around the badge, so it also reads on Glass.

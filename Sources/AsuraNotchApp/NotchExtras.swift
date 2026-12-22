@@ -98,7 +98,8 @@ final class NotchExtras {
     @ObservationIgnored private var musicObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var minuteTask: Task<Void, Never>?
     @ObservationIgnored private var focusTask: Task<Void, Never>?
-    @ObservationIgnored private var runStarts: [String: Date] = [:]
+    /// Since when each session has been at work, as far as this app saw it.
+    @ObservationIgnored private(set) var runStarts: [String: Date] = [:]
 
     var todoAccess = false
     var calendarAccess = false

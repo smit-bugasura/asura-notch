@@ -4,6 +4,7 @@ import SwiftUI
 /// Timer, next meeting and recap as plain figures beside Asura.
 struct NotchStats: View {
     var model: AppModel
+    @State private var isFocusHovered = false
 
     private var extras: NotchExtras { model.extras }
     private var lang: LanguageManager { model.lang }
@@ -37,11 +38,13 @@ struct NotchStats: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 30, height: 30)
-                    .background(.white.opacity(0.12), in: Circle())
+                    .background(.white.opacity(isFocusHovered ? 0.24 : 0.12), in: Circle())
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle())
+        .buttonStyle(QuietButtonStyle(rest: 1))
+        .onHover { isFocusHovered = $0 }
+        .animation(.easeOut(duration: 0.15), value: isFocusHovered)
         .help(lang.t(extras.focus == nil ? "extras.focus.startHelp" : "extras.focus.stopHelp"))
     }
 
@@ -51,7 +54,7 @@ struct NotchStats: View {
             Button { extras.requestAccess(to: .event) } label: {
                 figure(lang.t("extras.feature.meeting")) { Text(lang.t("extras.allow.calendar")) }
             }
-            .buttonStyle(PressableStyle())
+            .buttonStyle(QuietButtonStyle(rest: 0.85))
         } else if let meeting = extras.meeting {
             let minutes = max(1, Int((meeting.start.timeIntervalSince(extras.clock) / 60).rounded(.up)))
             figure(
@@ -137,9 +140,9 @@ struct NotchExtrasView: View {
                 } label: {
                     Image(systemName: "arrow.up.forward")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(.white)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(QuietButtonStyle(rest: 0.5))
                 .help(lang.t("extras.todo.open"))
                 .accessibilityLabel(lang.t("extras.todo.open"))
             }
@@ -176,7 +179,7 @@ struct NotchExtrasView: View {
                                 }
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(QuietButtonStyle(rest: 0.85))
                             .accessibilityAddTraits(todo.isDone ? .isSelected : [])
                         }
                     }
@@ -253,11 +256,11 @@ struct NotchExtrasView: View {
         Button { extras.music(command) } label: {
             Image(systemName: icon)
                 .font(.system(size: isMain ? 22 : 15, weight: .semibold))
-                .foregroundStyle(.white.opacity(isMain ? 1 : 0.75))
+                .foregroundStyle(.white)
                 .frame(width: 36, height: 34)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle())
+        .buttonStyle(QuietButtonStyle(rest: isMain ? 0.92 : 0.65))
         .help(lang.t(key))
         .accessibilityLabel(lang.t(key))
     }
@@ -274,12 +277,19 @@ struct NotchExtrasView: View {
     }
 }
 
-private struct PressableStyle: ButtonStyle {
+/// A button without a frame. It lights up under the pointer and gives way when pressed.
+struct QuietButtonStyle: ButtonStyle {
+    /// How bright it is without the pointer.
+    let rest: Double
+    @State private var isHovered = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .opacity(configuration.isPressed ? 0.8 : isHovered ? 1 : rest)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.15), value: isHovered)
+            .onHover { isHovered = $0 }
     }
 }
 

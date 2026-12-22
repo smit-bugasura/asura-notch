@@ -300,7 +300,7 @@ struct V6ClosedPill: View {
     var resolvedWidth: CGFloat {
         switch layout {
         case .external:
-            let glyphWidth: CGFloat = 24
+            let glyphWidth: CGFloat = asuraMood == nil ? 24 : height
             let labelWidth = label.map { V6CenterLabelView.intrinsicWidth(of: $0) } ?? 0
             let rightWidth = rightSlot.map { V6RightSlotView.intrinsicWidth(of: $0) } ?? 0
             let labelBlock = label == nil ? 0 : 6 + labelWidth
@@ -314,7 +314,8 @@ struct V6ClosedPill: View {
     // MARK: External (fluid)
 
     private var externalBody: some View {
-        let glyphW: CGFloat = 24
+        // Asura's face is wider than the bars.
+        let glyphWidth: CGFloat = asuraMood == nil ? 24 : height
 
         return ZStack {
             V6ClosedPillShape()
@@ -328,7 +329,7 @@ struct V6ClosedPill: View {
                         UnifiedBars(mode: mode, size: 24)
                     }
                 }
-                .frame(width: glyphW, height: 24)
+                .frame(width: glyphWidth, height: 24)
 
                 if let label {
                     V6CenterLabelView(text: label)

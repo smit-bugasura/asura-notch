@@ -438,6 +438,11 @@ final class AppModel {
         set { updateAppearancePreferences(for: activeAppearanceProfile) { $0.completedStaleThreshold = newValue } }
     }
 
+    var notchIdleSessions: NotchIdleSessions {
+        get { appearancePreferences(for: activeAppearanceProfile).idleSessions }
+        set { updateAppearancePreferences(for: activeAppearanceProfile) { $0.idleSessions = newValue } }
+    }
+
     var notchBackgroundStyle: NotchBackgroundStyle {
         get { appearancePreferences(for: activeAppearanceProfile).background }
         set { updateAppearancePreferences(for: activeAppearanceProfile) { $0.background = newValue } }
@@ -493,6 +498,7 @@ final class AppModel {
         defaults.set(preferences.sessionGroup.rawValue, forKey: Self.appearanceDefaultsKey(profile, "sessionGroup"))
         defaults.set(preferences.sessionSort.rawValue, forKey: Self.appearanceDefaultsKey(profile, "sessionSort"))
         defaults.set(preferences.completedStaleThreshold.rawValue, forKey: Self.appearanceDefaultsKey(profile, "completedStaleThreshold"))
+        defaults.set(preferences.idleSessions.rawValue, forKey: Self.appearanceDefaultsKey(profile, "idleSessions"))
         defaults.set(preferences.background.rawValue, forKey: Self.appearanceDefaultsKey(profile, "background"))
     }
 
@@ -565,6 +571,10 @@ final class AppModel {
                     ?? defaults.string(forKey: legacyCompletedStaleThresholdDefaultsKey)
                     ?? ""
             ) ?? .fiveMinutes,
+            idleSessions: NotchIdleSessions(
+                rawValue: defaults.string(forKey: appearanceDefaultsKey(profile, "idleSessions"))
+                    ?? ""
+            ) ?? .oneLine,
             background: NotchBackgroundStyle(
                 rawValue: defaults.string(forKey: appearanceDefaultsKey(profile, "background"))
                     ?? ""
@@ -613,7 +623,7 @@ final class AppModel {
         launchAtLoginEnabled = LaunchAtLoginService.shared.isEnabled
         appearanceSettingsProfile = NotchAppearanceDisplayProfile(
             rawValue: UserDefaults.standard.string(forKey: Self.appearanceProfileSettingsDefaultsKey) ?? ""
-        ) ?? .topBar
+        ) ?? (NSScreen.screens.contains { $0.safeAreaInsets.top > 0 } ? .notch : .topBar)
         notchAppearancePreferences = Self.loadAppearancePreferences(for: .notch)
         topBarAppearancePreferences = Self.loadAppearancePreferences(for: .topBar)
         overlay.appModel = self
@@ -756,7 +766,10 @@ final class AppModel {
     }
 
     var notchSessionSections: [NotchSessionSection] {
-        let sessions = sortNotchSessions(surfacedSessions)
+        let threshold = completedStaleThreshold.seconds
+        let sessions = sortNotchSessions(surfacedSessions).filter {
+            notchIdleSessions != .hidden || !$0.isIdleInNotch(at: .now, threshold: threshold)
+        }
         switch notchSessionGroup {
         case .none:
             return [
@@ -1669,7 +1682,8 @@ final class AppModel {
             score += 10_000
         }
 
-        if session.currentToolName?.isEmpty == false {
+        // A finished session may still name the tool it used last.
+        if session.phase != .completed, session.currentToolName?.isEmpty == false {
             score += 6_000
         }
 

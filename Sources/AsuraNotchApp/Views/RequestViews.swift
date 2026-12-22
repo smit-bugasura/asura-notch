@@ -170,13 +170,13 @@ struct BackgroundTasksView: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(tint.opacity(0.85))
+                .foregroundStyle(tint)
                 .fixedSize()
                 .padding(.horizontal, 6)
                 .frame(height: 28)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(rest: 0.75))
     }
 }
 

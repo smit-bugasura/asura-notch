@@ -6,7 +6,12 @@ See your AI coding sessions in your Mac's notch, with Asura keeping you company.
 
 A modified version of [Open Island](https://github.com/Octane0411/open-vibe-island). Licensed under GPL v3.
 
-<p align="center"><img src="docs/images/asura-notch-open.png" alt="The open notch with Asura, a focus timer, to-dos, music and three sessions" width="720"></p>
+<p align="center"><img src="docs/images/asura-notch-open.png" alt="The open notch with Asura, to-dos, music and three sessions" width="720"></p>
+
+<p align="center">
+  <img src="docs/images/asura-notch-permission.png" alt="A request with the changed lines and buttons to deny or allow it" width="440">
+  <img src="docs/images/asura-notch-asura.png" alt="The Settings page with Asura and his look for every moment" width="400">
+</p>
 
 ## Install
 
@@ -22,8 +27,8 @@ Then open Settings → Setup and turn on the coding agents you use. Asura Notch 
 ## What it does
 
 - **One look is enough:** the closed notch shows Asura's face and one sign: working, needs you, or done.
-- **Sessions:** see which are running, waiting or done, what each one is doing in plain words, each project's own icon, and the full reply.
-- **Asura:** reacts to what is happening. Choose a look for each moment.
+- **Sessions:** see which are running, waiting or done, under the same name as in Claude, with what each one is doing in plain words, how long it has worked, its project's icon and the full reply. Older ones shrink to one line.
+- **Asura:** reacts to what is happening. He reads while your agent works, looks around while it searches, and follows your pointer. Choose a look for each moment.
 - **Check before you allow:** the added and removed lines of an edit, and Claude's whole plan, right in the notch. ⌘Y allows, ⌘N denies and ⌘1–4 picks an answer. Waiting requests come back if the app restarts within 2 minutes.
 - **Your limits:** a short alert when a limit is nearly used, used up or reset, and an optional percentage on the closed notch.
 - **Background tasks (off by default):** see, open and stop the commands Claude left running.
@@ -35,7 +40,7 @@ It works with Claude Code, Codex, Cursor, Gemini CLI, OpenCode and the other age
 
 ## Privacy
 
-No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app. To show project icons, the hook helper looks for an icon file in the project once a day and copies it to the app's folder on your Mac. Turn that off in Settings → Features → Project icons.
+No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app. To show a session's name, the hook helper reads it from the end of Claude's own log of that session. To show project icons, it looks for an icon file in the project once a day and copies it to the app's folder on your Mac. Turn that off in Settings → Features → Project icons.
 
 ## Build it
 

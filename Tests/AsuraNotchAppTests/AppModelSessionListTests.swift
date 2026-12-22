@@ -18,12 +18,14 @@ struct AppModelSessionListTests {
             "appearance.island.v8.notch.sessionGroup",
             "appearance.island.v8.notch.sessionSort",
             "appearance.island.v8.notch.completedStaleThreshold",
+            "appearance.island.v8.notch.idleSessions",
             "appearance.island.v8.topBar.rightSlot",
             "appearance.island.v8.topBar.centerLabel",
             "appearance.island.v8.topBar.stateIndicator",
             "appearance.island.v8.topBar.sessionGroup",
             "appearance.island.v8.topBar.sessionSort",
             "appearance.island.v8.topBar.completedStaleThreshold",
+            "appearance.island.v8.topBar.idleSessions",
             "app.suppressFrontmostNotifications",
             "feature.completionReply.enabled",
             "overlay.sound.muted",
@@ -358,6 +360,42 @@ struct AppModelSessionListTests {
 
         #expect(model.notchSessionSections.map(\.id) == ["state-done"])
         #expect(model.notchSessionSections.first?.sessions.first?.id == "old-done")
+    }
+
+    @Test
+    func finishedSessionsAreInOrderOfTheirLastActivity() {
+        let now = Date()
+        let model = AppModel()
+        var older = listSession(id: "older", phase: .completed, updatedAt: now.addingTimeInterval(-10_800))
+        older.claudeMetadata = ClaudeSessionMetadata(currentTool: "Bash")
+        var newer = listSession(id: "newer", phase: .completed, updatedAt: now.addingTimeInterval(-7_200))
+        older.isProcessAlive = true
+        newer.isProcessAlive = true
+        model.state = SessionState(sessions: [older, newer])
+
+        #expect(model.notchListSessions.map(\.id) == ["newer", "older"])
+    }
+
+    @Test
+    func idleSessionsTakeOneLineOrNone() {
+        let now = Date()
+        let model = AppModel()
+        var done = listSession(id: "done", phase: .completed, updatedAt: now.addingTimeInterval(-60))
+        var idle = listSession(id: "idle", phase: .completed, updatedAt: now.addingTimeInterval(-3_600))
+        done.isProcessAlive = true
+        idle.isProcessAlive = true
+        model.state = SessionState(sessions: [idle, done])
+        model.overlayPlacementDiagnostics = placementDiagnostics(mode: .topBar)
+
+        #expect(model.notchListSessions.map(\.id) == ["done", "idle"])
+        #expect(idle.estimatedNotchRowHeight(at: now, in: model) < done.estimatedNotchRowHeight(at: now, in: model))
+
+        model.updateAppearancePreferences(for: .topBar) { $0.idleSessions = .hidden }
+        // A changed setting measures the real screen again.
+        model.overlayPlacementDiagnostics = placementDiagnostics(mode: .topBar)
+        #expect(model.notchListSessions.map(\.id) == ["done"])
+        #expect(model.surfacedSessions.count == 2) // The header still counts it.
+        #expect(AppModel().appearancePreferences(for: .topBar).idleSessions == .hidden)
     }
 
     @Test

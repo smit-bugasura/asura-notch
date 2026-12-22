@@ -11,34 +11,16 @@ struct FeaturesSettingsPane: View {
             Section {
                 HStack(spacing: 12) {
                     ForEach(NotchPanelWidth.allCases, id: \.self) { width in
-                        let selected = model.asura.panelWidth == width
-                        Button {
+                        WallpaperChoice(
+                            title: lang.t("extras.settings.width.\(width.rawValue)"),
+                            isSelected: model.asura.panelWidth == width
+                        ) {
                             model.asura.panelWidth = width
-                        } label: {
-                            VStack(spacing: 8) {
-                                // A small screen with the notch opened at this width.
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(LinearGradient(
-                                        colors: [Color(red: 0.96, green: 0.55, blue: 0.3), Color(red: 0.55, green: 0.13, blue: 0.2)],
-                                        startPoint: .top, endPoint: .bottom
-                                    ))
-                                    .frame(height: 84)
-                                    .overlay(alignment: .top) {
-                                        UnevenRoundedRectangle(bottomLeadingRadius: 8, bottomTrailingRadius: 8, style: .continuous)
-                                            .fill(.black)
-                                            .frame(width: width.points / 9, height: 46)
-                                    }
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .stroke(selected ? Color.accentColor : .white.opacity(0.1), lineWidth: selected ? 3 : 1)
-                                    )
-                                Text(lang.t("extras.settings.width.\(width.rawValue)"))
-                                    .fontWeight(selected ? .semibold : .regular)
-                            }
-                            .contentShape(Rectangle())
+                        } notch: {
+                            UnevenRoundedRectangle(bottomLeadingRadius: 8, bottomTrailingRadius: 8, style: .continuous)
+                                .fill(.black)
+                                .frame(width: width.points / 9, height: 46)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
                 .padding(.vertical, 4)

@@ -64,6 +64,7 @@ struct NotchAppearancePreferences: Equatable, Sendable {
     var sessionGroup: NotchSessionGroup = .none
     var sessionSort: NotchSessionSort = .attention
     var completedStaleThreshold: NotchCompletedStaleThreshold = .fiveMinutes
+    var idleSessions: NotchIdleSessions = .oneLine
     var background: NotchBackgroundStyle = .graphite
 }
 
@@ -133,6 +134,15 @@ enum NotchSessionGroup: String, CaseIterable, Identifiable, Sendable {
 enum NotchSessionSort: String, CaseIterable, Identifiable, Sendable {
     case attention
     case lastUpdate
+
+    var id: String { rawValue }
+}
+
+/// How the list shows sessions that have been quiet for a while.
+enum NotchIdleSessions: String, CaseIterable, Identifiable, Sendable {
+    case oneLine
+    case twoLines
+    case hidden
 
     var id: String { rawValue }
 }

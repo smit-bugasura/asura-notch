@@ -17,7 +17,7 @@ private struct ContentHeightKey: PreferenceKey {
 }
 
 /// Auto-height container: renders content directly (auto-sizing).
-/// When content exceeds maxHeight, wraps in ScrollView at fixed maxHeight.
+/// When content exceeds maxHeight, it scrolls and dissolves at the bottom.
 struct AutoHeightScrollView<Content: View>: View {
     let maxHeight: CGFloat
     @ViewBuilder let content: () -> Content
@@ -30,6 +30,7 @@ struct AutoHeightScrollView<Content: View>: View {
         // space for measurement.  Without this, a tight parent window can
         // cap the GeometryReader measurement, making long content appear
         // truncated instead of scrollable.
+        let fade: CGFloat = isScrollable ? 24 : 0
         ScrollView(.vertical) {
             content()
                 .background(
@@ -40,21 +41,29 @@ struct AutoHeightScrollView<Content: View>: View {
                 .onPreferenceChange(ContentHeightKey.self) { height in
                     if height > 0 { contentHeight = height }
                 }
+                .padding(.bottom, fade)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(isScrollable ? .automatic : .hidden)
         .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
+        .mask {
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: fade)
+            }
+        }
     }
 }
 
 // MARK: - Row Height Estimation
 
 extension AgentSession {
-    /// Estimated row height matching `NotchSessionRow` layout for viewport sizing.
-    func estimatedNotchRowHeight(at date: Date) -> CGFloat {
-        // `SessionLine` is 52pt high, plus 2pt between rows.
-        var height: CGFloat = 54
-        guard notchPresence(at: date) != .inactive else { return height }
+    /// Row height matching the `NotchSessionRow` layout, plus 2pt between rows.
+    @MainActor
+    func estimatedNotchRowHeight(at date: Date, in model: AppModel) -> CGFloat {
+        let isIdle = isIdleInNotch(at: date, threshold: model.completedStaleThreshold.seconds)
+        var height = (isIdle && model.notchIdleSessions == .oneLine ? SessionLine<EmptyView>.shortHeight : SessionLine<EmptyView>.height) + 2
+        guard !isIdle else { return height }
         if let subagents = claudeMetadata?.activeSubagents, !subagents.isEmpty {
             height += 18
             height += CGFloat(subagents.count) * 18  // each subagent row (spacing 4 + text 14)
@@ -445,6 +454,12 @@ struct NotchPanelView: View {
     ) -> some View {
         let shape = transitionSurfaceShape
         ZStack {
+            // Lifts the open notch off the windows below. Only around it, so Glass stays clear.
+            shape.fill(.black)
+                .shadow(color: .black.opacity(0.42), radius: 16, y: 8)
+                .mask { Surroundings(shape: shape).fill(style: FillStyle(eoFill: true)) }
+                .opacity(usesOpenedVisualState ? 1 : 0)
+
             if model.notchBackgroundStyle == .glass {
                 SmokedGlass()
                     .overlay {
@@ -560,20 +575,17 @@ struct NotchPanelView: View {
         HStack(spacing: Self.headerControlSpacing) {
             headerIconButton(
                 systemName: model.isSoundMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                tint: model.isSoundMuted ? .orange.opacity(0.92) : .white.opacity(0.5)
+                label: model.lang.t("settings.sound.mute"),
+                isOn: model.isSoundMuted
             ) {
                 model.toggleSoundMuted()
             }
 
-            headerIconButton(systemName: "gearshape.fill", tint: .white.opacity(0.5)) {
+            headerIconButton(systemName: "gearshape.fill", label: model.lang.t("island.settings")) {
                 model.showSettings()
             }
 
-            headerIconButton(
-                systemName: "power",
-                tint: .white.opacity(0.5),
-                accessibilityLabel: model.lang.t("island.quit.confirmTitle")
-            ) {
+            headerIconButton(systemName: "power", label: model.lang.t("settings.about.quitApp")) {
                 showingQuitConfirmation = true
             }
         }
@@ -581,19 +593,21 @@ struct NotchPanelView: View {
 
     private func headerIconButton(
         systemName: String,
-        tint: Color,
-        accessibilityLabel: String? = nil,
+        label: String,
+        isOn: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(tint)
+                .foregroundStyle(isOn ? .orange : .white)
                 .frame(width: Self.headerControlButtonSize, height: Self.headerControlButtonSize)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(accessibilityLabel ?? systemName)
+        .buttonStyle(QuietButtonStyle(rest: isOn ? 0.92 : 0.5))
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private var openedContent: some View {
@@ -608,7 +622,7 @@ struct NotchPanelView: View {
                 sessionBootstrapPlaceholder
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
-            } else if model.notchListSessions.isEmpty {
+            } else if model.surfacedSessions.isEmpty {
                 stage(mood: asuraMood, headline: model.lang.t("island.noTerminals"), project: nil) {
                     Text(model.lang.t(model.recentSessions.isEmpty ? "island.startAgent" : "island.recentSessions"))
                         .font(.system(size: 12.5))
@@ -726,18 +740,27 @@ struct NotchPanelView: View {
                     NotchExtrasView(model: model, sideInset: sessionListSideInset)
                         .modifier(Arrival(order: 3, hasArrived: hasArrived))
                         .zIndex(-1) // The glow of the music stays behind everything else.
-                    hairline.modifier(Arrival(order: 3, hasArrived: hasArrived))
+                    if !model.notchListSessions.isEmpty {
+                        hairline.modifier(Arrival(order: 3, hasArrived: hasArrived))
+                    }
 
+                    // Rows dissolve at the edge of the notch, most of all when there are more below.
+                    let fade: CGFloat = model.notchListSessions.count > OverlayPanelController.maxVisibleSessionRows ? 28 : 12
                     ScrollView(.vertical) {
                         sessionRowsContent(referenceDate: referenceDate)
                             .padding(.top, 6)
+                            .padding(.bottom, fade)
                     }
                     .scrollIndicators(.hidden)
                     .scrollBounceBehavior(.basedOnSize)
-
-                    sessionPanelFooter
+                    .mask {
+                        VStack(spacing: 0) {
+                            Rectangle()
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: fade)
+                        }
+                    }
                 }
-                .padding(.vertical, 2)
+                .padding(.top, 2)
             }
         }
     }
@@ -756,7 +779,7 @@ struct NotchPanelView: View {
                             : lang.t("asura.mood.\(mood.rawValue)", session.completionReplyRecipientName),
                         project: model.projectGroupName(for: session)
                     ) {
-                        if let prompt = session.latestUserPromptText ?? session.spotlightHeadlinePromptText {
+                        if let prompt = session.claudeMetadata?.conversationName ?? session.latestUserPromptText ?? session.spotlightHeadlinePromptText {
                             Text(prompt)
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(.white.opacity(0.6))
@@ -800,12 +823,12 @@ struct NotchPanelView: View {
                     } label: {
                         Text(model.lang.t("island.showAll", model.allSessions.count))
                             .font(.system(size: 12))
-                            .foregroundStyle(.white.opacity(0.42))
+                            .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(QuietButtonStyle(rest: 0.42))
                 }
             }
         }
@@ -884,32 +907,17 @@ struct NotchPanelView: View {
         }
     }
 
-    private var sessionPanelFooter: some View {
-        Color.clear
-            .frame(height: 10)
-    }
-
     private func sessionCounts(referenceDate: Date) -> [(title: String, count: Int, tint: Color)] {
-        let sessions = model.notchListSessions
+        let sessions = model.surfacedSessions
         let threshold = model.completedStaleThreshold.seconds
         let completed = sessions.filter { $0.phase == .completed }
-        let idle = completed.filter { isIdleSessionOverviewItem($0, referenceDate: referenceDate, threshold: threshold) }.count
+        let idle = completed.filter { $0.isIdleInNotch(at: referenceDate, threshold: threshold) }.count
         return [
             (lang.t("island.sessionOverview.waiting"), sessions.filter(\.phase.requiresAttention).count, NotchDesignPalette.Status.waitingAggregate),
             (lang.t("island.sessionOverview.running"), sessions.filter { $0.phase == .running }.count, NotchDesignPalette.Status.running),
             (lang.t("island.sessionOverview.done"), completed.count - idle, NotchDesignPalette.Status.completed),
             (lang.t("island.sessionOverview.idle"), idle, NotchDesignPalette.Status.idle),
         ]
-    }
-
-    private func isIdleSessionOverviewItem(
-        _ session: AgentSession,
-        referenceDate: Date,
-        threshold: TimeInterval
-    ) -> Bool {
-        guard session.phase == .completed else { return false }
-        return session.isStaleCompletedForNotch(at: referenceDate, threshold: threshold)
-            || session.notchPresence(at: referenceDate) == .inactive
     }
 
     private func sessionSectionHeader(_ section: NotchSessionSection) -> some View {
@@ -1268,6 +1276,24 @@ private enum NotchSessionRowPresentation {
     case notification
 }
 
+/// Everything around a shape, up to where its shadow ends.
+private struct Surroundings<Inner: Shape>: Shape {
+    var shape: Inner
+
+    var animatableData: Inner.AnimatableData {
+        get { shape.animatableData }
+        set { shape.animatableData = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect.insetBy(
+            dx: -NotchChromeMetrics.openedShadowHorizontalInset, dy: -NotchChromeMetrics.openedShadowBottomInset
+        ))
+        path.addPath(shape.path(in: rect))
+        return path
+    }
+}
+
 private struct NotchSessionRow: View {
     let model: AppModel
     let session: AgentSession
@@ -1299,10 +1325,7 @@ private struct NotchSessionRow: View {
     private var isArmed: Bool { model.shortcuts.armed?.sessionID == session.id }
 
     var body: some View {
-        let isIdle = session.phase == .completed && (
-            session.isStaleCompletedForNotch(at: referenceDate, threshold: completedStaleThreshold)
-                || session.notchPresence(at: referenceDate) == .inactive
-        )
+        let isIdle = session.isIdleInNotch(at: referenceDate, threshold: completedStaleThreshold)
         let tasks = model.extras.tasks(for: session, now: referenceDate)
         // The notification's own header already names the session.
         let showsLine = presentation == .list || !model.asura.showsStage
@@ -1361,6 +1384,7 @@ private struct NotchSessionRow: View {
         if session.isRemote { place += " · SSH" }
         // The agent's name only helps when there is more than one.
         if Set(model.notchListSessions.map(\.tool)).count > 1 { place += " · \(session.completionReplyRecipientName)" }
+        let isShort = isIdle && model.notchIdleSessions == .oneLine
         // A request or an open reply is shown in full right below.
         let detail = showsActionBody || isReplyExpanded ? nil : session.phase == .completed
             ? session.lastAssistantMessageText : session.activityText(in: lang)
@@ -1375,6 +1399,7 @@ private struct NotchSessionRow: View {
             ),
             phase: session.phase,
             isIdle: isIdle,
+            isShort: isShort,
             indicator: stateIndicator,
             isAnimated: isInteractive
         ) {
@@ -1386,10 +1411,19 @@ private struct NotchSessionRow: View {
                     }
                     .foregroundStyle(.white.opacity(0.7))
                 } else {
-                    Text(session.spotlightAgeBadge).foregroundStyle(.white.opacity(0.4)).monospacedDigit()
+                    // How long it has been at work, or else when it last did something.
+                    let start = session.phase == .running ? model.extras.runStarts[session.id] : nil
+                    Text(AgentSession.shortAge(of: start ?? session.updatedAt, at: referenceDate, in: lang))
+                        .foregroundStyle(start == nil ? .white.opacity(0.4) : NotchDesignPalette.Status.running)
+                        .monospacedDigit()
                 }
-                if fullReplyText != nil { replyToggle }
-                if let onDismiss { DismissButton(action: onDismiss) }
+                if fullReplyText != nil { replyToggle(isQuiet: isShort) }
+                if let onDismiss {
+                    Button(action: onDismiss) {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 12)).foregroundStyle(.white)
+                    }
+                    .buttonStyle(QuietButtonStyle(rest: 0.4))
+                }
             }
             .font(.system(size: 12))
         }
@@ -1402,6 +1436,7 @@ private struct NotchSessionRow: View {
                     Text(prompt)
                         .font(.system(size: 12.5))
                         .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(3)
                 }
                 Markdown(text)
                     .markdownTheme(.completionCard)
@@ -1817,14 +1852,15 @@ private struct NotchSessionRow: View {
         onJump()
     }
 
-    private var replyToggle: some View {
+    /// Quiet, the arrow only shows under the pointer; VoiceOver always finds it.
+    private func replyToggle(isQuiet: Bool) -> some View {
         Button {
             guard isInteractive else { return }
             withAnimation(.easeInOut(duration: 0.2)) { onToggleReply?() }
         } label: {
             Image(systemName: "chevron.down")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(isReplyExpanded || isHighlighted ? 0.8 : 0.34))
+                .foregroundStyle(.white.opacity(isReplyExpanded || isHighlighted ? 0.8 : isQuiet ? 0 : 0.34))
                 .rotationEffect(.degrees(isReplyExpanded ? 180 : 0))
                 .frame(width: 24, height: 28)
                 .contentShape(Rectangle())
@@ -2299,6 +2335,7 @@ private struct NotchActionButtonStyle: ButtonStyle {
     var expands = false
 
     @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         let isPrimary = kind == .primary && isEnabled
@@ -2310,9 +2347,11 @@ private struct NotchActionButtonStyle: ButtonStyle {
             .frame(maxWidth: expands ? .infinity : nil)
             .padding(.horizontal, 14)
             .frame(height: 34)
-            .background(.white.opacity(isPrimary ? 1 : 0.1), in: Capsule())
+            .background(.white.opacity(isPrimary ? (isHovered ? 0.86 : 1) : isHovered && isEnabled ? 0.18 : 0.1), in: Capsule())
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.12), value: isHovered)
+            .onHover { isHovered = $0 }
     }
 }
 
@@ -2418,19 +2457,4 @@ extension MarkdownUI.Theme {
                 .padding(.horizontal, 12)
                 .relativeLineSpacing(.em(0.25))
         }
-}
-
-private struct DismissButton: View {
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark.circle.fill")
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(isHovered ? 0.8 : 0.4))
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-    }
 }

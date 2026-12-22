@@ -13,8 +13,7 @@ final class OverlayPanelController {
     private static let openedContentBottomPadding: CGFloat = 0
     /// Must match `NotchPanelView.maxSessionListHeight` — the AutoHeightScrollView cap.
     private static let maxSessionListHeight: CGFloat = 560
-    private static let maxVisibleSessionRows: Int = 6
-    private static let openedRowSpacing: CGFloat = 0
+    static let maxVisibleSessionRows: Int = 10
     // Header 56, its line, the gap above the rows, the footer and the outer padding.
     private static let openedContentVerticalInsets: CGFloat = 78
     private static let notificationMeasuredContentPadding: CGFloat = 8
@@ -504,11 +503,12 @@ final class OverlayPanelController {
 
     private func openedContentHeight(for model: AppModel) -> CGFloat {
         let now = Date.now
-        let visibleSessions = openedVisibleSessions(
-            sessions: model.notchListSessions
-        )
+        let sections = model.notchSessionSections
+        let allSessions = sections.flatMap(\.sessions)
+        let visibleSessions = allSessions.prefix(Self.maxVisibleSessionRows)
 
         if visibleSessions.isEmpty {
+            // Also when the only sessions are idle ones that Settings hides.
             return Self.openedEmptyStateHeight + NotchExtrasView.height(for: model.asura.features)
         }
 
@@ -529,14 +529,14 @@ final class OverlayPanelController {
                 // The Asura stage takes the place of the session's own line.
                 let headerHeight = model.asura.showsStage
                     ? NotchPanelView.asuraStageHeight
-                    : session.estimatedNotchRowHeight(at: now)
+                    : session.estimatedNotchRowHeight(at: now, in: model)
                 return headerHeight + actionableBodyHeight(for: session, model: model) + Self.notificationEstimatedVerticalInsets
             }
             return 300
         }
 
         let rowHeights = visibleSessions.map { session -> CGFloat in
-            let height = session.estimatedNotchRowHeight(at: now)
+            let height = session.estimatedNotchRowHeight(at: now, in: model)
                 + BackgroundTasksView.height(for: model.extras.tasks(for: session, now: now).count)
             // A row that waits for the user always shows its request.
             return session.id == actionableID || session.phase.requiresAttention
@@ -547,9 +547,11 @@ final class OverlayPanelController {
         let replyHeight = visibleSessions.contains { $0.id == model.expandedReplySessionID }
             ? model.expandedReplyHeight
             : 0
-        let rowsHeight = rowHeights.reduce(CGFloat.zero, +) + replyHeight
-        let spacingHeight = CGFloat(max(0, rowHeights.count - 1)) * Self.openedRowSpacing
-        let listHeight = rowsHeight + spacingHeight
+        // Half of the next row peeks out, so you see that there is more.
+        let peek: CGFloat = allSessions.count > visibleSessions.count ? 18 : 0
+        // Every group has a title above its rows.
+        let titles: CGFloat = model.notchSessionGroup == .none ? 0 : 24 * CGFloat(sections.count)
+        let listHeight = rowHeights.reduce(CGFloat.zero, +) + replyHeight + titles + peek
         // Cap to match AutoHeightScrollView's maxHeight in NotchPanelView.
         // The extras take their room from the list's cap, so a full panel still fits the screen.
         let extrasHeight = NotchExtrasView.height(for: model.asura.features)
@@ -647,10 +649,6 @@ final class OverlayPanelController {
         estimated += CGFloat(max(0, questions.count - 1)) * 8
 
         return min(Self.questionCardMaxHeight, max(Self.questionCardBaseHeight, estimated))
-    }
-
-    private func openedVisibleSessions(sessions: [AgentSession]) -> [AgentSession] {
-        Array(sessions.prefix(Self.maxVisibleSessionRows))
     }
 
     // MARK: - Stray clicks on a closed island
