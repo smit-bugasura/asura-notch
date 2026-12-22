@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 @testable import AsuraNotchApp
+import AsuraNotchCore
 
 struct OverlayPanelControllerTests {
     @Test
@@ -202,5 +203,36 @@ struct OverlayPanelControllerTests {
         // Non-notch screen: safeAreaInsets.top == 0, fall back to topStatusBarHeight.
         let height = NSScreen.computeNotchClosedHeight(safeAreaInsetsTop: 0, topStatusBarHeight: 24)
         #expect(height == 24)
+    }
+
+    /// A pop-up opens at its final height. Too short, and its buttons were cut off.
+    @Test
+    @MainActor
+    func cardIsMeasuredInFullBeforeItOpens() {
+        func height(command: String, others: Int) -> CGFloat {
+            let model = AppModel()
+            var sessions = [AgentSession(
+                id: "a", title: "Claude · api", tool: .claudeCode, attachmentState: .attached, phase: .waitingForApproval,
+                summary: "", updatedAt: .now,
+                permissionRequest: PermissionRequest(title: "Bash", summary: command, affectedPath: "", toolName: "Bash")
+            )]
+            for index in 0..<others {
+                sessions.append(AgentSession(
+                    id: "\(index)", title: "Claude · web", tool: .claudeCode, attachmentState: .attached, phase: .running,
+                    summary: "", updatedAt: .now
+                ))
+            }
+            for index in sessions.indices { sessions[index].isProcessAlive = true }
+            model.state = SessionState(sessions: sessions)
+            model.notchSurface = .sessionList(actionableSessionID: "a")
+            model.notchOpenReason = .notification
+            return NotchPanelView.cardHeight(model: model, width: 620)
+        }
+
+        let short = height(command: "npm test", others: 0)
+        #expect(short > 150)
+        // Four more lines, then the "Show all" button.
+        #expect(height(command: "a\nb\nc\nd\ne", others: 0) >= short + 4 * 13)
+        #expect(height(command: "npm test", others: 1) >= short + 20)
     }
 }

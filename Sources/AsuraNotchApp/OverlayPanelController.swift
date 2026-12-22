@@ -8,7 +8,6 @@ private let overlayLog = Logger(subsystem: "app.asuranotch", category: "overlay"
 
 @MainActor
 final class OverlayPanelController {
-    private static let preferredNotificationPanelWidth: CGFloat = 620
     private static let openedContentWidthPadding: CGFloat = 0
     private static let openedContentBottomPadding: CGFloat = 0
     /// Must match `NotchPanelView.maxSessionListHeight` — the AutoHeightScrollView cap.
@@ -17,10 +16,7 @@ final class OverlayPanelController {
     // Header 56, its line, the gap above the rows, the footer and the outer padding.
     private static let openedContentVerticalInsets: CGFloat = 78
     private static let notificationMeasuredContentPadding: CGFloat = 8
-    private static let notificationEstimatedVerticalInsets: CGFloat = 36
     private static let openedEmptyStateHeight: CGFloat = 108
-    private static let questionCardBaseHeight: CGFloat = 110
-    private static let questionCardMaxHeight: CGFloat = 420
 
     private var panel: NotchPanel?
     private var eventMonitors = NotchEventMonitors()
@@ -478,7 +474,7 @@ final class OverlayPanelController {
         }
 
         let panelWidth = openedPanelWidth(for: screen, preferred: model.asura.panelWidth)
-        let contentHeight = openedContentHeight(for: model)
+        let contentHeight = openedContentHeight(for: model, width: panelWidth)
         // Use at least the empty-state height so the window doesn't shrink
         // when sessions come and go while opened.
         let height = screen.notchSize.height + max(contentHeight, Self.openedEmptyStateHeight) + Self.openedContentBottomPadding + insets.bottom
@@ -507,7 +503,7 @@ final class OverlayPanelController {
         )
     }
 
-    private func openedContentHeight(for model: AppModel) -> CGFloat {
+    private func openedContentHeight(for model: AppModel, width: CGFloat) -> CGFloat {
         let now = Date.now
         let sections = model.notchSessionSections
         let allSessions = sections.flatMap(\.sessions)
@@ -522,32 +518,21 @@ final class OverlayPanelController {
         let isNotificationMode = model.notchOpenReason == .notification && actionableID != nil
 
         if isNotificationMode {
-            // Use SwiftUI-measured height when available (accurate after first render).
-            if model.measuredNotificationContentHeight > 0 {
-                return model.measuredNotificationContentHeight + Self.notificationMeasuredContentPadding
-            }
-            // First render: estimate from the actionable session's content so the
-            // initial window is close to the final size. This avoids a large blank
-            // panel flash (the previous 500pt fallback) and reduces the chance of
-            // a measurement→reposition cycle.
-            if let actionableID,
-               let session = model.state.session(id: actionableID) {
-                // The Asura stage takes the place of the session's own line.
-                let headerHeight = model.asura.showsStage
-                    ? NotchPanelView.asuraStageHeight
-                    : session.estimatedNotchRowHeight(at: now, in: model)
-                return headerHeight + actionableBodyHeight(for: session, model: model) + Self.notificationEstimatedVerticalInsets
-            }
-            return 300
+            // Before its first render the card is measured off screen. A guess that is
+            // too short cuts the buttons off, and the notch jumps when it is corrected.
+            let height = model.measuredNotificationContentHeight > 0
+                ? model.measuredNotificationContentHeight
+                : NotchPanelView.cardHeight(model: model, width: width)
+            return height + Self.notificationMeasuredContentPadding
         }
 
         let rowHeights = visibleSessions.map { session -> CGFloat in
-            let height = session.estimatedNotchRowHeight(at: now, in: model)
-                + BackgroundTasksView.height(for: model.extras.tasks(for: session, now: now).count)
             // A row that waits for the user always shows its request.
-            return session.id == actionableID || session.phase.requiresAttention
-                ? height + actionableBodyHeight(for: session, model: model)
-                : height
+            if session.id == actionableID || session.phase.requiresAttention {
+                return NotchPanelView.rowHeight(for: session, model: model, width: width)
+            }
+            return session.estimatedNotchRowHeight(at: now, in: model)
+                + BackgroundTasksView.height(for: model.extras.tasks(for: session, now: now).count)
         }
 
         let replyHeight = visibleSessions.contains { $0.id == model.expandedReplySessionID }
@@ -566,95 +551,8 @@ final class OverlayPanelController {
         let stageHeight = model.asura.showsStage
             ? NotchPanelView.asuraStageHeight - NotchPanelView.sessionHeaderHeight
             : 0
-        return cappedListHeight + Self.openedContentVerticalInsets + stageHeight + extrasHeight
-    }
-
-    /// Additional height for the actionable session's inline action area.
-    private func actionableBodyHeight(for session: AgentSession, model: AppModel) -> CGFloat {
-        switch session.phase {
-        case .waitingForApproval:
-            if let plan = session.permissionRequest?.plan, model.asura.features.contains(.plans) {
-                let textHeight = (plan as NSString).boundingRect(
-                    with: NSSize(width: Self.preferredNotificationPanelWidth - 96, height: .greatestFiniteMagnitude),
-                    options: [.usesLineFragmentOrigin, .usesFontLeading],
-                    attributes: [.font: NSFont.systemFont(ofSize: 13.5, weight: .medium)]
-                ).height
-                // The text, the feedback field, the buttons and the gaps between them.
-                return min(340, ceil(textHeight)) + 108
-            }
-            if let change = session.permissionRequest?.change, model.asura.features.contains(.diff) {
-                return 98 + min(248, CGFloat(change.lines.count) * 18 + 8)
-            }
-            return 118
-        case .waitingForAnswer:
-            return questionCardHeight(for: session.questionPrompt)
-        case .completed:
-            return completionBodyHeight(for: session, model: model)
-        case .running:
-            return 0
-        }
-    }
-
-    /// Height of the inline completion expansion area (not the old full-card height).
-    private func completionBodyHeight(for session: AgentSession, model: AppModel) -> CGFloat {
-        let bottomGap: CGFloat = 12
-
-        let text = (session.completionAssistantMessageText ?? session.summary)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !text.isEmpty else {
-            return bottomGap
-        }
-
-        let availableWidth = Self.preferredNotificationPanelWidth - 96
-        let font = NSFont.systemFont(ofSize: 13.5, weight: .medium)
-        let textSize = (text as NSString).boundingRect(
-            with: NSSize(width: availableWidth, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: font]
-        )
-        let markdownHeight = min(260, ceil(textSize.height) + 20)
-        // Reply input: divider (1) + input bar padding+content (~52)
-        let replyInputHeight: CGFloat = TerminalTextSender.canReply(to: session, enabled: model.completionReplyEnabled) ? 53 : 0
-        return bottomGap + markdownHeight + replyInputHeight
-    }
-
-    /// Estimates the question card height based on prompt content (question count,
-    /// option count per question, and whether the prompt title is shown).
-    private func questionCardHeight(for prompt: QuestionPrompt?) -> CGFloat {
-        guard let prompt else {
-            return Self.questionCardBaseHeight
-        }
-
-        let questions = prompt.questions.isEmpty && !prompt.options.isEmpty
-            ? [
-                QuestionPromptItem(
-                    question: prompt.title,
-                    header: "",
-                    options: prompt.options.map { QuestionOption(label: $0) }
-                ),
-            ]
-            : prompt.questions
-
-        guard !questions.isEmpty else {
-            return Self.questionCardBaseHeight
-        }
-
-        // Answer field, submit button and the gaps around them.
-        var estimated: CGFloat = 104
-        if questions.count > 1 || prompt.title != questions.first?.question {
-            estimated += 29 // the prompt's own title
-        }
-        for question in questions {
-            if questions.count > 1 {
-                estimated += 24 // header
-            }
-            let options = question.options.map { $0.description.isEmpty ? CGFloat(36) : 53 }
-            estimated += 27 + options.reduce(0, +) - 4
-        }
-        estimated += CGFloat(max(0, questions.count - 1)) * 8
-
-        return min(Self.questionCardMaxHeight, max(Self.questionCardBaseHeight, estimated))
+        let hooksHintHeight: CGFloat = model.hasAnyInstalledAgent ? 0 : 39
+        return cappedListHeight + Self.openedContentVerticalInsets + stageHeight + extrasHeight + hooksHintHeight
     }
 
     // MARK: - Stray clicks on a closed island
