@@ -44,6 +44,8 @@ mkdir -p "$bundle_dir/Contents/MacOS" "$bundle_dir/Contents/Helpers" "$bundle_di
 cp "$app_binary" "$bundle_dir/Contents/MacOS/AsuraNotchApp"
 cp "$hooks_binary" "$bundle_dir/Contents/Helpers/AsuraNotchHooks"
 cp "$setup_binary" "$bundle_dir/Contents/Helpers/AsuraNotchSetup"
+# Debug entries hold this Mac's folder paths, and so the user name.
+strip -S "$bundle_dir/Contents/MacOS/AsuraNotchApp" "$bundle_dir/Contents/Helpers/AsuraNotchHooks" "$bundle_dir/Contents/Helpers/AsuraNotchSetup"
 cp "$brand_icon" "$bundle_dir/Contents/Resources/AsuraNotch.icns"
 
 # Copy SPM resource bundle into Contents/Resources/ so the .app root stays
