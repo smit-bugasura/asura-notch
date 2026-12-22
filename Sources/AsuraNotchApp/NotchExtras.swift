@@ -7,7 +7,7 @@ import SwiftUI
 /// Optional features the user can switch on in Settings.
 enum NotchFeature: String, CaseIterable, Codable {
     case todo, music, meeting, focus, usage, recap, outfits, icons
-    case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones, shelf
+    case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones, shelf, clipboard
 
     /// Shown as their own group in Settings.
     static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .restart]
@@ -35,6 +35,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .battery: .green
         case .headphones: .blue
         case .shelf: .cyan
+        case .clipboard: .indigo
         }
     }
 
@@ -57,6 +58,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .battery: "battery.100percent.bolt"
         case .headphones: "headphones"
         case .shelf: "tray.full.fill"
+        case .clipboard: "doc.on.clipboard"
         }
     }
 }
@@ -130,6 +132,7 @@ final class NotchExtras {
     /// Limit alerts waiting to be shown, first one first.
     var alerts: [UsageAlert] = []
     let shelf = FileShelf()
+    let clipboard = ClipboardHistory()
     var quickNotice: QuickNotice?
     @ObservationIgnored private var batteryWatch: BatteryWatch?
     @ObservationIgnored private var headphoneWatch: HeadphoneWatch?
@@ -250,6 +253,7 @@ final class NotchExtras {
         } else {
             shelf.stopWatching()
         }
+        if features.contains(.clipboard) { clipboard.start() } else { clipboard.stop() }
         if features.contains(.headphones), headphoneWatch == nil {
             headphoneWatch = HeadphoneWatch { [weak self] name in
                 guard let self, self.features.contains(.headphones), let lang = self.model?.lang else { return }
@@ -273,6 +277,7 @@ final class NotchExtras {
     func panelOpened() {
         todos.removeAll(where: \.isDone)
         shelf.refresh()
+        if features.contains(.clipboard) { clipboard.check() }
         refreshTodos()
         refreshMeeting()
         if nowPlaying == nil { readCurrentTrack() }

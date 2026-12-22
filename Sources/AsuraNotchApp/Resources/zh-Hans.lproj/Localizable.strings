@@ -419,3 +419,9 @@
 "shelf.remove" = "移除";
 "shelf.open" = "打开";
 "shelf.reveal" = "在访达中显示";
+
+/* Clipboard history */
+"extras.feature.clipboard" = "剪贴板历史";
+"extras.feature.clipboard.note" = "最近复制的 10 段文字。不记录密码管理器中的密码，也不写入磁盘。";
+"clipboard.allow" = "在系统设置中允许 Asura Notch 粘贴";
+"clipboard.clear" = "清空列表";

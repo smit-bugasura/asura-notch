@@ -419,3 +419,9 @@
 "shelf.remove" = "Remove";
 "shelf.open" = "Open";
 "shelf.reveal" = "Show in Finder";
+
+/* Clipboard history */
+"extras.feature.clipboard" = "Clipboard history";
+"extras.feature.clipboard.note" = "The last 10 texts you copied. Never passwords from a password manager, never saved to disk.";
+"clipboard.allow" = "Allow pasting for Asura Notch in System Settings";
+"clipboard.clear" = "Clear the list";
