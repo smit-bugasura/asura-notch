@@ -282,12 +282,14 @@ struct AboutSettingsPane: View {
             }
 
             VStack(spacing: 6) {
-                Link(lang.t("settings.about.source"), destination: URL(string: "https://github.com/smit-bugasura/asura-notch")!)
-                Text(lang.t("settings.about.credit"))
+                Text(lang.t("settings.about.source"))
+                    .foregroundStyle(.secondary)
+                Link("github.com/smit-bugasura/asura-notch", destination: URL(string: "https://github.com/smit-bugasura/asura-notch")!)
+                // Markdown: "Open Island" links to the original project.
+                Text(LocalizedStringKey(lang.t("settings.about.credit")))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Link("github.com/Octane0411/open-vibe-island", destination: URL(string: "https://github.com/Octane0411/open-vibe-island")!)
-                    .font(.caption)
+                    .padding(.top, 10)
             }
             .padding(.top, 22)
 

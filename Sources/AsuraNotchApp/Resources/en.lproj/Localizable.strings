@@ -144,7 +144,7 @@
 
 /* Settings - About */
 "settings.about.version" = "Version %@";
-"settings.about.credit" = "Based on Open Island by Octane0411 and contributors, with changes. GPL v3.";
+"settings.about.credit" = "Based on [Open Island](https://github.com/Octane0411/open-vibe-island) by Octane0411 and contributors, with changes. GPL v3.";
 "settings.about.source" = "Source code and new versions";
 "settings.about.quitApp" = "Quit Asura Notch";
 "island.settings" = "Settings";

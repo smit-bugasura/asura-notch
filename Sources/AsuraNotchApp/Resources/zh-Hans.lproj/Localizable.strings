@@ -144,7 +144,7 @@
 
 /* Settings - About */
 "settings.about.version" = "版本 %@";
-"settings.about.credit" = "基于 Octane0411 及贡献者的 Open Island 修改而来，采用 GPL v3 许可。";
+"settings.about.credit" = "基于 Octane0411 及贡献者的 [Open Island](https://github.com/Octane0411/open-vibe-island) 修改而来，采用 GPL v3 许可。";
 "settings.about.source" = "源代码和新版本";
 "settings.about.quitApp" = "退出 Asura Notch";
 "island.settings" = "设置";
