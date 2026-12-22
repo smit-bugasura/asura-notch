@@ -7,7 +7,7 @@ import SwiftUI
 /// Optional features the user can switch on in Settings.
 enum NotchFeature: String, CaseIterable, Codable {
     case todo, music, meeting, focus, usage, recap, outfits, icons
-    case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones
+    case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones, shelf
 
     /// Shown as their own group in Settings.
     static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .restart]
@@ -34,6 +34,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .tasks: .brown
         case .battery: .green
         case .headphones: .blue
+        case .shelf: .cyan
         }
     }
 
@@ -55,6 +56,7 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .tasks: "server.rack"
         case .battery: "battery.100percent.bolt"
         case .headphones: "headphones"
+        case .shelf: "tray.full.fill"
         }
     }
 }
@@ -127,6 +129,7 @@ final class NotchExtras {
     var recap = DailyRecap(day: .now)
     /// Limit alerts waiting to be shown, first one first.
     var alerts: [UsageAlert] = []
+    let shelf = FileShelf()
     var quickNotice: QuickNotice?
     @ObservationIgnored private var batteryWatch: BatteryWatch?
     @ObservationIgnored private var headphoneWatch: HeadphoneWatch?
@@ -232,6 +235,21 @@ final class NotchExtras {
                 }
             }
         }
+        if features.contains(.shelf) {
+            shelf.refresh()
+            shelf.watchDrags { [weak self] point in
+                guard let model = self?.model, model.overlay.overlayPanelController.isPointNearNotch(point) else { return false }
+                // Read by the panel's size, so it has to be up to date before the notch opens.
+                Task { @MainActor in
+                    if model.notchStatus == .opened { model.refreshOverlayPlacement() } else { model.notchOpen(reason: .hover) }
+                }
+                return true
+            } onEnd: { [weak self] in
+                self?.model?.refreshOverlayPlacement()
+            }
+        } else {
+            shelf.stopWatching()
+        }
         if features.contains(.headphones), headphoneWatch == nil {
             headphoneWatch = HeadphoneWatch { [weak self] name in
                 guard let self, self.features.contains(.headphones), let lang = self.model?.lang else { return }
@@ -254,6 +272,7 @@ final class NotchExtras {
 
     func panelOpened() {
         todos.removeAll(where: \.isDone)
+        shelf.refresh()
         refreshTodos()
         refreshMeeting()
         if nowPlaying == nil { readCurrentTrack() }

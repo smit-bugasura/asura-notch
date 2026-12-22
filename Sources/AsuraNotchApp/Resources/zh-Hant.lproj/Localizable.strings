@@ -409,3 +409,12 @@
 "notice.headphones.connected" = "已連接";
 "extras.settings.swipe" = "輕掃切換歌曲";
 "extras.settings.swipe.note" = "在音樂區域用雙指向左輕掃播放下一首，向右輕掃播放上一首。";
+
+/* File shelf */
+"extras.feature.shelf" = "檔案架";
+"extras.feature.shelf.note" = "把檔案拖到瀏海暫存，需要時再拖出來。";
+"shelf.drop" = "將檔案拖放到這裡";
+"shelf.clear" = "清空檔案架";
+"shelf.remove" = "移除";
+"shelf.open" = "打開";
+"shelf.reveal" = "在 Finder 中顯示";

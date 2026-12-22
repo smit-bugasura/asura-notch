@@ -410,3 +410,12 @@
 "notice.headphones.connected" = "已连接";
 "extras.settings.swipe" = "轻扫切换歌曲";
 "extras.settings.swipe.note" = "在音乐区域用双指向左轻扫播放下一首，向右轻扫播放上一首。";
+
+/* File shelf */
+"extras.feature.shelf" = "文件架";
+"extras.feature.shelf.note" = "把文件拖到刘海暂存，需要时再拖出来。";
+"shelf.drop" = "将文件拖放到这里";
+"shelf.clear" = "清空文件架";
+"shelf.remove" = "移除";
+"shelf.open" = "打开";
+"shelf.reveal" = "在访达中显示";

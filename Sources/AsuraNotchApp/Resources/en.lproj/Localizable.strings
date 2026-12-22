@@ -410,3 +410,12 @@
 "notice.headphones.connected" = "Connected";
 "extras.settings.swipe" = "Swipe to skip songs";
 "extras.settings.swipe.note" = "Two fingers left over the music for the next song, right for the previous one.";
+
+/* File shelf */
+"extras.feature.shelf" = "File shelf";
+"extras.feature.shelf.note" = "Drag files onto the notch to park them, then drag them out wherever you need them.";
+"shelf.drop" = "Drop files here";
+"shelf.clear" = "Empty the shelf";
+"shelf.remove" = "Remove";
+"shelf.open" = "Open";
+"shelf.reveal" = "Show in Finder";
