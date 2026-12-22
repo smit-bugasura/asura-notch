@@ -848,7 +848,7 @@ public final class BridgeServer: @unchecked Sendable {
             }
 
         case .postToolUse:
-            clearStaleClaudeInteractionIfNeeded(for: payload.sessionID)
+            clearClaudeInteraction(settledBy: payload)
             ensureClaudeSessionExists(for: payload)
             synchronizeClaudeJumpTarget(for: payload)
             synchronizeClaudeMetadata(for: payload)
@@ -895,7 +895,7 @@ public final class BridgeServer: @unchecked Sendable {
             send(.response(.acknowledged), to: clientID)
 
         case .postToolUseFailure:
-            clearStaleClaudeInteractionIfNeeded(for: payload.sessionID)
+            clearClaudeInteraction(settledBy: payload)
             ensureClaudeSessionExists(for: payload)
             synchronizeClaudeJumpTarget(for: payload)
             synchronizeClaudeMetadata(for: payload)
@@ -914,16 +914,18 @@ public final class BridgeServer: @unchecked Sendable {
             send(.response(.acknowledged), to: clientID)
 
         case .permissionDenied:
-            clearStaleClaudeInteractionIfNeeded(for: payload.sessionID)
+            clearClaudeInteraction(settledBy: payload)
             ensureClaudeSessionExists(for: payload)
             synchronizeClaudeJumpTarget(for: payload)
             synchronizeClaudeMetadata(for: payload)
 
             emit(
-                .sessionCompleted(
-                    SessionCompleted(
+                // Auto mode turned one tool down. Claude carries on; `Stop` ends the turn.
+                .activityUpdated(
+                    SessionActivityUpdated(
                         sessionID: payload.sessionID,
                         summary: payload.error ?? "\(payload.resolvedAgentTool.displayName) permission was denied.",
+                        phase: .running,
                         timestamp: .now
                     )
                 )
@@ -3102,6 +3104,24 @@ public final class BridgeServer: @unchecked Sendable {
             .response(.openCodeHookDirective(.answer(text: answerText))),
             to: pendingInteraction.clientID
         )
+    }
+
+    /// Parallel tools and subagents report under the same session, so a finished tool only
+    /// settles the request that asked for it. A request answered elsewhere in another way
+    /// goes when Claude ends its hook.
+    private func clearClaudeInteraction(settledBy payload: ClaudeHookPayload) {
+        let asked: ClaudeHookPayload
+        switch pendingClaudeInteractions[payload.sessionID]?.kind {
+        case let .permission(request): asked = request
+        case let .question(request, _): asked = request
+        case nil: return
+        }
+        if let askedID = claudeToolUseID(for: asked), let finishedID = payload.toolUseID {
+            guard askedID == finishedID else { return }
+        } else {
+            guard asked.permissionCorrelationKey == payload.permissionCorrelationKey else { return }
+        }
+        clearStaleClaudeInteractionIfNeeded(for: payload.sessionID)
     }
 
     private func clearStaleClaudeInteractionIfNeeded(for sessionID: String) {
