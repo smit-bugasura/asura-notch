@@ -12,7 +12,7 @@ A modified version of [Open Island](https://github.com/Octane0411/open-vibe-isla
 
 You need a Mac with Apple silicon (M1 or later) and macOS 14 or later. A notch is not required.
 
-1. Download **Asura Notch.dmg** from the [latest release](https://github.com/smit-bugasura/asura-notch/releases/latest).
+1. Download **Asura-Notch.dmg** from the [latest release](https://github.com/smit-bugasura/asura-notch/releases/latest).
 2. Open it and drag Asura Notch into Applications.
 3. Open Asura Notch. The first time, macOS will say it can't check the app, because it isn't signed with a paid Apple Developer account. Click **Done**.
 4. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once per version.
