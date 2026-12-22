@@ -8,6 +8,17 @@ A modified version of [Open Island](https://github.com/Octane0411/open-vibe-isla
 
 <p align="center"><img src="docs/images/asura-notch-open.png" alt="The open notch with Asura, a focus timer, to-dos, music and three sessions" width="720"></p>
 
+## Install
+
+You need a Mac with Apple silicon (M1 or later) and macOS 14 or later. A notch is not required.
+
+1. Download **Asura Notch.dmg** from the [latest release](https://github.com/smit-bugasura/asura-notch/releases/latest).
+2. Open it and drag Asura Notch into Applications.
+3. Open Asura Notch. The first time, macOS will say it can't check the app, because it isn't signed with a paid Apple Developer account. Click **Done**.
+4. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once per version.
+
+Then open Settings → Setup and turn on the coding agents you use. Asura Notch adds its hooks to that agent's settings file, and you can remove them on the same page.
+
 ## What it does
 
 - **Sessions:** see which are running, waiting or done, with the full reply.
@@ -33,13 +44,11 @@ swift test
 zsh scripts/package-app.sh
 ```
 
-The app and a zip are saved in `output/package/`. Move the app to Applications, open it, then connect your agents from its settings.
-
-The build is not signed with an Apple Developer account, so other Macs will warn or block it the first time it is opened.
+The app, a zip and a DMG are saved in `output/package/`.
 
 ## Coming from Open Island
 
-Quit and remove Open Island first. Both apps use the same hooks and connection, so don't run them together. Asura Notch keeps the internal `OpenIsland` names so existing hooks keep working.
+Quit and remove Open Island first, so the two don't both answer the same agents. When Asura Notch starts, it moves Claude Code and Codex hooks and the Claude status line over by itself. For other agents, open Settings → Setup and install them again.
 
 ## Credits and licence
 

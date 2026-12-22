@@ -15,8 +15,10 @@ Asura Notch is not made or endorsed by the Open Island project.
 
 The Asura character and pictures belong to Bugasura and are **not** covered by the GPL:
 
-- `Sources/OpenIslandApp/Resources/Asura/`
+- `Sources/AsuraNotchApp/Resources/Asura/`
 - `Assets/Brand/AsuraNotch.icns` and `Assets/Brand/asura-notch-icon.png`
+- `config/packaging/dmg/background.tiff`
 - the Asura pictures shown in `docs/images/asura-notch-*.png`
 
-**Before this repository or the app is shared publicly, get Bugasura's permission and write its terms here.**
+All rights in the artwork stay with Bugasura. Do not copy, change or reuse it without Bugasura's permission.
+If you publish your own version of this app, replace the artwork first.

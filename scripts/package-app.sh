@@ -8,48 +8,48 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-app_name="${OPEN_ISLAND_APP_NAME:-Asura Notch}"
-bundle_identifier="${OPEN_ISLAND_BUNDLE_ID:-app.asuranotch.AsuraNotch}"
-version="${OPEN_ISLAND_VERSION:-1.0.0}"
-build_number="${OPEN_ISLAND_BUILD_NUMBER:-$(git -C "$repo_root" rev-list --count HEAD 2>/dev/null || echo 1)}"
-package_root="${OPEN_ISLAND_PACKAGE_ROOT:-$repo_root/output/package}"
-bundle_dir="${OPEN_ISLAND_BUNDLE_DIR:-$package_root/$app_name.app}"
-zip_path="${OPEN_ISLAND_ZIP_PATH:-$package_root/$app_name.zip}"
-dmg_path="${OPEN_ISLAND_DMG_PATH:-$package_root/$app_name.dmg}"
-signing_identity="${OPEN_ISLAND_SIGN_IDENTITY:-}"
-notary_profile="${OPEN_ISLAND_NOTARY_PROFILE:-}"
+app_name="${ASURA_NOTCH_APP_NAME:-Asura Notch}"
+bundle_identifier="${ASURA_NOTCH_BUNDLE_ID:-app.asuranotch.AsuraNotch}"
+version="${ASURA_NOTCH_VERSION:-1.0.0}"
+build_number="${ASURA_NOTCH_BUILD_NUMBER:-$(git -C "$repo_root" rev-list --count HEAD 2>/dev/null || echo 1)}"
+package_root="${ASURA_NOTCH_PACKAGE_ROOT:-$repo_root/output/package}"
+bundle_dir="${ASURA_NOTCH_BUNDLE_DIR:-$package_root/$app_name.app}"
+zip_path="${ASURA_NOTCH_ZIP_PATH:-$package_root/$app_name.zip}"
+dmg_path="${ASURA_NOTCH_DMG_PATH:-$package_root/$app_name.dmg}"
+signing_identity="${ASURA_NOTCH_SIGN_IDENTITY:-}"
+notary_profile="${ASURA_NOTCH_NOTARY_PROFILE:-}"
 
-entitlements_path="$repo_root/config/packaging/OpenIslandApp.entitlements"
+entitlements_path="$repo_root/config/packaging/AsuraNotchApp.entitlements"
 
 cd "$repo_root"
 
 arch_flags=()
-if [[ "${OPEN_ISLAND_UNIVERSAL:-false}" == "true" ]]; then
+if [[ "${ASURA_NOTCH_UNIVERSAL:-false}" == "true" ]]; then
     arch_flags=(--arch arm64 --arch x86_64)
 fi
 
-swift build -c release "${arch_flags[@]}" --product OpenIslandApp
-swift build -c release "${arch_flags[@]}" --product OpenIslandHooks
-swift build -c release "${arch_flags[@]}" --product OpenIslandSetup
+swift build -c release "${arch_flags[@]}" --product AsuraNotchApp
+swift build -c release "${arch_flags[@]}" --product AsuraNotchHooks
+swift build -c release "${arch_flags[@]}" --product AsuraNotchSetup
 
 build_bin_dir="$(swift build -c release "${arch_flags[@]}" --show-bin-path)"
-app_binary="$build_bin_dir/OpenIslandApp"
-hooks_binary="$build_bin_dir/OpenIslandHooks"
-setup_binary="$build_bin_dir/OpenIslandSetup"
+app_binary="$build_bin_dir/AsuraNotchApp"
+hooks_binary="$build_bin_dir/AsuraNotchHooks"
+setup_binary="$build_bin_dir/AsuraNotchSetup"
 brand_icon="$repo_root/Assets/Brand/AsuraNotch.icns"
 
 rm -rf "$bundle_dir" "$zip_path" "$dmg_path"
 mkdir -p "$bundle_dir/Contents/MacOS" "$bundle_dir/Contents/Helpers" "$bundle_dir/Contents/Resources"
 
-cp "$app_binary" "$bundle_dir/Contents/MacOS/OpenIslandApp"
-cp "$hooks_binary" "$bundle_dir/Contents/Helpers/OpenIslandHooks"
-cp "$setup_binary" "$bundle_dir/Contents/Helpers/OpenIslandSetup"
+cp "$app_binary" "$bundle_dir/Contents/MacOS/AsuraNotchApp"
+cp "$hooks_binary" "$bundle_dir/Contents/Helpers/AsuraNotchHooks"
+cp "$setup_binary" "$bundle_dir/Contents/Helpers/AsuraNotchSetup"
 cp "$brand_icon" "$bundle_dir/Contents/Resources/AsuraNotch.icns"
 
 # Copy SPM resource bundle into Contents/Resources/ so the .app root stays
 # clean for code signing (no unsealed contents). Our custom
 # resource_bundle_accessor.swift searches Bundle.main.resourceURL first.
-spm_resource_bundle="$build_bin_dir/OpenIsland_OpenIslandApp.bundle"
+spm_resource_bundle="$build_bin_dir/AsuraNotch_AsuraNotchApp.bundle"
 if [[ -d "$spm_resource_bundle" ]]; then
     cp -R "$spm_resource_bundle" "$bundle_dir/Contents/Resources/"
 else
@@ -57,9 +57,9 @@ else
 fi
 
 chmod +x \
-    "$bundle_dir/Contents/MacOS/OpenIslandApp" \
-    "$bundle_dir/Contents/Helpers/OpenIslandHooks" \
-    "$bundle_dir/Contents/Helpers/OpenIslandSetup"
+    "$bundle_dir/Contents/MacOS/AsuraNotchApp" \
+    "$bundle_dir/Contents/Helpers/AsuraNotchHooks" \
+    "$bundle_dir/Contents/Helpers/AsuraNotchSetup"
 
 cat > "$bundle_dir/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -71,7 +71,7 @@ cat > "$bundle_dir/Contents/Info.plist" <<EOF
     <key>CFBundleDisplayName</key>
     <string>$app_name</string>
     <key>CFBundleExecutable</key>
-    <string>OpenIslandApp</string>
+    <string>AsuraNotchApp</string>
     <key>CFBundleIconFile</key>
     <string>AsuraNotch</string>
     <key>CFBundleIdentifier</key>
@@ -107,11 +107,11 @@ plutil -lint "$bundle_dir/Contents/Info.plist" >/dev/null
 # --- Verify bundle structure matches what the app expects at runtime ---
 verify_errors=0
 for required in \
-    "Contents/MacOS/OpenIslandApp" \
-    "Contents/Helpers/OpenIslandHooks" \
-    "Contents/Helpers/OpenIslandSetup" \
+    "Contents/MacOS/AsuraNotchApp" \
+    "Contents/Helpers/AsuraNotchHooks" \
+    "Contents/Helpers/AsuraNotchSetup" \
     "Contents/Resources/AsuraNotch.icns" \
-    "Contents/Resources/OpenIsland_OpenIslandApp.bundle" \
+    "Contents/Resources/AsuraNotch_AsuraNotchApp.bundle" \
 ; do
     if [[ ! -e "$bundle_dir/$required" ]]; then
         echo "ERROR: missing required file: $required" >&2
@@ -132,10 +132,12 @@ smoke_dir="$(mktemp -d)/smoke-test"
 mkdir -p "$smoke_dir"
 cp -R "$bundle_dir" "$smoke_dir/"
 smoke_app="$smoke_dir/$(basename "$bundle_dir")"
-smoke_binary="$smoke_app/Contents/MacOS/OpenIslandApp"
+smoke_binary="$smoke_app/Contents/MacOS/AsuraNotchApp"
 if [[ -x "$smoke_binary" ]]; then
     # Launch and give it a few seconds — if it crashes, the pid disappears.
-    "$smoke_binary" &
+    # An empty home keeps the test away from this Mac's real agent settings.
+    mkdir -p "$smoke_dir/home"
+    env -u CLAUDE_CONFIG_DIR HOME="$smoke_dir/home" CFFIXED_USER_HOME="$smoke_dir/home" "$smoke_binary" &
     smoke_pid=$!
     sleep 3
     if kill -0 "$smoke_pid" 2>/dev/null; then
@@ -156,9 +158,9 @@ fi
 
 if [[ -n "$signing_identity" ]]; then
     codesign --force --options runtime --timestamp --sign "$signing_identity" \
-        "$bundle_dir/Contents/Helpers/OpenIslandHooks"
+        "$bundle_dir/Contents/Helpers/AsuraNotchHooks"
     codesign --force --options runtime --timestamp --sign "$signing_identity" \
-        "$bundle_dir/Contents/Helpers/OpenIslandSetup"
+        "$bundle_dir/Contents/Helpers/AsuraNotchSetup"
 
     codesign \
         --force \
@@ -171,8 +173,8 @@ if [[ -n "$signing_identity" ]]; then
     codesign --verify --deep --strict --verbose=2 "$bundle_dir"
 else
     # Ad-hoc signature: fine on this Mac, but Gatekeeper warns on other Macs.
-    codesign --force --sign - "$bundle_dir/Contents/Helpers/OpenIslandHooks"
-    codesign --force --sign - "$bundle_dir/Contents/Helpers/OpenIslandSetup"
+    codesign --force --sign - "$bundle_dir/Contents/Helpers/AsuraNotchHooks"
+    codesign --force --sign - "$bundle_dir/Contents/Helpers/AsuraNotchSetup"
     codesign --force --sign - --entitlements "$entitlements_path" "$bundle_dir"
     codesign --verify --deep --strict "$bundle_dir"
 fi
@@ -187,23 +189,18 @@ if [[ -n "$signing_identity" && -n "$notary_profile" ]]; then
     ditto -c -k --keepParent "$bundle_dir" "$zip_path"
 fi
 
-# --- DMG (optional: brew install create-dmg) ---
-if command -v create-dmg >/dev/null; then
-    create-dmg \
-        --volname "$app_name" \
-        --window-size 660 400 \
-        --icon-size 96 \
-        --icon "$app_name.app" 180 210 \
-        --app-drop-link 480 210 \
-        --no-internet-enable \
-        "$dmg_path" \
-        "$bundle_dir"
-else
-    echo "create-dmg not found: made the zip only."
-fi
+# --- DMG: app, Applications link and the saved window layout ---
+dmg_dir="$(mktemp -d)"
+ditto "$bundle_dir" "$dmg_dir/$app_name.app"
+ln -s /Applications "$dmg_dir/Applications"
+mkdir "$dmg_dir/.background"
+cp "$repo_root/config/packaging/dmg/background.tiff" "$dmg_dir/.background/"
+cp "$repo_root/config/packaging/dmg/DS_Store" "$dmg_dir/.DS_Store"
+hdiutil create -quiet -volname "$app_name" -srcfolder "$dmg_dir" -fs HFS+ -format UDZO "$dmg_path"
+rm -rf "$dmg_dir"
 
 # Sign the DMG itself (required before notarization)
-if [[ -f "$dmg_path" && -n "$signing_identity" ]]; then
+if [[ -n "$signing_identity" ]]; then
     codesign \
         --force \
         --sign "$signing_identity" \
@@ -212,14 +209,14 @@ if [[ -f "$dmg_path" && -n "$signing_identity" ]]; then
 fi
 
 # Notarize and staple the DMG
-if [[ -f "$dmg_path" && -n "$signing_identity" && -n "$notary_profile" ]]; then
+if [[ -n "$signing_identity" && -n "$notary_profile" ]]; then
     xcrun notarytool submit "$dmg_path" --keychain-profile "$notary_profile" --wait
     xcrun stapler staple -v "$dmg_path"
 fi
 
 echo "Bundle: $bundle_dir"
 echo "Archive: $zip_path"
-[[ ! -f "$dmg_path" ]] || echo "DMG: $dmg_path"
+echo "DMG: $dmg_path"
 if [[ -n "$signing_identity" ]]; then
     echo "Signed with identity: $signing_identity"
 else
