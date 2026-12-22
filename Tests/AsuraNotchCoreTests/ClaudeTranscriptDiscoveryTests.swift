@@ -138,4 +138,45 @@ struct ClaudeTranscriptDiscoveryTests {
         #expect(metadata.currentTool == "Bash")
         #expect(metadata.model == "opus")
     }
+
+    @Test
+    func claudesOwnNotesAreNotWhatTheUserTyped() throws {
+        let messages: [(content: Any, extra: [String: Any])] = [
+            ([["type": "text", "text": "<system-reminder>a</system-reminder>"], ["type": "text", "text": "Fix the login page"]], [:]),
+            ("<pasted_content id=\"1\">Why is <div>this</div> red?</pasted_content id=\"1\"> <system-reminder>\nb\n</system-reminder>", [:]),
+            ("<task-notification id=\"1\">c</task-notification id=\"1\">", [:]),
+            ("[Image: original 100x100]", [:]),
+            ("Continue where you left off", ["isMeta": true]),
+            ("[Request interrupted by user]", [:]),
+        ]
+        let lines = try messages.map { message in
+            var record: [String: Any] = ["sessionId": "notes", "cwd": "/tmp/demo", "message": ["role": "user", "content": message.content]]
+            record.merge(message.extra) { $1 }
+            return String(decoding: try JSONSerialization.data(withJSONObject: record), as: UTF8.self)
+        }
+        let (discovery, root) = try makeDiscovery(line: lines.joined(separator: "\n"))
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let metadata = discovery.discoverRecentSessions().first?.claudeMetadata
+        #expect(metadata?.initialUserPrompt == "Fix the login page")
+        #expect(metadata?.lastUserPrompt == "Why is <div>this</div> red?")
+    }
+
+    @Test
+    func conversationKeepsItsNameFromClaudesOwnList() throws {
+        let message = #"{"type":"user","sessionId":"eee55555","cwd":"/Users/test/project","message":{"role":"user","content":"Fix it"}}"#
+        let generated = #"{"type":"ai-title","aiTitle":"Login page on Safari","sessionId":"eee55555"}"#
+        let newer = #"{"type":"ai-title","aiTitle":"Login page and errors","sessionId":"eee55555"}"#
+        let typed = #"{"type":"custom-title","customTitle":"Safari fix","sessionId":"eee55555"}"#
+        for (lines, name) in [
+            ([message], nil),
+            ([generated, message, newer, message], "Login page and errors"),
+            ([typed, message, generated], "Safari fix"),
+        ] as [([String], String?)] {
+            let (discovery, root) = try makeDiscovery(line: lines.joined(separator: "\n"))
+            defer { try? FileManager.default.removeItem(at: root) }
+            let session = try #require(discovery.discoverRecentSessions().first)
+            #expect(session.claudeMetadata?.conversationName == name)
+        }
+    }
 }

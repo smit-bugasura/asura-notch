@@ -682,7 +682,13 @@ public final class BridgeServer: @unchecked Sendable {
         }
     }
 
-    private func handleClaudeHook(_ payload: ClaudeHookPayload, from clientID: UUID) {
+    private func handleClaudeHook(_ hookPayload: ClaudeHookPayload, from clientID: UUID) {
+        var payload = hookPayload
+        let typedPrompt = payload.prompt?
+            .replacingOccurrences(of: ClaudeTranscriptDiscovery.untypedText, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        payload.prompt = typedPrompt?.isEmpty == true ? nil : typedPrompt
+
         // Subagent processes fire their own hooks with agentID set.
         // The parent session already receives SubagentStart/SubagentStop events,
         // so we suppress subagent hooks to avoid creating duplicate sessions.
@@ -3358,6 +3364,7 @@ public final class BridgeServer: @unchecked Sendable {
     ) -> ClaudeSessionMetadata {
         ClaudeSessionMetadata(
             transcriptPath: update.transcriptPath ?? existing?.transcriptPath,
+            conversationName: update.conversationName ?? existing?.conversationName,
             initialUserPrompt: existing?.initialUserPrompt ?? update.initialUserPrompt ?? update.lastUserPrompt,
             lastUserPrompt: update.lastUserPrompt ?? existing?.lastUserPrompt,
             lastAssistantMessage: update.lastAssistantMessage ?? existing?.lastAssistantMessage,

@@ -178,6 +178,8 @@ public struct ClaudeTaskInfo: Equatable, Codable, Sendable, Identifiable {
 
 public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
     public var transcriptPath: String?
+    /// The short name in Claude's own list of sessions.
+    public var conversationName: String?
     public var initialUserPrompt: String?
     public var lastUserPrompt: String?
     public var lastAssistantMessage: String?
@@ -196,6 +198,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
 
     public init(
         transcriptPath: String? = nil,
+        conversationName: String? = nil,
         initialUserPrompt: String? = nil,
         lastUserPrompt: String? = nil,
         lastAssistantMessage: String? = nil,
@@ -212,6 +215,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
         activeTasks: [ClaudeTaskInfo] = []
     ) {
         self.transcriptPath = transcriptPath
+        self.conversationName = conversationName
         self.initialUserPrompt = initialUserPrompt
         self.lastUserPrompt = lastUserPrompt
         self.lastAssistantMessage = lastAssistantMessage
@@ -230,6 +234,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
 
     public var isEmpty: Bool {
         transcriptPath == nil
+            && conversationName == nil
             && initialUserPrompt == nil
             && lastUserPrompt == nil
             && lastAssistantMessage == nil
@@ -319,6 +324,9 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
     public var previousFileContent: String?
     public var fileExists: Bool?
 
+    /// The short name in Claude's own list of sessions. The hook reads it from the transcript.
+    public var conversationName: String?
+
     private enum CodingKeys: String, CodingKey {
         case cwd
         case hookEventName = "hook_event_name"
@@ -354,6 +362,7 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
         case remote
         case previousFileContent = "previous_file_content"
         case fileExists = "file_exists"
+        case conversationName = "conversation_name"
     }
 
     public init(
@@ -648,6 +657,7 @@ public extension ClaudeHookPayload {
     var defaultClaudeMetadata: ClaudeSessionMetadata {
         ClaudeSessionMetadata(
             transcriptPath: transcriptPath ?? agentTranscriptPath,
+            conversationName: conversationName,
             initialUserPrompt: prompt ?? promptPreview,
             lastUserPrompt: prompt ?? promptPreview,
             lastAssistantMessage: lastAssistantMessage ?? assistantMessagePreview,

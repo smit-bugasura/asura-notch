@@ -443,6 +443,7 @@ final class SessionDiscoveryCoordinator {
 
         let merged = ClaudeSessionMetadata(
             transcriptPath: discovered.transcriptPath ?? existing.transcriptPath,
+            conversationName: discovered.conversationName ?? existing.conversationName,
             initialUserPrompt: existing.initialUserPrompt ?? discovered.initialUserPrompt ?? discovered.lastUserPrompt,
             lastUserPrompt: discovered.lastUserPrompt ?? existing.lastUserPrompt,
             lastAssistantMessage: discovered.lastAssistantMessage ?? existing.lastAssistantMessage,

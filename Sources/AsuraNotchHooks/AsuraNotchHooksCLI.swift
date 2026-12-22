@@ -81,6 +81,7 @@ struct AsuraNotchHooksCLI {
                     .withRuntimeContext(environment: ProcessInfo.processInfo.environment)
                 payload.terminalApp = payload.terminalApp ?? HostAppResolver.hostAppName()
                 payload.hookSource = sourceString
+                payload.conversationName = payload.transcriptPath.flatMap(ClaudeTranscriptDiscovery.conversationName)
 
                 let isRequest = payload.hookEventName == .permissionRequest
                 if isRequest, payload.toolName == "Write",

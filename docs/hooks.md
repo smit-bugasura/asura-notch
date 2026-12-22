@@ -209,6 +209,7 @@ All other Codex events require no stdout response.
 | `error_details` | `errorDetails` | Extended error details |
 | `is_interrupt` | `isInterrupt` | Whether the event is an interrupt |
 | `agent_transcript_path` | `agentTranscriptPath` | Sub-agent transcript path |
+| `conversation_name` | `conversationName` | Added by the hook helper: the name in Claude's own list of sessions, read from the last 256 KB of the transcript |
 | `terminal_app` | `terminalApp` | Terminal name |
 | `terminal_session_id` | `terminalSessionID` | Terminal session identifier |
 | `terminal_tty` | `terminalTTY` | TTY device path |
