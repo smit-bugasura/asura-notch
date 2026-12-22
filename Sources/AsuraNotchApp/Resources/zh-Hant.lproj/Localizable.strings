@@ -418,3 +418,9 @@
 "shelf.remove" = "移除";
 "shelf.open" = "打開";
 "shelf.reveal" = "在 Finder 中顯示";
+
+/* Clipboard history */
+"extras.feature.clipboard" = "剪貼簿歷史";
+"extras.feature.clipboard.note" = "最近拷貝的 10 段文字。不記錄密碼管理程式中的密碼，也不寫入磁碟。";
+"clipboard.allow" = "在系統設定中允許 Asura Notch 貼上";
+"clipboard.clear" = "清空列表";

@@ -411,7 +411,7 @@ struct NotchPanelView: View {
             model.extras.shelf.add(urls)
             return true
         } isTargeted: { isDropTargeted = $0 }
-        .onChange(of: FileShelfRow.height(for: model)) { model.refreshOverlayPlacement() }
+        .onChange(of: FileShelfRow.height(for: model) + ClipboardRow.height(for: model)) { model.refreshOverlayPlacement() }
     }
 
     private func syncOpenedSurfaceMount(with status: NotchStatus, immediate: Bool = false) {
@@ -676,6 +676,8 @@ struct NotchPanelView: View {
                     .modifier(Arrival(order: 3, hasArrived: hasArrived))
                 FileShelfRow(model: model, sideInset: sessionListSideInset, isTargeted: isDropTargeted)
                     .modifier(Arrival(order: 3, hasArrived: hasArrived))
+                ClipboardRow(model: model, sideInset: sessionListSideInset)
+                    .modifier(Arrival(order: 3, hasArrived: hasArrived))
             } else {
                 sessionList
             }
@@ -784,6 +786,8 @@ struct NotchPanelView: View {
                         .modifier(Arrival(order: 3, hasArrived: hasArrived))
                         .zIndex(-1) // The glow of the music stays behind everything else.
                     FileShelfRow(model: model, sideInset: sessionListSideInset, isTargeted: isDropTargeted)
+                        .modifier(Arrival(order: 3, hasArrived: hasArrived))
+                    ClipboardRow(model: model, sideInset: sessionListSideInset)
                         .modifier(Arrival(order: 3, hasArrived: hasArrived))
                     if !model.notchListSessions.isEmpty {
                         hairline.modifier(Arrival(order: 3, hasArrived: hasArrived))
