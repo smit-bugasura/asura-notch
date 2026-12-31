@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Asura Notch for Mac</title>
+<meta name="claude:search" content="Landing page for Asura Notch, a free Mac app that shows AI coding sessions in the notch. A clickable notch hangs from the top of the page, and Asura, a small red character, follows the pointer with his eyes. Visitors try a request, meet Asura, read about the features and privacy, and download the app. Mango yellow, black and red.">
+<meta name="description" content="A free Mac app that shows your AI coding sessions in the notch. See who is working, answer requests and jump back to the right window.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fff1cc">
+<link rel="icon" href="img/icon.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#1c1108;--soft:#6b4f32;--sky:#fff1cc;--mango:#ffcb52;--deep:#ffab38;--red:#e5341f;--paper:#fffdf8;
+--run:#6b9dff;--wait:#ffa23f;--ok:#5fd07c;--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text",Figtree,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;color-scheme:light;background:var(--sky);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;font-weight:600;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5vw,64px);line-height:1.02}
+h2{font-size:clamp(32px,4vw,52px);line-height:1.05}
+h3{font-size:22px;line-height:1.2;letter-spacing:-.01em}
+p{margin:0;text-wrap:pretty}
+a{color:inherit}
+img{max-width:100%;height:auto;display:block}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.wrap{width:min(1180px,100% - 40px);margin-inline:auto}
+.band{padding-block:clamp(72px,9vw,128px)}
+.lead{font-size:19px;color:var(--soft);max-width:54ch}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 26px;border-radius:27px;font-weight:600;text-decoration:none;background:var(--ink);color:#fff;transition:transform .2s}
+.btn:hover{transform:translateY(-2px)}.btn svg{width:18px;height:18px;margin-top:-2px}
+.btn.quiet{background:#fff9;color:var(--ink)}
+
+/* First screen: the page is the Mac's screen */
+.hero{position:relative;overflow:hidden;background:linear-gradient(#fff5da,#ffe19a 52%,#ffc650 82%)}
+.menu{position:absolute;inset:0 0 auto;height:44px;padding-inline:24px;display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:500}
+.menu a{text-decoration:none;padding:10px}.menu a:hover{text-decoration:underline;text-underline-offset:4px}
+.menu .me{display:flex;align-items:center;gap:8px;font:600 17px Gabarito,sans-serif}.me img{width:26px;height:26px}
+.stage{position:relative;height:306px}
+.notch{position:absolute;top:0;left:50%;translate:-50% 0;width:640px;max-width:calc(100% - 40px);background:#000;color:#fff;border-radius:0 0 30px 30px;font:15px/1.4 var(--ui);height:300px;transition:height .5s cubic-bezier(.3,1.35,.5,1);box-shadow:0 24px 50px -18px #6b3a0070}
+.notch::before,.notch::after,.pill::before,.pill::after{content:"";position:absolute;top:0;width:14px;height:14px;background:radial-gradient(circle at 0 100%,#0000 13.5px,#000 14px)}
+.notch::before,.pill::before{right:100%}.notch::after,.pill::after{left:100%;transform:scaleX(-1)}
+.in{padding:22px 20px 18px;animation:in .35s both}
+@keyframes in{from{opacity:0;transform:translateY(-8px) scale(.985)}}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.top img{width:76px;height:69px;object-fit:contain}
+.top b{font-size:20px;letter-spacing:-.02em;display:block}.top b i{font-style:normal;font-weight:500;color:#8b8b8b;margin-left:4px}
+.top small{font-size:14px;color:#a3a3a3}
+.top small u{text-decoration:none;margin-right:12px;white-space:nowrap}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.code{background:#121212;border-radius:12px;overflow:hidden;font:13px/1.55 ui-monospace,Menlo,monospace}
+.code p{padding:7px 14px;font:13px var(--ui);color:#8b8b8b}.code p b{color:#fff;margin-right:6px}.code p s{float:right;text-decoration:none}
+.code pre{margin:0;padding:1px 14px;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.del{background:#351d1f}.add{background:#1d3324}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button{flex:1;min-height:44px;border-radius:22px;background:#1d1d1d;font-weight:600;font-size:14px;transition:background .15s}
+.acts button:hover{background:#2c2c2c}.acts .yes{background:#fff;color:#000}.acts .yes:hover{background:#e4e4e4}
+.acts kbd{font:500 12px var(--ui);opacity:.55;margin-left:6px}
+.say{color:#dcdcdc}.say p+p{margin-top:6px}
+.row{display:flex;align-items:center;gap:12px;padding:9px 0}
+.row em{flex:none;font:700 15px var(--ui);width:34px;height:34px;border-radius:10px;display:grid;place-items:center;position:relative}
+.row em::after{content:"";position:absolute;right:-4px;bottom:-4px;width:9px;height:9px;border:2px solid #000;border-radius:50%;background:var(--c)}
+.row div{flex:1}.row b{display:block;font-size:15px}.row small{color:#929292;font-size:13px;display:block}.row b,.row small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row time{color:var(--c);font-size:14px}
+.try{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;font-size:15px;color:var(--soft);padding-inline:16px;position:relative;z-index:2}
+.try button{min-height:44px;padding:0 14px;border-radius:22px;font-weight:600}.try button:hover{background:#fff8}
+.try [aria-pressed=true]{background:#fff;color:var(--ink)}
+.pitch{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:32px;align-items:end}
+.words{align-self:center;padding:24px 0 96px;display:grid;gap:20px;justify-items:start;position:relative;z-index:2}
+.words .lead{color:#543c22}
+.go{display:flex;flex-wrap:wrap;gap:10px}.fine{font-size:15px;color:#543c22}
+.words>.me{display:none}
+.asura{position:relative;width:min(100%,450px);justify-self:center;margin:14px 0 26px}
+.asura::before{content:"";position:absolute;width:112%;aspect-ratio:1;left:-6%;top:-9%;border-radius:50%;background:#fff2c4}
+.asura img{position:relative;width:100%}
+.asura .p{position:absolute;width:9.97%;translate:var(--x,0) var(--y,0);transition:translate .12s ease-out}
+.dune{position:absolute;inset:auto 0 0;width:100%;height:96px}
+
+/* The closed notch that follows you */
+.pill{position:fixed;z-index:9;top:0;left:50%;translate:-50% -110%;width:250px;height:42px;padding:0 13px;background:#000;color:#fff;border-radius:0 0 16px 16px;display:flex;align-items:center;justify-content:space-between;font:600 14px var(--ui);text-decoration:none;transition:translate .45s cubic-bezier(.3,1.3,.5,1);visibility:hidden}
+.pill.on{translate:-50% 0;visibility:visible}
+.pill img{width:31px;height:28px;object-fit:contain}
+.sign{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font:800 13px var(--ui)}
+.sign svg{width:11px}
+.run{border:2.5px solid #6b9dff40;border-top-color:var(--run);animation:turn 1s linear infinite}@keyframes turn{to{rotate:1turn}}
+.wait{background:var(--wait);color:#000}.ok{border:2.5px solid var(--ok);color:var(--ok)}
+
+/* One look */
+.look{background:var(--paper)}
+.head{display:grid;gap:16px;margin-bottom:clamp(36px,5vw,64px)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.scr{height:clamp(170px,19vw,230px);border-radius:28px;background:var(--g);position:relative;margin-bottom:18px}
+.scr>div{position:absolute;top:0;left:50%;translate:-50% 0;width:86%;height:62%;background:#000;border-radius:0 0 34px 34px;padding:0 9%;display:flex;justify-content:space-between;align-items:center}
+.scr img{width:clamp(84px,9vw,116px);height:auto}.scr .sign{zoom:2.2}
+.three p{color:var(--soft)}.three h3{margin-bottom:4px}
+
+/* Meet him */
+.meet{background:var(--mango)}
+.moods{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}
+.now{position:relative;display:grid;justify-items:center;gap:44px}
+.now::before{content:"";position:absolute;width:min(100%,420px);aspect-ratio:1;border-radius:50%;background:#ffe39b;top:-14px}
+.now img{position:relative;width:min(88%,380px);aspect-ratio:1.1;object-fit:contain}
+.now p{position:relative;font:600 22px/1.25 Gabarito,sans-serif;text-align:center}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+.pick button{min-height:46px;padding:0 18px;border-radius:23px;background:#ffe39b;font-weight:600}
+.pick button:hover{background:#fff0c4}.pick [aria-pressed=true]{background:var(--ink);color:#fff}
+.meet .lead{color:#51390f}
+
+/* Inside the notch */
+.inside{background:linear-gradient(var(--mango) 50%,var(--paper) 50%)}
+.dark{background:#000;color:#fff;border-radius:0 0 clamp(36px,5vw,72px) clamp(36px,5vw,72px);width:calc(100% - clamp(0px,4vw,56px));margin-inline:auto}
+.dark .lead{color:#a8a29b}
+.day{display:grid;grid-template-columns:1.1fr 1fr 1fr;border-block:1px solid #262626;font-family:var(--ui);margin-bottom:clamp(44px,6vw,80px)}
+.day>div{padding:26px 28px}.day>div:first-child{padding-left:0}.day>div:last-child{padding-right:0}.day>div+div{border-left:1px solid #262626}
+.day small{color:#929292;font-size:14px}.day ul{list-style:none;margin:10px 0 0;padding:0}
+.todo{display:flex;align-items:center;gap:11px;min-height:44px;width:100%;text-align:left;font-size:16px}
+.todo::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #777}
+.todo[aria-pressed=true]{color:#777;text-decoration:line-through}.todo[aria-pressed=true]::before{content:"✓";background:#777;color:#000;font:800 12px/16px var(--ui);text-align:center}
+.song{display:flex;gap:16px;align-items:center;margin-top:16px}
+.disc{flex:none;width:84px;height:84px;border-radius:16px;background:var(--red);display:grid;place-items:center}.disc svg{width:34px;fill:#ffd9cf}
+.song b,.big{display:block;font-size:17px}.big{font-size:38px;font-weight:600;letter-spacing:-.03em;line-height:1.15;margin-top:12px;font-variant-numeric:tabular-nums}
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px 44px}
+.feats p{color:#a8a29b;margin-top:6px;font-size:16px}
+
+.with{background:var(--paper)}
+.names{font:600 clamp(26px,3.9vw,50px)/1.22 Gabarito,sans-serif;letter-spacing:-.02em;margin:0 0 24px;text-wrap:balance}
+.names span{color:#94805f}
+.safe{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(24px,6vw,90px);margin-top:clamp(72px,9vw,120px);align-items:start}
+.safe dl{margin:0;display:grid;gap:22px}.safe dt{font:600 21px Gabarito,sans-serif}.safe dd{margin:2px 0 0;color:var(--soft)}
+
+.get{background:linear-gradient(#ffe39b,#ffc650);position:relative;overflow:hidden}
+.get .wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:48px;align-items:end;position:relative;z-index:2}
+.get ol{list-style:none;counter-reset:n;margin:32px 0;padding:0;display:grid;gap:18px}
+.get li{counter-increment:n;display:grid;grid-template-columns:38px 1fr;gap:14px;align-items:start}
+.get li::before{content:counter(n);width:38px;height:38px;border-radius:50%;background:#fff;display:grid;place-items:center;font:600 19px Gabarito,sans-serif}
+.get li b{font-weight:600}.get li p{padding-top:5px}
+.get .bye{width:min(100%,360px);justify-self:center;margin-bottom:-24px}
+footer{background:var(--deep);font-size:15px;padding-block:28px 40px;position:relative;z-index:3}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 40px;justify-content:space-between}footer p{max-width:66ch}
+footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
+
+@media(max-width:1120px){.menu{display:none}.words>.me{display:flex;align-items:center;gap:10px;font:600 20px Gabarito,sans-serif}.words>.me img{width:36px;height:36px}}
+@media(max-width:820px){
+ .pitch,.moods,.safe,.get .wrap{grid-template-columns:minmax(0,1fr)}
+ .pitch{gap:26px}.words{padding-bottom:0}.asura{width:min(82%,360px)}
+ .feats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .day{grid-template-columns:minmax(0,1fr)}.day>div{padding:22px 0}.day>div+div{border-left:0;border-top:1px solid #262626}
+ .get .bye{width:240px}
+}
+@media(max-width:600px){
+ .three,.feats{grid-template-columns:minmax(0,1fr)}.three{gap:34px}.feats{gap:28px}
+ .stage{height:290px}.try span{display:none}.try button{padding:0 11px;font-size:14px}.notch{max-width:calc(100% - 28px)}.in{padding:18px 14px 14px}
+ .top img{width:62px;height:56px}.top b{font-size:18px}.acts kbd{display:none}.acts button{font-size:13px}
+ .code,.code pre{font-size:12px}.go .btn{width:100%}.go{width:100%}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="hero" data-sign="run">
+ <div class="menu">
+  <a class="me" href="#top"><img src="img/icon.webp" alt="">Asura Notch</a>
+  <nav><a href="#asura">Meet Asura</a><a href="#install">Install</a><a href="https://github.com/smit-bugasura/asura-notch">GitHub</a></nav>
+ </div>
+ <div class="stage" id="top"><div class="notch" id="notch" role="region" aria-label="Asura Notch, a working example" aria-live="polite"></div></div>
+ <div class="try" id="try"></div>
+ <div class="wrap pitch">
+  <div class="words">
+   <span class="me"><img src="img/icon.webp" alt="">Asura Notch</span>
+   <h1>Asura keeps an eye on your AI agents</h1>
+   <p class="lead">Your Claude Code, Codex and Cursor sessions, in your Mac's notch. See who is working, answer when they ask, and jump back to the right window.</p>
+   <div class="go">
+    <a class="btn" href="https://github.com/smit-bugasura/asura-notch/releases/latest/download/Asura-Notch.dmg"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9M5 8l4 4 4-4M3 16h12"/></svg>Download for Mac</a>
+    <a class="btn quiet" href="https://github.com/smit-bugasura/asura-notch">See the code</a>
+   </div>
+   <p class="fine">Free and open source. Apple silicon, macOS 14 or later.</p>
+  </div>
+  <div class="asura" id="eyes"><img src="img/asura.webp" width="742" height="693" alt="Asura, a small red character with horns and gold earrings, holding both thumbs up"><img class="p" src="img/pupil.webp" alt="" style="left:31.4%;top:38.4%"><img class="p" src="img/pupil.webp" alt="" style="left:60.2%;top:38.4%"></div>
+ </div>
+ <svg class="dune" viewBox="0 0 1440 96" preserveAspectRatio="none" aria-hidden="true"><path fill="#ffb947" d="M0 52C260 8 520 6 820 40s450 24 620-14v70H0z"/><path fill="#fffdf8" d="M0 84c300-34 620-28 900-8s400 2 540-14v34H0z"/></svg>
+</header>
+
+<main>
+<section class="look band" data-sign="run"><div class="wrap">
+ <div class="head"><h2>One look is enough</h2><p class="lead">Closed, the notch is just Asura's face and one sign. You never have to open a window to know how it's going.</p></div>
+ <div class="three">
+  <div><div class="scr" style="--g:#bcd2ff"><div><img src="img/face-1.webp" alt=""><span class="sign run"></span></div></div><h3>Working</h3><p>The ring turns while your agent is busy. Carry on with something else.</p></div>
+  <div><div class="scr" style="--g:#ffd29b"><div><img src="img/face-9.webp" alt=""><span class="sign wait">!</span></div></div><h3>Needs you</h3><p>The notch opens with the question, so you can answer it right there.</p></div>
+  <div><div class="scr" style="--g:#bfecca"><div><img src="img/face-3.webp" alt=""><span class="sign ok"><svg viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m1.5 5 3 3 6-6.500"/></svg></span></div></div><h3>Done</h3><p>Read the whole reply in the notch, then jump back to that session.</p></div>
+ </div>
+</div></section>
+
+<section class="meet band" id="asura" data-sign="wait"><div class="wrap moods">
+ <div><h2>Company while the code gets written</h2><p class="lead" style="margin-top:16px">Asura shows what your agent is doing. He reads when it reads and searches when it searches. In the app you can pick his look for every moment.</p><div class="pick" id="pick"></div></div>
+ <div class="now" aria-live="polite"><img id="pose" src="img/item-12.webp" alt=""><p id="line"></p></div>
+</div></section>
+
+<section class="inside" data-sign="run"><div class="dark band"><div class="wrap">
+ <div class="head"><h2>Open it, and your day is there too</h2><p class="lead">Point at the notch to see every session, with your to-dos, music and next meeting beside them.</p></div>
+ <div class="day">
+  <div><small>To do</small><ul id="todo"></ul></div>
+  <div><small>Playing</small><div class="song"><div class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.500 20 2v13.500a3.500 3 0 1 1-2-2.700V7.300L11 9v9.500a3.500 3 0 1 1-2-2.700z"/></svg></div><div><b>A quiet song</b><small>Apple Music or Spotify</small></div></div></div>
+  <div><small>Design review</small><span class="big">In 27 min</span><small>Focus timer ready, 25:00</small></div>
+ </div>
+ <div class="feats" id="feats"></div>
+ <p class="lead" style="margin-top:48px;font-size:16px">The file warning, shelf and copied texts start switched off. Turn on what you like in the app's settings.</p>
+</div></div></section>
+
+<section class="with band" data-sign="ok"><div class="wrap">
+ <p class="names">Claude Code, Codex, Cursor, Gemini CLI, OpenCode <span>and Antigravity, Qwen Code, Qoder, Factory, CodeBuddy, Kimi CLI, Grok, Pi.</span></p>
+ <p class="lead">One notch for all of them. Click a session and you're back in the terminal, editor or app it runs in.</p>
+ <div class="safe"><h2>What happens on your Mac stays there</h2><dl>
+  <div><dt>No account, no tracking</dt><dd>The app opens no network connections of its own.</dd></div>
+  <div><dt>Asks before it looks</dt><dd>macOS asks you before the app can use Reminders, Calendar or your music.</dd></div>
+  <div><dt>Never in the way of your work</dt><dd>If the app is closed, your agents simply carry on without it.</dd></div>
+  <div><dt>Open for anyone to check</dt><dd>Every line is <a href="https://github.com/smit-bugasura/asura-notch">on GitHub</a>.</dd></div>
+ </dl></div>
+</div></section>
+
+<section class="get band" id="install" data-sign="ok"><div class="wrap">
+ <div><h2>Let him move in</h2>
+ <ol>
+  <li><p><b>Download it</b> and drag Asura Notch into Applications.</p></li>
+  <li><p><b>Open it once.</b> macOS will say it can't check the app, because it isn't signed with a paid Apple Developer account. Click Done.</p></li>
+  <li><p><b>Allow it</b> in System Settings, under Privacy &amp; Security: scroll down and click Open Anyway.</p></li>
+  <li><p><b>Turn on your agents</b> in the app's settings, under Setup.</p></li>
+ </ol>
+ <div class="go"><a class="btn" href="https://github.com/smit-bugasura/asura-notch/releases/latest/download/Asura-Notch.dmg">Download for Mac</a></div>
+ <p class="fine" style="margin-top:14px">For M1 Macs or later with macOS 14 or later. It works on Macs without a notch too.</p></div>
+ <img class="bye" src="img/pose-3.webp" width="440" height="400" alt="Asura waving and winking">
+</div></section>
+</main>
+<footer><div class="wrap"><p>A modified version of <a href="https://github.com/Octane0411/open-vibe-island">Open Island</a>, under GPL v3. The Asura artwork belongs to Bugasura and is not covered by that licence.</p><nav><a href="https://github.com/smit-bugasura/asura-notch/releases">Releases</a><a href="https://github.com/smit-bugasura/asura-notch/issues">Report a problem</a></nav></div></footer>
+<a class="pill" id="pill" href="#install"><img id="pface" src="img/face-1.webp" alt="">Download<span id="psign" class="sign run"></span></a>
+
+<script>{
+const $=i=>document.getElementById(i), notch=$('notch');
+const head=(pic,title,proj,sub)=>`<div class="top"><img src="img/${pic}.webp" alt=""><div><b>${title} <i>${proj}</i></b><small>${sub}</small></div></div>`;
+const dot=(c,t)=>`<u><span class="dot" style="background:var(--${c})"></span>${t}</u>`;
+const row=(l,bg,c,t,p,d,w)=>`<div class="row" style="--c:var(--${c})"><em style="background:${bg}">${l}</em><div><b>${t}</b><small>${p}&ensp;${d}</small></div><time>${w}</time></div>`;
+const others=row('A','#2f6fd6','run','Write the release notes','app','Reading CHANGELOG.md','3m')+row('S','#7a5bd0','ok','Speed up the search page','shop','It now loads in half the time.','now');
+const cards={
+ ask:()=>head('pose-9','Claude needs you!','website','Fix the page title')+`<div class="code"><p><b>Header.tsx</b>src<s><span style="color:#7fdc97">+1</span>&ensp;<span style="color:#ff8f88">−2</span></s></p><pre class="del">−  const title = "Home"</pre><pre class="del">−  return &lt;h1&gt;{title}&lt;/h1&gt;</pre><pre class="add">+  return &lt;h1&gt;{props.title}&lt;/h1&gt;</pre></div><div class="acts"><button data-go="deny">Deny<kbd>⌘N</kbd></button><button data-go="work">Always Allow</button><button class="yes" data-go="work">Allow<kbd>⌘Y</kbd></button></div>`,
+ pick:()=>head('item-13','Which one first?','website','Claude has a question')+`<div class="acts" style="flex-direction:column">${['Fix the login page','Make the start page faster','Write the missing tests'].map((t,i)=>`<button data-go="work" style="flex:none;text-align:left;padding:0 18px">${t}<kbd style="float:right;line-height:20px">⌘${i+1}</kbd></button>`).join('')}</div>`,
+ work:()=>head('item-12','Coding','website',dot('run','2 running')+dot('ok','1 done'))+row('W','#c4551f','run','Fix the page title','website','Editing Header.tsx','now')+others,
+ deny:()=>head('pose-4','Thinking again','website',dot('run','2 running')+dot('ok','1 done'))+row('W','#c4551f','run','Fix the page title','website','Looking for another way','now')+others,
+ done:()=>head('thumbs','All done!','website','Fix the page title')+`<div class="say"><p>Every page now shows its own title.</p><p>I checked all 12 pages, and the tests pass. Want me to open a pull request?</p></div><div class="acts"><button data-go="all">Show all 3 sessions</button></div>`,
+ all:()=>head('item-18','3 sessions','today',dot('run','1 running')+dot('ok','2 done'))+row('W','#c4551f','ok','Fix the page title','website','Every page now shows its own title.','now')+others
+};
+const tabs={ask:'A request',pick:'A question',done:'A reply',all:'All sessions'};
+let later;
+const show=(k)=>{
+ clearTimeout(later);
+ notch.innerHTML=`<div class="in">${cards[k]()}</div>`;
+ notch.style.height=notch.firstChild.offsetHeight+'px';
+ $('try').innerHTML='<span>Try it:</span>'+Object.entries(tabs).map(([i,t])=>`<button data-go="${i}" aria-pressed="${i===k}">${t}</button>`).join('');
+ if(k==='work'||k==='deny')later=setTimeout(show,2800,'done');
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const k=b.dataset.go,tab=b.closest('#try');show(k);if(tab)$('try').querySelector(`[data-go=${k}]`).focus({preventScroll:true})});
+addEventListener('resize',()=>notch.style.height=notch.firstChild.offsetHeight+'px');
+show('ask');
+
+/* His eyes follow the pointer */
+const eyes=$('eyes'),pupils=eyes.querySelectorAll('.p');
+addEventListener('pointermove',e=>{
+ const r=eyes.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height*.44,far=Math.max(Math.hypot(dx,dy),160);
+ for(const p of pupils){p.style.setProperty('--x',dx/far*r.width*.034+'px');p.style.setProperty('--y',dy/far*r.width*.02+'px')}
+},{passive:true});
+
+const moods=[['Writing code','item-12','Laptop open, fingers flying.'],['Reading','item-14','Nose in your files.'],['Searching','item-6','It has to be here somewhere.'],['Running commands','item-10','Hammer in hand.'],['Planning','item-13','Drawing it up before building it.'],['Testing','item-15','Mixing things to see what breaks.'],['Needs you','pose-9','Quick, he has a question!'],['Done','thumbs','Two thumbs up.'],['Limit nearly used','pose-5','Running low, just like you.'],['Music on','item-5','Headphones on, world off.'],['On a break','item-16','Popcorn time.']];
+const mood=i=>{const[n,p,l]=moods[i];$('pose').src=`img/${p}.webp`;$('pose').alt='Asura: '+n;$('line').textContent=l;$('pick').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))};
+$('pick').innerHTML=moods.map(m=>`<button>${m[0]}</button>`).join('');
+$('pick').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>mood(i));mood(0);
+
+$('todo').innerHTML=['Send the invoice','Review the release notes','Book flights'].map((t,i)=>`<li><button class="todo" aria-pressed="${i===2}">${t}</button></li>`).join('');
+$('todo').onclick=e=>{const b=e.target.closest('button');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')};
+$('feats').innerHTML=[['See it before you allow it','The changed lines of an edit and Claude’s whole plan, right where you say yes or no.'],['Close the lid, work goes on','Click the cup and a running session keeps going with your MacBook closed. The Mac sleeps when the work ends.'],['Two agents, one file','Know at once when two sessions change the same file, before one undoes the other’s work.'],['Know your limits','A short alert when a usage limit is nearly used, used up or back again.'],['A shelf for files','Drop files on the notch and drag them out where you need them. The originals never move.'],['The last 10 things you copied','One click away, kept in memory only. Anything a password manager hides is skipped.']].map(([t,d])=>`<div><h3>${t}</h3><p>${d}</p></div>`).join('');
+
+/* Past the first screen, the closed notch comes along */
+const faces={run:'face-1',wait:'face-9',ok:'face-3'},secs=[...document.querySelectorAll('[data-sign]')];
+const marks={run:'',wait:'!',ok:'<svg viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m1.5 5 3 3 6-6.500"/></svg>'};
+let was;
+const follow=()=>{
+ $('pill').classList.toggle('on',scrollY>380&&$('install').getBoundingClientRect().top>innerHeight*.4);
+ const s=secs.findLast(x=>x.getBoundingClientRect().top<innerHeight*.5)?.dataset.sign||'run';
+ if(s!==was){was=s;$('pface').src=`img/${faces[s]}.webp`;$('psign').className='sign '+s;$('psign').innerHTML=marks[s]}
+};
+addEventListener('scroll',follow,{passive:true});follow();
+}</script>
+</body>
+</html>
