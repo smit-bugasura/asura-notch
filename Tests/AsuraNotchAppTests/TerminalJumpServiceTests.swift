@@ -33,6 +33,23 @@ struct TerminalJumpServiceTests {
     }
 
     @Test
+    func jumpOpensTheSessionLinkInEveryAppThatHasOne() throws {
+        let links = [
+            ("Warp", "warp://session/abc"),
+            ("T3 Code", "t3code://threads/machine/thread"),
+            ("Claude.app", "claude://code/continue?session=local_1"),
+        ]
+        for (app, link) in links {
+            let opened = OpenedArgumentsBox()
+            let service = TerminalJumpService(openAction: { opened.values.append($0) })
+            _ = try service.jump(to: JumpTarget(
+                terminalApp: app, workspaceName: "demo", paneTitle: "demo", terminalSessionID: link
+            ))
+            #expect(opened.values == [[link]])
+        }
+    }
+
+    @Test
     func ghosttyJumpScriptActivatesWindowAndRetriesFocusUntilItSticks() {
         let target = JumpTarget(
             terminalApp: "Ghostty",
