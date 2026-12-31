@@ -94,11 +94,11 @@ a,button,summary{transition:background-color .18s,color .18s,transform .18s,opac
 .asura i{position:absolute;top:35.2%;width:17.8%;height:18%;border-radius:50% 50% 42% 42%/58% 58% 36% 36%;overflow:hidden;transition:transform .3s}
 .asura i::before{content:"";position:absolute;inset:0;background:linear-gradient(#f43a1e,#ff5a35);border-bottom:4px solid #2a0a06;transform:translateY(-103%);transition:transform .12s}
 /* Closed eyes: the eyes painted over with his own skin, and a line for each */
-.lids{position:absolute;left:25.47%;top:33.04%;width:50.4%;height:22.37%;background:url(img/shut.webp) 0 0/100% 100%;opacity:0;transition:opacity .1s}
-.lids::before,.lids::after{content:"";position:absolute;left:6.5%;top:40%;width:26.5%;height:52%;border:solid #2a0a06;border-width:8px 0 0;border-radius:50%}.lids::after{left:67%}
+.lids{position:absolute;left:23.72%;top:32.03%;width:53.91%;height:24.82%;background:url(img/shut.webp) 0 0/100% 100%;opacity:0;transition:opacity .1s}
+.lids::before,.lids::after{content:"";position:absolute;left:9.3%;top:40%;width:24.8%;height:47%;border:solid #2a0a06;border-width:8px 0 0;border-radius:50%}.lids::after{left:65.9%}
+.blink .lids{opacity:1;transition-duration:.05s}
 [data-mood=cheer] .lids,[data-mood=poke] .lids,[data-mood=sleep] .lids{opacity:1}
-[data-mood=sleep] .lids{transition:opacity .9s ease-in}[data-mood=sleep] .lids::before,[data-mood=sleep] .lids::after{border-width:0 0 8px;top:10%}
-.blink i::before{transform:none}
+[data-mood=sleep] .lids{transition:opacity .9s ease-in}.asura:is(.blink,[data-mood=sleep]):not([data-mood=cheer],[data-mood=poke]) .lids::before,.asura:is(.blink,[data-mood=sleep]):not([data-mood=cheer],[data-mood=poke]) .lids::after{border-width:0 0 8px;top:13%}
 [data-mood=cheer] .body{animation:cheer .62s ease-in-out 2}
 @keyframes cheer{0%,100%{transform:none}18%{transform:scale(1.05,.93)}52%{transform:scale(.95,1.09)}84%{transform:scale(1.03,.96)}}
 [data-mood=poke] .body{animation:poke .5s ease-out}
