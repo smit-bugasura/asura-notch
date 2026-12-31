@@ -23,6 +23,37 @@ public enum HostAppResolver {
         return host
     }
 
+    /// The app a session belongs to and where the session is inside it. Every agent's hook
+    /// goes through here, so an app that can open one session by link needs only a case below.
+    public static func sessionLocation(
+        app detected: String?, sessionID: String?, tty: String?,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
+        host: @autoclosure () -> String? = hostAppName()
+    ) -> (app: String?, sessionID: String?) {
+        let app = sessionApp(detected: detected, tty: tty, host: host())
+        let link: String?
+        switch app {
+        // tmux keeps the variables of the tab that started its server, maybe not this one.
+        case "Warp" where environment["TMUX"] == nil:
+            link = environment["WARP_FOCUS_URL"]
+        case "T3 Code":
+            let file = homeDirectory.appendingPathComponent(".t3/userdata/environment-id")
+            let machine = (try? String(contentsOf: file, encoding: .utf8))?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if let machine, !machine.isEmpty, let thread = environment["T3CODE_THREAD_ID"], !thread.isEmpty {
+                link = "t3code://threads/\(machine)/\(thread)"
+            } else {
+                link = nil
+            }
+        case "Claude.app":
+            link = environment["CLAUDE_CODE_HOST_SESSION_ID"].map { "claude://code/continue?session=\($0)" }
+        default:
+            link = nil
+        }
+        return (app, link ?? (app == detected ? sessionID : nil))
+    }
+
     public static func hostAppBundleIdentifier(startingAt pid: pid_t = getppid()) -> String? {
         hostAppBundle(startingAt: pid).flatMap { Bundle(url: $0)?.bundleIdentifier }
     }

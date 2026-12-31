@@ -60,9 +60,9 @@ struct AsuraNotchHooksCLI {
                 var payload = try decoder
                     .decode(CodexHookPayload.self, from: input)
                     .withRuntimeContext(environment: ProcessInfo.processInfo.environment)
-                let app = HostAppResolver.sessionApp(detected: payload.terminalApp, tty: payload.terminalTTY)
-                if app != payload.terminalApp { payload.terminalSessionID = nil }
-                payload.terminalApp = app
+                (payload.terminalApp, payload.terminalSessionID) = HostAppResolver.sessionLocation(
+                    app: payload.terminalApp, sessionID: payload.terminalSessionID, tty: payload.terminalTTY
+                )
 
                 let timeout = payload.hookEventName == .permissionRequest
                     ? interactiveCodexHookTimeout
@@ -81,9 +81,9 @@ struct AsuraNotchHooksCLI {
                 var payload = try decoder
                     .decode(ClaudeHookPayload.self, from: input)
                     .withRuntimeContext(environment: ProcessInfo.processInfo.environment)
-                let app = HostAppResolver.sessionApp(detected: payload.terminalApp, tty: payload.terminalTTY)
-                if app != payload.terminalApp { payload.terminalSessionID = nil }
-                payload.terminalApp = app
+                (payload.terminalApp, payload.terminalSessionID) = HostAppResolver.sessionLocation(
+                    app: payload.terminalApp, sessionID: payload.terminalSessionID, tty: payload.terminalTTY
+                )
                 payload.hookSource = sourceString
                 payload.conversationName = payload.transcriptPath.flatMap(ClaudeTranscriptDiscovery.conversationName)
 
@@ -132,9 +132,9 @@ struct AsuraNotchHooksCLI {
                 var payload = try decoder
                     .decode(GeminiHookPayload.self, from: input)
                     .withRuntimeContext(environment: ProcessInfo.processInfo.environment)
-                let app = HostAppResolver.sessionApp(detected: payload.terminalApp, tty: payload.terminalTTY)
-                if app != payload.terminalApp { payload.terminalSessionID = nil }
-                payload.terminalApp = app
+                (payload.terminalApp, payload.terminalSessionID) = HostAppResolver.sessionLocation(
+                    app: payload.terminalApp, sessionID: payload.terminalSessionID, tty: payload.terminalTTY
+                )
 
                 projectFolder = payload.cwd
                 _ = try? client.send(.processGeminiHook(payload), timeout: 45)
@@ -164,9 +164,9 @@ struct AsuraNotchHooksCLI {
                 var payload = try decoder
                     .decode(GrokHookPayload.self, from: input)
                     .withRuntimeContext(environment: ProcessInfo.processInfo.environment)
-                let app = HostAppResolver.sessionApp(detected: payload.terminalApp, tty: payload.terminalTTY)
-                if app != payload.terminalApp { payload.terminalSessionID = nil }
-                payload.terminalApp = app
+                (payload.terminalApp, payload.terminalSessionID) = HostAppResolver.sessionLocation(
+                    app: payload.terminalApp, sessionID: payload.terminalSessionID, tty: payload.terminalTTY
+                )
 
                 projectFolder = payload.cwd
                 // Client timeout slightly under managed hook timeout (45s) so
@@ -178,9 +178,9 @@ struct AsuraNotchHooksCLI {
                 var payload = try decoder
                     .decode(HermesHookPayload.self, from: input)
                     .withRuntimeContext(environment: ProcessInfo.processInfo.environment)
-                let app = HostAppResolver.sessionApp(detected: payload.terminalApp, tty: payload.terminalTTY)
-                if app != payload.terminalApp { payload.terminalSessionID = nil }
-                payload.terminalApp = app
+                (payload.terminalApp, payload.terminalSessionID) = HostAppResolver.sessionLocation(
+                    app: payload.terminalApp, sessionID: payload.terminalSessionID, tty: payload.terminalTTY
+                )
 
                 if ProcessInfo.processInfo.environment["ASURA_NOTCH_HOOK_DEBUG"] == "1" {
                     let data = try JSONEncoder().encode(payload)

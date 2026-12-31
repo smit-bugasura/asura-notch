@@ -350,6 +350,13 @@ struct TerminalJumpService {
             }
         }
 
+        // Apps that can open one session by link, see HostAppResolver.sessionLocation.
+        if let link = target.terminalSessionID,
+           ["warp", "warppreview", "t3code", "claude"].contains(URL(string: link)?.scheme),
+           (try? openAction([link])) != nil {
+            return "Opened the session in \(target.terminalApp)."
+        }
+
         if let hostAppName = unrecognizedHostAppName(target.terminalApp) {
             // The running app itself, because its file can have another name than its window.
             if let bundleIdentifier = runningAppFinder(hostAppName), (try? openAction(["-b", bundleIdentifier])) != nil {
@@ -426,8 +433,7 @@ struct TerminalJumpService {
                 try openAction(["-b", "com.openai.codex"])
                 return "Activated Codex.app."
             case "com.anthropic.claudefordesktop":
-                // Claude Desktop hosts the conversation in-app; there is no
-                // per-session deep link, so just bring the app forward.
+                // Only without a session link, which was tried above.
                 try openAction(["-b", "com.anthropic.claudefordesktop"])
                 return "Activated Claude."
             case "com.conductor.app":

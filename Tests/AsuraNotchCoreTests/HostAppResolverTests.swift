@@ -27,6 +27,31 @@ struct HostAppResolverTests {
     }
 
     @Test
+    func sessionLocationLinksToTheExactSession() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        func sessionID(_ app: String, _ environment: [String: String], tty: String? = nil) -> String? {
+            HostAppResolver.sessionLocation(
+                app: app, sessionID: "own-id", tty: tty, environment: environment, homeDirectory: home, host: nil
+            ).sessionID
+        }
+
+        #expect(sessionID("T3 Code", ["T3CODE_THREAD_ID": "thread"]) == "own-id")
+        let userdata = home.appendingPathComponent(".t3/userdata")
+        try FileManager.default.createDirectory(at: userdata, withIntermediateDirectories: true)
+        try "machine\n".write(to: userdata.appendingPathComponent("environment-id"), atomically: true, encoding: .utf8)
+        #expect(sessionID("T3 Code", ["T3CODE_THREAD_ID": "thread"]) == "t3code://threads/machine/thread")
+
+        #expect(sessionID("Claude.app", ["CLAUDE_CODE_HOST_SESSION_ID": "local_1"]) == "claude://code/continue?session=local_1")
+
+        let warp = ["WARP_FOCUS_URL": "warp://session/abc"]
+        #expect(sessionID("Warp", warp, tty: "/dev/ttys001") == "warp://session/abc")
+        #expect(sessionID("Warp", warp.merging(["TMUX": "/tmp/tmux"]) { $1 }, tty: "/dev/ttys001") == "own-id")
+        // Warp's variables leak into an app opened from it.
+        #expect(sessionID("VS Code", warp, tty: "/dev/ttys001") == "own-id")
+    }
+
+    @Test
     func appNamePrefersInfoPlistOverBundleFolderName() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
