@@ -43,12 +43,12 @@ a,button,summary{transition:background-color .18s,color .18s,transform .18s,opac
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 26px;border-radius:27px;font-weight:600;text-decoration:none;background:var(--ink);color:#fff;transition:transform .2s}
 .btn:active{transform:scale(.97);transition-duration:.06s}.btn svg{width:18px;height:18px;margin-top:-2px}.btn b{font-weight:600}
 .btn.quiet{background:#fff9;color:var(--ink)}
-@media(hover:hover){.btn:not(:active):hover{transform:translateY(-2px);background:#3a2614}.btn.quiet:not(:active):hover{background:#fff}.which [aria-pressed=false]:hover{background:#fff6}summary:hover{color:var(--red)}}
+@media(hover:hover){.btn:not(:active):hover{transform:translateY(-2px);background:#3a2614}.btn.quiet:not(:active):hover{background:#fff}.asks .btn.quiet:not(:active):hover{background:#ffe39b}summary:hover{color:var(--red)}}
 
 /* First screen: the page is the Mac's screen */
 .hero{position:relative;overflow:hidden;background:linear-gradient(#fff5da,#ffe19a 52%,#ffc650 82%)}
-.menu{position:absolute;inset:0 0 auto;height:44px;padding-inline:24px;display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:500}
-.menu a{text-decoration:none;padding:10px}@media(hover:hover){.menu nav a:hover{text-decoration:underline;text-underline-offset:4px}}
+.menu{position:absolute;inset:0 0 auto;height:44px;padding-inline:24px;display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:500;z-index:3;pointer-events:none}
+.menu a{pointer-events:auto;text-decoration:none;padding:10px}@media(hover:hover){.menu nav a:hover{text-decoration:underline;text-underline-offset:4px}}
 .menu .me{display:flex;align-items:center;gap:8px;font:600 17px Gabarito,sans-serif}.me img{width:26px;height:26px}
 .stage{position:relative;height:306px}
 .notch{position:absolute;top:0;left:50%;translate:-50% 0;width:640px;max-width:calc(100% - 40px);background:#000;color:#fff;border-radius:0 0 30px 30px;font:15px/1.4 var(--ui);height:42px;overflow:visible;transition:height .5s var(--spring),width .5s var(--spring),border-radius .5s;box-shadow:0 24px 50px -18px #6b3a0070}
@@ -86,7 +86,8 @@ a,button,summary{transition:background-color .18s,color .18s,transform .18s,opac
 .words>.me{display:none}
 .asura{position:relative;width:min(100%,450px);justify-self:center;margin:14px 0 26px;cursor:pointer;-webkit-tap-highlight-color:#0000;user-select:none}
 .asura::before{content:"";position:absolute;width:112%;aspect-ratio:1;left:-6%;top:-9%;border-radius:50%;background:#fff2c4}
-.body{display:block;position:relative;transform-origin:50% 100%;transition:transform .7s var(--spring);animation:rise .9s .1s var(--spring) both}
+.body{display:block;position:relative;transform-origin:50% 100%;transition:transform .7s var(--spring);}
+.asura:not([data-mood]) .body{animation:rise .9s .1s var(--spring) both}
 @keyframes rise{from{transform:translateY(46%)}}
 .asura img{position:relative;width:100%}
 .asura .p{position:absolute;width:9.97%;translate:var(--x,0) var(--y,0);transition:translate .12s ease-out}
@@ -100,9 +101,9 @@ a,button,summary{transition:background-color .18s,color .18s,transform .18s,opac
 [data-mood=cheer] .lids,[data-mood=poke] .lids,[data-mood=sleep] .lids{opacity:1}
 [data-mood=sleep] .lids{transition:opacity .9s ease-in}.asura:is(.blink,[data-mood=sleep]):not([data-mood=cheer],[data-mood=poke]) .lids::before,.asura:is(.blink,[data-mood=sleep]):not([data-mood=cheer],[data-mood=poke]) .lids::after{border-width:0 0 8px;top:13%}
 [data-mood=cheer] .body{animation:cheer .62s ease-in-out 2}
-@keyframes cheer{0%,100%{transform:none}18%{transform:scale(1.05,.93)}52%{transform:scale(.95,1.09)}84%{transform:scale(1.03,.96)}}
+@keyframes cheer{0%,100%{transform:none}20%{transform:scale(1.02,.97)}55%{transform:scale(.98,1.045)}85%{transform:scale(1.01,.985)}}
 [data-mood=poke] .body{animation:poke .5s ease-out}
-@keyframes poke{25%{transform:scale(1.07,.9)}60%{transform:scale(.98,1.03)}}
+@keyframes poke{35%{transform:scale(1.02,.97)}70%{transform:scale(.995,1.01)}}
 [data-mood=sulk] .body{transform:translateY(44%)}[data-mood=sulk] i::before{transform:translateY(-46%);transition:transform .4s}
 [data-mood=sulk] i:nth-of-type(1){transform:rotate(9deg)}[data-mood=sulk] i:nth-of-type(2){transform:rotate(-9deg)}
 [data-mood=sleep] .body{animation:breathe 4.4s ease-in-out infinite}
@@ -232,13 +233,15 @@ a,button,summary{transition:background-color .18s,color .18s,transform .18s,opac
 details{border-bottom:1px solid #ecdfca}details:first-child{border-top:1px solid #ecdfca}
 summary{list-style:none;cursor:pointer;min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:20px;font:600 20px/1.25 Gabarito,sans-serif}summary::-webkit-details-marker{display:none}
 summary::after{content:"";flex:none;width:16px;height:16px;background:linear-gradient(var(--ink),var(--ink)) 50%/16px 2.5px no-repeat,linear-gradient(var(--ink),var(--ink)) 50%/2.5px 16px no-repeat;transition:rotate .25s}
-details[open] summary::after{rotate:45deg}details p{padding:0 40px 22px 0;color:var(--soft);max-width:64ch}
+details[open] summary::after{rotate:45deg}
+:root{interpolate-size:allow-keywords}details::details-content{height:0;overflow:clip;transition:height .3s ease,content-visibility .3s allow-discrete}details[open]::details-content{height:auto}
+details p{padding:0 40px 22px 0;color:var(--soft);max-width:64ch}
 
 .get{background:linear-gradient(#ffe9b5,#ffc650);padding-bottom:0;overflow:hidden}
 .ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;list-style:none;margin:0 0 40px;padding:0}
 .agent{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,4vw,56px);margin-top:clamp(56px,6vw,88px);align-items:center;scroll-margin-top:80px}
 .agent p{color:#543c22;margin:10px 0 22px;max-width:44ch}.agent>div>.btn{margin-top:18px;min-width:204px}
-.which{display:flex;gap:4px}.which button{min-height:44px;padding:0 18px;border-radius:22px;font-weight:600}.which [aria-pressed=true]{background:#fff}
+.asks .btn.quiet{background:#f3e6cf;margin-bottom:24px}.asks pre{margin:0 0 24px;white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;color:#3b2a18}
 .agent pre{margin:0;height:380px;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);border-radius:36px;padding:28px 30px;font:13.5px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;color:#3b2a18}
 .ways li{display:grid;grid-template-rows:auto 1fr;gap:20px}.ways p{color:#543c22;margin-top:6px;font-size:16px}
 .pic{height:204px;border-radius:36px;background:#fff8e4;display:flex;align-items:center;justify-content:center;gap:18px;padding:0 22px;font:14px/1.35 var(--ui)}
@@ -277,14 +280,14 @@ footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 /* Hover and press for the small controls */
 @media(hover:hover){.mac button:hover{background:#000}.lidbar button:hover{background:#3a2614}.todo:hover::before{border-color:currentColor}.file:hover{background:#0000000d;transform:translateY(-3px)}footer a:hover,.asks a:hover{text-decoration-thickness:2px}.try [aria-pressed=true]:hover,.try [aria-selected=true]:hover{background:#fff}}
-.acts button:active,.round:active,.mac button:active,.lidbar button:active,.pick button:active,.try button:active,.which button:active{transform:scale(.95)}
+.acts button:active,.round:active,.mac button:active,.lidbar button:active,.pick button:active,.try button:active{transform:scale(.95)}
 </style>
 </head>
 <body>
 <header class="hero" data-sign="run">
  <div class="menu">
   <a class="me" href="#top"><img src="img/icon.webp" alt="">Asura Notch</a>
-  <nav><a href="#story">How it works</a><a href="#asura">Meet Asura</a><a href="#questions">Questions</a><a href="https://github.com/smit-bugasura/asura-notch">GitHub</a></nav>
+  <nav><a href="#story">How it works</a><a href="#asura">Meet Asura</a><a href="#questions">FAQ</a><a href="https://github.com/smit-bugasura/asura-notch">GitHub</a></nav>
  </div>
  <div class="stage" id="top"><div class="notch" id="notch" role="region" aria-label="Asura Notch, a working example" aria-live="polite"></div></div>
  <div class="try" id="try"></div>
@@ -366,39 +369,12 @@ footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
 
 <section class="asks band" id="questions" data-sign="wait"><div class="wrap">
  <h2>Good questions</h2><div>
- <details open><summary>Is it really free?</summary><p>Yes. There is no account, no trial and no paid version. The code is open source under GPL v3.</p></details>
- <details><summary>Do I need a Mac with a notch?</summary><p>No. On other Macs it sits at the top of the screen in the same way. You do need Apple silicon (M1 or later) and macOS 14 or later.</p></details>
- <details><summary>What does it change on my Mac?</summary><p>When you turn on an agent, Asura Notch adds its hooks to that agent's settings file, so the agent can tell the notch what it is doing. You can remove them on the same page.</p></details>
- <details><summary>Why does macOS warn me when I open it?</summary><p>Because the app isn't signed with a paid Apple Developer account. You allow it once per version in System Settings. The code is public, so you can also check it or build it yourself.</p></details>
- <details><summary>Will it update by itself?</summary><p>No. The app never goes online, so you get a new version by downloading it from <a href="https://github.com/smit-bugasura/asura-notch/releases">the releases page</a>.</p></details>
- <details><summary>How do I remove it?</summary><p>Open Settings, then Setup, and remove the hooks of your agents. Then quit the app and drag it from Applications to the Trash. Or give your agent <a href="#agent" data-remove>the remove prompt</a>, which clears the leftover files too.</p></details>
- </div>
-</div></section>
-
-<section class="get band" id="install" data-sign="ok"><div class="wrap">
- <div class="head"><h2>Let him move in</h2><p class="lead">Three steps, and the second one looks scarier than it is.</p></div>
- <ol class="ways">
-  <li><div class="pic"><img src="img/icon.webp" width="160" height="160" alt="" loading="lazy"><svg width="42" viewBox="0 0 42 20" fill="none" stroke="#1c1108" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10h36M30 2l8 8-8 8"/></svg><svg width="86" viewBox="0 0 86 72" aria-hidden="true"><path fill="#3f8fe0" d="M4 10a7 7 0 0 1 7-7h19l8 9h37a7 7 0 0 1 7 7v44a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z"/><path fill="#6db3f5" d="M4 24a6 6 0 0 1 6-6h66a6 6 0 0 1 6 6v39a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z"/><path stroke="#fff" stroke-width="4" stroke-linecap="round" d="m35 55 10-24M45 31l3 7M51 45l4 10M30 48h26"/></svg></div><div><h3>Drag it into Applications</h3><p>Download the DMG, open it and drag Asura Notch across.</p></div></li>
-  <li><div class="pic"><div class="ask"><b>Privacy &amp; Security</b><p>"Asura Notch" was blocked to protect your Mac.</p><span>Open Anyway</span></div></div><div><h3>Allow it once</h3><p>Open the app and click Done when macOS says it can't check it. Then scroll down in System Settings, Privacy &amp; Security, and click Open Anyway.</p></div></li>
-  <li><div class="pic"><div class="sw"><div>Claude Code<i></i></div><div>Codex<i></i></div><div>Cursor<i class="no"></i></div></div></div><div><h3>Turn on your agents</h3><p>In the app's settings, open Setup and switch on the ones you use.</p></div></li>
- </ol>
- <div class="end"><a class="btn" data-get href="https://github.com/smit-bugasura/asura-notch/releases/latest/download/Asura-Notch.dmg"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9M5 8l4 4 4-4M3 16h12"/></svg><b>Download for Mac</b></a><p class="fine">Free. For M1 Macs or later, with macOS 14 or later.</p></div>
- <div class="agent" id="agent"><div><h3>Or let your agent do it</h3><p>Paste this into Claude Code, Codex or Cursor. It asks before it connects anything, and it never turns off your Mac's protection.</p>
-   <div class="which" role="group" aria-label="Which prompt"><button data-p="in" aria-pressed="true">Install</button><button data-p="out" aria-pressed="false">Remove</button></div>
-   <button class="btn" data-copy><b>Copy the prompt</b></button></div>
-  <pre id="p-in" tabindex="0" aria-label="Install prompt">Install Asura Notch on this Mac for me. It is a free, open source app that shows my AI coding sessions in the notch: https://github.com/smit-bugasura/asura-notch
-
-1. Check that this Mac has Apple silicon and macOS 14 or later. If not, stop and tell me.
-2. Download https://github.com/smit-bugasura/asura-notch/releases/latest/download/Asura-Notch.dmg to a temporary folder. Compare its SHA-256 with the "digest" of that file at https://api.github.com/repos/smit-bugasura/asura-notch/releases/latest and stop if they differ.
-3. If Asura Notch is already running, quit it. Mount the DMG and copy "Asura Notch.app" to /Applications. If an older copy is there, move it to the Trash first. Then eject the DMG and delete the download.
-4. Ask me which of my coding agents to connect. Connecting adds hooks to that agent's settings file, and my other settings stay as they are. With H="/Applications/Asura Notch.app/Contents/Helpers", run:
-   Claude Code: "$H/AsuraNotchSetup" installClaude --hooks-binary "$H/AsuraNotchHooks"
-   Codex: "$H/AsuraNotchSetup" install --hooks-binary "$H/AsuraNotchHooks"
-   For Cursor, Gemini CLI and any other agent, tell me to open Settings, then Setup, in the app.
-5. Open the app. If macOS blocks it, do not work around that and do not turn off any protection. Tell me to open System Settings, Privacy &amp; Security, scroll down and click Open Anyway.
-6. Check it with "$H/AsuraNotchSetup" statusClaude and "$H/AsuraNotchSetup" status. Then tell me what you changed, and that I should start a new agent session to see it in the notch.
-
-Do not use sudo.</pre><pre id="p-out" tabindex="0" aria-label="Remove prompt" hidden>Remove Asura Notch from this Mac for me. Show me what you found and wait for my OK before you change anything.
+ <details name="q" open><summary>Is it really free?</summary><p>Yes. There is no account, no trial and no paid version. The code is open source under GPL v3.</p></details>
+ <details name="q"><summary>Do I need a Mac with a notch?</summary><p>No. On other Macs it sits at the top of the screen in the same way. You do need Apple silicon (M1 or later) and macOS 14 or later.</p></details>
+ <details name="q"><summary>What does it change on my Mac?</summary><p>When you turn on an agent, Asura Notch adds its hooks to that agent's settings file, so the agent can tell the notch what it is doing. You can remove them on the same page.</p></details>
+ <details name="q"><summary>Why does macOS warn me when I open it?</summary><p>Because the app isn't signed with a paid Apple Developer account. You allow it once per version in System Settings. The code is public, so you can also check it or build it yourself.</p></details>
+ <details name="q"><summary>Will it update by itself?</summary><p>No. The app never goes online, so you get a new version by downloading it from <a href="https://github.com/smit-bugasura/asura-notch/releases">the releases page</a>.</p></details>
+ <details name="q"><summary>How do I remove it?</summary><p>Open Settings, then Setup, and remove the hooks of your agents. Then quit the app and drag it from Applications to the Trash. Or let your agent do it. It clears the leftover files too, and asks you first.</p><button class="btn quiet" data-copy="out"><b>Copy the remove prompt</b></button><pre id="p-out" tabindex="0" aria-label="Remove prompt" hidden>Remove Asura Notch from this Mac for me. Show me what you found and wait for my OK before you change anything.
 
 1. Leave the app in place for now, because its helper takes the hooks out. With H="/Applications/Asura Notch.app/Contents/Helpers", run the line for each agent I have:
    Claude Code: "$H/AsuraNotchSetup" uninstallClaude
@@ -413,6 +389,32 @@ Do not use sudo.</pre><pre id="p-out" tabindex="0" aria-label="Remove prompt" hi
    ~/.asura-notch
 5. Delete its saved settings: defaults delete app.asuranotch.AsuraNotch
 6. Tell me what you removed and what you left. I will empty the Trash myself.
+
+Do not use sudo.</pre></details>
+ </div>
+</div></section>
+
+<section class="get band" id="install" data-sign="ok"><div class="wrap">
+ <div class="head"><h2>Let him move in</h2><p class="lead">Three steps, and the second one looks scarier than it is.</p></div>
+ <ol class="ways">
+  <li><div class="pic"><img src="img/icon.webp" width="160" height="160" alt="" loading="lazy"><svg width="42" viewBox="0 0 42 20" fill="none" stroke="#1c1108" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10h36M30 2l8 8-8 8"/></svg><svg width="86" viewBox="0 0 86 72" aria-hidden="true"><path fill="#3f8fe0" d="M4 10a7 7 0 0 1 7-7h19l8 9h37a7 7 0 0 1 7 7v44a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z"/><path fill="#6db3f5" d="M4 24a6 6 0 0 1 6-6h66a6 6 0 0 1 6 6v39a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z"/><path stroke="#fff" stroke-width="4" stroke-linecap="round" d="m35 55 10-24M45 31l3 7M51 45l4 10M30 48h26"/></svg></div><div><h3>Drag it into Applications</h3><p>Download the DMG, open it and drag Asura Notch across.</p></div></li>
+  <li><div class="pic"><div class="ask"><b>Privacy &amp; Security</b><p>"Asura Notch" was blocked to protect your Mac.</p><span>Open Anyway</span></div></div><div><h3>Allow it once</h3><p>Open the app and click Done when macOS says it can't check it. Then scroll down in System Settings, Privacy &amp; Security, and click Open Anyway.</p></div></li>
+  <li><div class="pic"><div class="sw"><div>Claude Code<i></i></div><div>Codex<i></i></div><div>Cursor<i class="no"></i></div></div></div><div><h3>Turn on your agents</h3><p>In the app's settings, open Setup and switch on the ones you use.</p></div></li>
+ </ol>
+ <div class="end"><a class="btn" data-get href="https://github.com/smit-bugasura/asura-notch/releases/latest/download/Asura-Notch.dmg"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9M5 8l4 4 4-4M3 16h12"/></svg><b>Download for Mac</b></a><p class="fine">Free. For M1 Macs or later, with macOS 14 or later.</p></div>
+ <div class="agent" id="agent"><div><h3>Or let your agent do it</h3><p>Paste this into Claude Code, Codex or Cursor. It asks before it connects anything, and it never turns off your Mac's protection.</p>
+   <button class="btn" data-copy="in"><b>Copy the prompt</b></button></div>
+  <pre id="p-in" tabindex="0" aria-label="Install prompt">Install Asura Notch on this Mac for me. It is a free, open source app that shows my AI coding sessions in the notch: https://github.com/smit-bugasura/asura-notch
+
+1. Check that this Mac has Apple silicon and macOS 14 or later. If not, stop and tell me.
+2. Download https://github.com/smit-bugasura/asura-notch/releases/latest/download/Asura-Notch.dmg to a temporary folder. Compare its SHA-256 with the "digest" of that file at https://api.github.com/repos/smit-bugasura/asura-notch/releases/latest and stop if they differ.
+3. If Asura Notch is already running, quit it. Mount the DMG and copy "Asura Notch.app" to /Applications. If an older copy is there, move it to the Trash first. Then eject the DMG and delete the download.
+4. Ask me which of my coding agents to connect. Connecting adds hooks to that agent's settings file, and my other settings stay as they are. With H="/Applications/Asura Notch.app/Contents/Helpers", run:
+   Claude Code: "$H/AsuraNotchSetup" installClaude --hooks-binary "$H/AsuraNotchHooks"
+   Codex: "$H/AsuraNotchSetup" install --hooks-binary "$H/AsuraNotchHooks"
+   For Cursor, Gemini CLI and any other agent, tell me to open Settings, then Setup, in the app.
+5. Open the app. If macOS blocks it, do not work around that and do not turn off any protection. Tell me to open System Settings, Privacy &amp; Security, scroll down and click Open Anyway.
+6. Check it with "$H/AsuraNotchSetup" statusClaude and "$H/AsuraNotchSetup" status. Then tell me what you changed, and that I should start a new agent session to see it in the notch.
 
 Do not use sudo.</pre></div>
 </div><div class="crowd" id="crowd" aria-hidden="true"></div></section>
@@ -499,13 +501,10 @@ const watchJump=new IntersectionObserver(([e])=>seenJump=e.isIntersecting,{thres
 setInterval(()=>{if(!asked&&seenJump&&!document.hidden)jump(order[3])},2400);
 
 /* The prompts for an agent */
-const pick=k=>{all('.which button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===k));$('p-in').hidden=k!=='in';$('p-out').hidden=k!=='out'};
-all('.which button').forEach(b=>b.onclick=()=>pick(b.dataset.p));
-document.querySelector('[data-remove]').onclick=()=>pick('out');
 all('[data-copy]').forEach(b=>{const t=b.querySelector('b'),was=t.textContent;let back;b.onclick=async()=>{
- const k=b.dataset.copy||document.querySelector('.which [aria-pressed=true]').dataset.p,p=$('p-'+k);
+ const p=$('p-'+b.dataset.copy);
  try{await navigator.clipboard.writeText(p.textContent);t.textContent='Copied, now paste it'}
- catch{pick(k);p.scrollIntoView({block:'center'});getSelection().selectAllChildren(p);t.textContent='Press ⌘C to copy'}
+ catch{p.hidden=false;p.scrollIntoView({block:'center'});getSelection().selectAllChildren(p);t.textContent='Press ⌘C to copy'}
  clearTimeout(back);back=setTimeout(()=>t.textContent=was,2600)
 }});
 
