@@ -1,13 +1,6 @@
 import Foundation
 import AsuraNotchCore
 
-enum SpotlightActivityTone {
-    case live
-    case idle
-    case ready
-    case attention
-}
-
 enum NotchSessionPresence: Equatable {
     case running
     case active
@@ -258,24 +251,6 @@ extension AgentSession {
             }
 
             return jumpTarget != nil ? "Ready" : "Completed"
-        }
-    }
-
-    var spotlightActivityTone: SpotlightActivityTone {
-        if phase.requiresAttention {
-            return .attention
-        }
-
-        switch phase {
-        case .running:
-            return .live
-        case .completed:
-            if lastAssistantMessageText?.trimmedForSurface.isEmpty == false {
-                return .idle
-            }
-            return .ready
-        case .waitingForApproval, .waitingForAnswer:
-            return .attention
         }
     }
 

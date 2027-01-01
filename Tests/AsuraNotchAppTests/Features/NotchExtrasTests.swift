@@ -24,7 +24,7 @@ struct NotchExtrasTests {
             TodoItem(id: "tonight", title: "", due: now.addingTimeInterval(3_600)),
             TodoItem(id: "late", title: "", due: now.addingTimeInterval(-86_400 * 3)),
         ]
-        #expect(NotchExtras.today(items, now: now).map(\.id) == ["late", "tonight", "undated"])
+        #expect(Agenda.today(items, now: now).map(\.id) == ["late", "tonight", "undated"])
     }
 
     @Test

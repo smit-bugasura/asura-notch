@@ -53,11 +53,15 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         let configURL = codexDirectory.appendingPathComponent("config.toml")
         let hooksURL = codexDirectory.appendingPathComponent("hooks.json")
         let manifestURL = resolvedManifestURL()
-        let resolvedHooksBinaryURL = resolvedHooksBinaryURL(explicitURL: hooksBinaryURL)
+        let resolvedHooksBinaryURL = HookConfigFile.hooksBinary(
+            explicit: hooksBinaryURL,
+            managed: managedHooksBinaryURL,
+            fileManager: fileManager
+        )
 
         let configContents = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
         let hooksData = try? Data(contentsOf: hooksURL)
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(CodexHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let managedCommand = manifest?.hookCommand ?? resolvedHooksBinaryURL.map { CodexHookInstaller.hookCommand(for: $0.path) }
         let managedHooksPresent = ((try? CodexHookInstaller.uninstallHooksJSON(
             existingData: hooksData,
@@ -101,10 +105,10 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         let hooksMutation = try CodexHookInstaller.installHooksJSON(existingData: existingHooks, hookCommand: command)
 
         if featureMutation.changed, fileManager.fileExists(atPath: configURL.path) {
-            try backupFile(at: configURL)
+            try HookConfigFile.backUp(configURL, fileManager: fileManager)
         }
         if hooksMutation.changed, fileManager.fileExists(atPath: hooksURL.path) {
-            try backupFile(at: hooksURL)
+            try HookConfigFile.backUp(hooksURL, fileManager: fileManager)
         }
 
         try featureMutation.contents.write(to: configURL, atomically: true, encoding: .utf8)
@@ -116,10 +120,7 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
             hookCommand: command,
             enabledCodexHooksFeature: featureMutation.featureEnabledByInstaller
         )
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(manifest).write(to: manifestURL, options: .atomic)
+        try HookConfigFile.writeManifest(manifest, to: manifestURL)
         if fileManager.fileExists(atPath: legacyManifestURL.path) {
             try fileManager.removeItem(at: legacyManifestURL)
         }
@@ -135,7 +136,7 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         let primaryManifestURL = codexDirectory.appendingPathComponent(CodexHookInstallerManifest.fileName)
         let legacyManifestURL = codexDirectory.appendingPathComponent(CodexHookInstallerManifest.legacyFileName)
 
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(CodexHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let existingHooks = try? Data(contentsOf: hooksURL)
         let hooksMutation = try CodexHookInstaller.uninstallHooksJSON(
             existingData: existingHooks,
@@ -143,7 +144,7 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         )
 
         if hooksMutation.changed, fileManager.fileExists(atPath: hooksURL.path) {
-            try backupFile(at: hooksURL)
+            try HookConfigFile.backUp(hooksURL, fileManager: fileManager)
         }
 
         if let hooksData = hooksMutation.contents {
@@ -158,7 +159,7 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
 
             if featureMutation.changed {
                 if fileManager.fileExists(atPath: configURL.path) {
-                    try backupFile(at: configURL)
+                    try HookConfigFile.backUp(configURL, fileManager: fileManager)
                 }
                 try featureMutation.contents.write(to: configURL, atomically: true, encoding: .utf8)
             }
@@ -171,17 +172,6 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         return try status()
     }
 
-    private func loadManifest(at url: URL) throws -> CodexHookInstallerManifest? {
-        guard fileManager.fileExists(atPath: url.path) else {
-            return nil
-        }
-
-        let data = try Data(contentsOf: url)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(CodexHookInstallerManifest.self, from: data)
-    }
-
     private func resolvedManifestURL() -> URL {
         let primaryURL = codexDirectory.appendingPathComponent(CodexHookInstallerManifest.fileName)
         if fileManager.fileExists(atPath: primaryURL.path) {
@@ -190,32 +180,5 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
 
         let legacyURL = codexDirectory.appendingPathComponent(CodexHookInstallerManifest.legacyFileName)
         return fileManager.fileExists(atPath: legacyURL.path) ? legacyURL : primaryURL
-    }
-
-    private func resolvedHooksBinaryURL(explicitURL: URL?) -> URL? {
-        if let explicitURL {
-            return explicitURL.standardizedFileURL
-        }
-
-        guard fileManager.isExecutableFile(atPath: managedHooksBinaryURL.path) else {
-            return nil
-        }
-
-        return managedHooksBinaryURL
-    }
-
-    private func backupFile(at url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else {
-            return
-        }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let timestamp = formatter.string(from: .now).replacingOccurrences(of: ":", with: "-")
-        let backupURL = url.appendingPathExtension("backup.\(timestamp)")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
-        }
-        try fileManager.copyItem(at: url, to: backupURL)
     }
 }

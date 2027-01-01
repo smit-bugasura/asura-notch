@@ -82,9 +82,16 @@ struct UnifiedBars: View {
         }
 
         func update(mode: Mode, tint: NSColor) {
+            // SwiftUI calls this on every redraw; only a real change restarts the motion.
+            guard mode != self.mode || tint != tintColor else { return }
             self.mode = mode
             tintColor = tint
             needsLayout = true
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            needsLayout = true // Leaving a window ends all layer animations.
         }
 
         override func layout() {

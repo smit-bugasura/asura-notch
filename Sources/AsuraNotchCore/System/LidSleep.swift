@@ -9,8 +9,8 @@ public enum LidSleep {
     /// The command of `AsuraNotchSetup` that runs `holdUntilInputEnds()`.
     public static let holdCommand = "holdLid"
 
-    /// False on Macs without a lid.
-    public static var hasLid: Bool { lidIsClosed != nil }
+    /// False on Macs without a lid. This never changes, so it is asked once.
+    public static let hasLid = lidIsClosed != nil
 
     private static var lidIsClosed: Bool? {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))

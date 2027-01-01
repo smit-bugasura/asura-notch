@@ -83,8 +83,8 @@ struct ForegroundTerminalSessionProbe {
             return focusedTerminalID == sessionTerminalID
 
         case "com.apple.Terminal":
-            guard let focusedTTY = normalizedTTY(await terminalFocusedTTY()),
-                  let sessionTTY = normalizedTTY(jumpTarget.terminalTTY) else {
+            guard let focusedTTY = normalizedTTYForMatching(await terminalFocusedTTY()),
+                  let sessionTTY = normalizedTTYForMatching(jumpTarget.terminalTTY) else {
                 return false
             }
             return focusedTTY == sessionTTY
@@ -98,8 +98,8 @@ struct ForegroundTerminalSessionProbe {
                 return true
             }
 
-            if let focusedTTY = normalizedTTY(focusedSession?.tty),
-               let sessionTTY = normalizedTTY(jumpTarget.terminalTTY),
+            if let focusedTTY = normalizedTTYForMatching(focusedSession?.tty),
+               let sessionTTY = normalizedTTYForMatching(jumpTarget.terminalTTY),
                focusedTTY == sessionTTY {
                 return true
             }
@@ -156,23 +156,6 @@ struct ForegroundTerminalSessionProbe {
             sessionID: values.indices.contains(0) ? nonEmptyValue(values[0]) : nil,
             tty: values.indices.contains(1) ? nonEmptyValue(values[1]) : nil
         )
-    }
-
-    private func nonEmptyValue(_ value: String?) -> String? {
-        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !trimmed.isEmpty else {
-            return nil
-        }
-
-        return trimmed
-    }
-
-    private func normalizedTTY(_ value: String?) -> String? {
-        guard let trimmed = nonEmptyValue(value) else {
-            return nil
-        }
-
-        return trimmed.hasPrefix("/dev/") ? trimmed : "/dev/\(trimmed)"
     }
 
     private static func runAppleScript(_ script: String) async throws -> String {

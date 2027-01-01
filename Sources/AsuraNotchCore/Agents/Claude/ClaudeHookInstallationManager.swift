@@ -50,10 +50,14 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
     public func status(hooksBinaryURL: URL? = nil) throws -> ClaudeHookInstallationStatus {
         let settingsURL = claudeDirectory.appendingPathComponent("settings.json")
         let manifestURL = resolvedManifestURL()
-        let resolvedHooksBinaryURL = resolvedHooksBinaryURL(explicitURL: hooksBinaryURL)
+        let resolvedHooksBinaryURL = HookConfigFile.hooksBinary(
+            explicit: hooksBinaryURL,
+            managed: managedHooksBinaryURL,
+            fileManager: fileManager
+        )
 
         let settingsData = try? Data(contentsOf: settingsURL)
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(ClaudeHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let managedCommand = manifest?.hookCommand ?? resolvedHooksBinaryURL.map { ClaudeHookInstaller.hookCommand(for: $0.path, source: hookSource) }
         let uninstallMutation = try ClaudeHookInstaller.uninstallSettingsJSON(
             existingData: settingsData,
@@ -91,7 +95,7 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         )
 
         if mutation.changed, fileManager.fileExists(atPath: settingsURL.path) {
-            try backupFile(at: settingsURL)
+            try HookConfigFile.backUp(settingsURL, fileManager: fileManager)
         }
 
         if let contents = mutation.contents {
@@ -99,10 +103,7 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         }
 
         let manifest = ClaudeHookInstallerManifest(hookCommand: command)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(manifest).write(to: manifestURL, options: .atomic)
+        try HookConfigFile.writeManifest(manifest, to: manifestURL)
         if fileManager.fileExists(atPath: legacyManifestURL.path) {
             try fileManager.removeItem(at: legacyManifestURL)
         }
@@ -116,7 +117,7 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         let manifestURL = resolvedManifestURL()
         let primaryManifestURL = claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.fileName)
         let legacyManifestURL = claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.legacyFileName)
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(ClaudeHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let existingSettings = try? Data(contentsOf: settingsURL)
         let mutation = try ClaudeHookInstaller.uninstallSettingsJSON(
             existingData: existingSettings,
@@ -124,7 +125,7 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         )
 
         if mutation.changed, fileManager.fileExists(atPath: settingsURL.path) {
-            try backupFile(at: settingsURL)
+            try HookConfigFile.backUp(settingsURL, fileManager: fileManager)
         }
 
         if let contents = mutation.contents {
@@ -140,17 +141,6 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         return try status()
     }
 
-    private func loadManifest(at url: URL) throws -> ClaudeHookInstallerManifest? {
-        guard fileManager.fileExists(atPath: url.path) else {
-            return nil
-        }
-
-        let data = try Data(contentsOf: url)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(ClaudeHookInstallerManifest.self, from: data)
-    }
-
     private func resolvedManifestURL() -> URL {
         let primaryURL = claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.fileName)
         if fileManager.fileExists(atPath: primaryURL.path) {
@@ -159,32 +149,5 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
 
         let legacyURL = claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.legacyFileName)
         return fileManager.fileExists(atPath: legacyURL.path) ? legacyURL : primaryURL
-    }
-
-    private func resolvedHooksBinaryURL(explicitURL: URL?) -> URL? {
-        if let explicitURL {
-            return explicitURL.standardizedFileURL
-        }
-
-        guard fileManager.isExecutableFile(atPath: managedHooksBinaryURL.path) else {
-            return nil
-        }
-
-        return managedHooksBinaryURL
-    }
-
-    private func backupFile(at url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else {
-            return
-        }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let timestamp = formatter.string(from: .now).replacingOccurrences(of: ":", with: "-")
-        let backupURL = url.appendingPathExtension("backup.\(timestamp)")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
-        }
-        try fileManager.copyItem(at: url, to: backupURL)
     }
 }

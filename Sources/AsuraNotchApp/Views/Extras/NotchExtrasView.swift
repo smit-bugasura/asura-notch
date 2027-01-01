@@ -75,13 +75,13 @@ struct NotchStats: View {
 
     @ViewBuilder
     private var meeting: some View {
-        if !extras.calendarAccess {
-            Button { extras.requestAccess(to: .event) } label: {
+        if !extras.agenda.calendarAccess {
+            Button { extras.agenda.requestAccess(to: .event) } label: {
                 figure(lang.t("extras.feature.meeting")) { Text(lang.t("extras.allow.calendar")) }
             }
             .buttonStyle(QuietButtonStyle(rest: 0.85))
-        } else if let meeting = extras.meeting {
-            let minutes = max(1, Int((meeting.start.timeIntervalSince(extras.clock) / 60).rounded(.up)))
+        } else if let meeting = extras.agenda.meeting {
+            let minutes = max(1, Int((meeting.start.timeIntervalSince(extras.agenda.clock) / 60).rounded(.up)))
             figure(
                 minutes < 60 ? lang.t("extras.meeting.in", minutes) : meeting.start.formatted(date: .omitted, time: .shortened),
                 isUrgent: minutes <= 5
@@ -210,20 +210,20 @@ struct NotchExtrasView: View {
                 .accessibilityLabel(lang.t("extras.todo.open"))
             }
 
-            if !extras.todoAccess {
+            if !extras.agenda.todoAccess {
                 message(lang.t("extras.todo.needsAccess")) {
-                    Button(lang.t("extras.allow")) { extras.requestAccess(to: .reminder) }.controlSize(.small)
+                    Button(lang.t("extras.allow")) { extras.agenda.requestAccess(to: .reminder) }.controlSize(.small)
                 }
-            } else if extras.todos.isEmpty {
-                message(extras.todoError ?? lang.t("extras.todo.empty")) { EmptyView() }
+            } else if extras.agenda.todos.isEmpty {
+                message(extras.agenda.todoError ?? lang.t("extras.todo.empty")) { EmptyView() }
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 7) {
-                        if let error = extras.todoError {
+                        if let error = extras.agenda.todoError {
                             Text(error).font(.system(size: 10.5)).foregroundStyle(.orange)
                         }
-                        ForEach(extras.todos) { todo in
-                            Button { extras.toggle(todo) } label: {
+                        ForEach(extras.agenda.todos) { todo in
+                            Button { extras.agenda.toggle(todo) } label: {
                                 HStack(spacing: 7) {
                                     Image(systemName: todo.isDone ? "checkmark.circle.fill" : "circle")
                                         .font(.system(size: 15))
@@ -256,10 +256,10 @@ struct NotchExtrasView: View {
     // MARK: - Music card
 
     private var musicCard: some View {
-        let playerColor: Color = extras.nowPlaying?.bundleID == NotchExtras.spotifyBundleID ? .green : .pink
+        let playerColor: Color = extras.music.nowPlaying?.bundleID == MusicPlayer.spotifyBundleID ? .green : .pink
         return HStack(spacing: 14) {
             Group {
-                if let artwork = extras.artwork {
+                if let artwork = extras.music.artwork {
                     Image(nsImage: artwork).resizable().scaledToFill()
                 } else {
                     Rectangle().fill(.white.opacity(0.08)).overlay {
@@ -274,19 +274,19 @@ struct NotchExtrasView: View {
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(extras.nowPlaying?.title ?? lang.t("extras.music.none"))
+                Text(extras.music.nowPlaying?.title ?? lang.t("extras.music.none"))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                Text(extras.musicError ?? extras.nowPlaying?.artist ?? lang.t("extras.music.hint"))
+                Text(extras.music.error ?? extras.music.nowPlaying?.artist ?? lang.t("extras.music.hint"))
                     .font(.system(size: 12.5))
-                    .foregroundStyle(extras.musicError == nil ? .white.opacity(0.6) : .orange)
-                    .lineLimit(extras.musicError == nil ? 1 : 2)
+                    .foregroundStyle(extras.music.error == nil ? .white.opacity(0.6) : .orange)
+                    .lineLimit(extras.music.error == nil ? 1 : 2)
                 Spacer(minLength: 0)
                 HStack(spacing: 10) {
                     musicButton("backward.fill", "extras.music.previous", command: "previous track")
                     musicButton(
-                        extras.nowPlaying?.isPlaying == true ? "pause.fill" : "play.fill",
+                        extras.music.nowPlaying?.isPlaying == true ? "pause.fill" : "play.fill",
                         "extras.music.playPause", command: "playpause", isMain: true
                     )
                     musicButton("forward.fill", "extras.music.next", command: "next track")
@@ -302,13 +302,13 @@ struct NotchExtrasView: View {
                     if model.hapticFeedbackEnabled {
                         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
                     }
-                    extras.music(command)
+                    extras.music.send(command)
                 }
             }
         }
         .background(alignment: .topLeading) {
-            if model.asura.musicGlows, let track = extras.nowPlaying {
-                let color = extras.artwork == nil ? playerColor : extras.artworkColor ?? .white
+            if model.asura.musicGlows, let track = extras.music.nowPlaying {
+                let color = extras.music.artwork == nil ? playerColor : extras.music.artworkColor ?? .white
                 // Fades out long before its edge, so it reads as light and not as a box.
                 RadialGradient(
                     stops: [(0, 0.38), (0.2, 0.26), (0.4, 0.14), (0.6, 0.06), (0.8, 0.015), (1, 0)].map {
@@ -326,7 +326,7 @@ struct NotchExtrasView: View {
     }
 
     private func musicButton(_ icon: String, _ key: String, command: String, isMain: Bool = false) -> some View {
-        Button { extras.music(command) } label: {
+        Button { extras.music.send(command) } label: {
             Image(systemName: icon)
                 .font(.system(size: isMain ? 22 : 15, weight: .semibold))
                 .foregroundStyle(.white)

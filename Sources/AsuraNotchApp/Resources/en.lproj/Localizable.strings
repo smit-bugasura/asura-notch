@@ -7,8 +7,6 @@
 "settings.tab.sound" = "Sound";
 "settings.tab.about" = "About";
 
-/* Settings - Section Headers */
-
 /* Settings - General */
 "settings.general.launchAtLogin" = "Open at login";
 "settings.general.monitor" = "Show the notch on";
@@ -100,8 +98,6 @@
 "settings.appearance.preview.promptSummarizeDesignBundle" = "Summarize the design notes";
 "settings.appearance.preview.completedEarlier" = "Completed earlier";
 
-/* Settings - Display */
-
 /* Settings - Sound */
 "settings.sound.notifications" = "Notification Sounds";
 "settings.sound.mute" = "Mute";
@@ -133,8 +129,6 @@
 "setup.diagnostics.repair" = "Repair Hooks";
 "setup.diagnostics.allHealthy" = "All hooks are healthy.";
 
-/* Settings - Placeholder */
-
 /* Settings - About */
 "settings.about.version" = "Version %@";
 "settings.about.credit" = "Based on [Open Island](https://github.com/Octane0411/open-vibe-island) by Octane0411 and contributors, with changes. GPL v3.";
@@ -144,8 +138,6 @@
 "island.quit.confirmTitle" = "Quit Asura Notch?";
 "island.quit.confirmAction" = "Quit";
 "island.quit.confirmMessage" = "Are you sure you want to quit?";
-
-/* Settings - Update */
 
 /* Island Panel - Bootstrap */
 "island.checkingTerminals" = "Checking open terminal sessions";
@@ -180,8 +172,6 @@
 "approval.allowOnce" = "Yes";
 "approval.alwaysAllow" = "Always Allow (%@)";
 
-
-/* Island Panel - Subagents & Tasks */
 
 /* Island Panel - Question */
 "question.submit" = "Submit Answers";
@@ -376,8 +366,6 @@
 "usage.alert.usedUp" = "%@: limit used up";
 "usage.alert.reset" = "%@: limit has reset";
 "usage.alert.resetsIn" = "resets in %@";
-
-/* Window Titles */
 
 /* Lid */
 "lid.title" = "Keep awake with the lid closed";

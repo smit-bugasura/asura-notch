@@ -46,9 +46,13 @@ public final class ZCodeHookInstallationManager: @unchecked Sendable {
     public func status(hooksBinaryURL: URL? = nil) throws -> ZCodeHookInstallationStatus {
         let configURL = zcodeDirectory.appendingPathComponent("config.json")
         let manifestURL = zcodeDirectory.appendingPathComponent(ZCodeHookInstallerManifest.fileName)
-        let resolvedBinaryURL = resolvedHooksBinaryURL(explicitURL: hooksBinaryURL)
+        let resolvedBinaryURL = HookConfigFile.hooksBinary(
+            explicit: hooksBinaryURL,
+            managed: managedHooksBinaryURL,
+            fileManager: fileManager
+        )
         let configData = try? Data(contentsOf: configURL)
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(ZCodeHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let managedCommand = manifest?.hookCommand
             ?? resolvedBinaryURL.map { ZCodeHookInstaller.hookCommand(for: $0.path) }
 
@@ -91,7 +95,7 @@ public final class ZCodeHookInstallationManager: @unchecked Sendable {
         )
 
         if mutation.changed, fileManager.fileExists(atPath: configURL.path) {
-            try backupFile(at: configURL)
+            try HookConfigFile.backUp(configURL, fileManager: fileManager)
         }
 
         if let contents = mutation.contents {
@@ -99,10 +103,7 @@ public final class ZCodeHookInstallationManager: @unchecked Sendable {
         }
 
         let manifest = ZCodeHookInstallerManifest(hookCommand: command)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(manifest).write(to: manifestURL, options: .atomic)
+        try HookConfigFile.writeManifest(manifest, to: manifestURL)
 
         return try status(hooksBinaryURL: installedBinaryURL)
     }
@@ -111,7 +112,7 @@ public final class ZCodeHookInstallationManager: @unchecked Sendable {
     public func uninstall() throws -> ZCodeHookInstallationStatus {
         let configURL = zcodeDirectory.appendingPathComponent("config.json")
         let manifestURL = zcodeDirectory.appendingPathComponent(ZCodeHookInstallerManifest.fileName)
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(ZCodeHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let existingData = try? Data(contentsOf: configURL)
 
         let mutation = try ZCodeHookInstaller.uninstallConfigJSON(
@@ -120,7 +121,7 @@ public final class ZCodeHookInstallationManager: @unchecked Sendable {
         )
 
         if mutation.changed, fileManager.fileExists(atPath: configURL.path) {
-            try backupFile(at: configURL)
+            try HookConfigFile.backUp(configURL, fileManager: fileManager)
         }
 
         if let contents = mutation.contents {
@@ -134,38 +135,5 @@ public final class ZCodeHookInstallationManager: @unchecked Sendable {
         }
 
         return try status()
-    }
-
-    private func loadManifest(at url: URL) throws -> ZCodeHookInstallerManifest? {
-        guard fileManager.fileExists(atPath: url.path) else { return nil }
-        let data = try Data(contentsOf: url)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(ZCodeHookInstallerManifest.self, from: data)
-    }
-
-    private func resolvedHooksBinaryURL(explicitURL: URL?) -> URL? {
-        if let explicitURL {
-            return explicitURL.standardizedFileURL
-        }
-
-        guard fileManager.isExecutableFile(atPath: managedHooksBinaryURL.path) else {
-            return nil
-        }
-
-        return managedHooksBinaryURL
-    }
-
-    private func backupFile(at url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else { return }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let timestamp = formatter.string(from: .now).replacingOccurrences(of: ":", with: "-")
-        let backupURL = url.appendingPathExtension("backup.\(timestamp)")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
-        }
-        try fileManager.copyItem(at: url, to: backupURL)
     }
 }

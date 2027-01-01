@@ -43,9 +43,13 @@ public final class KimiHookInstallationManager: @unchecked Sendable {
     public func status(hooksBinaryURL: URL? = nil) throws -> KimiHookInstallationStatus {
         let configURL = kimiDirectory.appendingPathComponent("config.toml")
         let manifestURL = kimiDirectory.appendingPathComponent(KimiHookInstallerManifest.fileName)
-        let resolvedBinaryURL = resolvedHooksBinaryURL(explicitURL: hooksBinaryURL)
+        let resolvedBinaryURL = HookConfigFile.hooksBinary(
+            explicit: hooksBinaryURL,
+            managed: managedHooksBinaryURL,
+            fileManager: fileManager
+        )
         let configContents = (try? String(contentsOf: configURL, encoding: .utf8))
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(KimiHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let managedCommand = manifest?.hookCommand
             ?? resolvedBinaryURL.map { KimiHookInstaller.hookCommand(for: $0.path) }
 
@@ -85,7 +89,7 @@ public final class KimiHookInstallationManager: @unchecked Sendable {
         )
 
         if mutation.changed, fileManager.fileExists(atPath: configURL.path) {
-            try backupFile(at: configURL)
+            try HookConfigFile.backUp(configURL, fileManager: fileManager)
         }
 
         if let contents = mutation.contents {
@@ -93,10 +97,7 @@ public final class KimiHookInstallationManager: @unchecked Sendable {
         }
 
         let manifest = KimiHookInstallerManifest(hookCommand: command)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(manifest).write(to: manifestURL, options: .atomic)
+        try HookConfigFile.writeManifest(manifest, to: manifestURL)
 
         return try status(hooksBinaryURL: installedBinaryURL)
     }
@@ -105,7 +106,7 @@ public final class KimiHookInstallationManager: @unchecked Sendable {
     public func uninstall() throws -> KimiHookInstallationStatus {
         let configURL = kimiDirectory.appendingPathComponent("config.toml")
         let manifestURL = kimiDirectory.appendingPathComponent(KimiHookInstallerManifest.fileName)
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(KimiHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let existingContents = try? String(contentsOf: configURL, encoding: .utf8)
 
         let mutation = KimiHookInstaller.uninstallConfigTOML(
@@ -114,7 +115,7 @@ public final class KimiHookInstallationManager: @unchecked Sendable {
         )
 
         if mutation.changed, fileManager.fileExists(atPath: configURL.path) {
-            try backupFile(at: configURL)
+            try HookConfigFile.backUp(configURL, fileManager: fileManager)
         }
 
         if let contents = mutation.contents {
@@ -128,38 +129,5 @@ public final class KimiHookInstallationManager: @unchecked Sendable {
         }
 
         return try status()
-    }
-
-    private func loadManifest(at url: URL) throws -> KimiHookInstallerManifest? {
-        guard fileManager.fileExists(atPath: url.path) else { return nil }
-        let data = try Data(contentsOf: url)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(KimiHookInstallerManifest.self, from: data)
-    }
-
-    private func resolvedHooksBinaryURL(explicitURL: URL?) -> URL? {
-        if let explicitURL {
-            return explicitURL.standardizedFileURL
-        }
-
-        guard fileManager.isExecutableFile(atPath: managedHooksBinaryURL.path) else {
-            return nil
-        }
-
-        return managedHooksBinaryURL
-    }
-
-    private func backupFile(at url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else { return }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let timestamp = formatter.string(from: .now).replacingOccurrences(of: ":", with: "-")
-        let backupURL = url.appendingPathExtension("backup.\(timestamp)")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
-        }
-        try fileManager.copyItem(at: url, to: backupURL)
     }
 }

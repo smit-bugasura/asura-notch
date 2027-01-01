@@ -98,6 +98,8 @@ public final class CodexAppServerClient: @unchecked Sendable {
     /// caller rather than pin its `Task` forever.
     var requestTimeoutSeconds: TimeInterval = 30
     private var readBuffer = Data()
+    /// Leading bytes of `readBuffer` already known to hold no newline.
+    private var scannedByteCount = 0
 
     /// Test-only accessor for asserting buffer state after `handleIncomingData`.
     var readBufferCountForTests: Int {
@@ -142,6 +144,8 @@ public final class CodexAppServerClient: @unchecked Sendable {
         let stdinPipe = Pipe()
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
+        // Writing to a server that has died must fail, not end this app.
+        _ = fcntl(stdinPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         proc.standardInput = stdinPipe
         proc.standardOutput = stdoutPipe
         proc.standardError = stderrPipe
@@ -326,7 +330,11 @@ public final class CodexAppServerClient: @unchecked Sendable {
             lock.lock()
             pendingRequests[requestID] = continuation
             lock.unlock()
-            stdin.write(line)
+            do {
+                try stdin.write(contentsOf: line)
+            } catch {
+                failPendingRequest(id: requestID, with: .disconnected)
+            }
         }
     }
 
@@ -354,15 +362,12 @@ public final class CodexAppServerClient: @unchecked Sendable {
     func handleIncomingData(_ data: Data) {
         readBuffer.append(data)
 
-        while let newlineIndex = readBuffer.firstIndex(of: UInt8(ascii: "\n")) {
-            // Slice the line out, then trim the consumed prefix in place
-            // with `removeSubrange`. The previous `readBuffer = Data(...)`
-            // re-allocated and copied the whole tail on every line, so a
-            // burst of N lines from codex was O(N²) — measurable when a
-            // tool result emits hundreds of progress events back-to-back.
-            let lineData = readBuffer[readBuffer.startIndex..<newlineIndex]
-            let consumeUpTo = readBuffer.index(after: newlineIndex)
-            defer { readBuffer.removeSubrange(readBuffer.startIndex..<consumeUpTo) }
+        var lineStart = readBuffer.startIndex
+        var searchStart = readBuffer.index(lineStart, offsetBy: scannedByteCount)
+        while let newlineIndex = readBuffer[searchStart...].firstIndex(of: UInt8(ascii: "\n")) {
+            let lineData = readBuffer[lineStart..<newlineIndex]
+            lineStart = readBuffer.index(after: newlineIndex)
+            searchStart = lineStart
 
             guard !lineData.isEmpty,
                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any]
@@ -375,11 +380,16 @@ public final class CodexAppServerClient: @unchecked Sendable {
             }
         }
 
+        // Trimmed once at the end: trimming after every line would copy the rest each time.
+        readBuffer.removeSubrange(..<lineStart)
+        scannedByteCount = readBuffer.count
+
         if readBuffer.count > Self.maxLineByteCount {
             // Drop the runaway prefix; keep the connection up so the next
             // well-framed line still has a chance. The peer will likely
             // emit a protocol error which propagates as a normal `rpcError`.
             readBuffer.removeAll(keepingCapacity: false)
+            scannedByteCount = 0
         }
     }
 
@@ -400,28 +410,31 @@ public final class CodexAppServerClient: @unchecked Sendable {
 
     private func handleNotification(method: String, json: [String: Any]) {
         guard let params = json["params"] else { return }
-        let paramsData = (try? JSONSerialization.data(withJSONObject: params)) ?? Data()
-        let decoder = JSONDecoder()
+        // Most methods are of no interest, so only the known ones are decoded.
+        func decoded<Params: Decodable>(_ type: Params.Type) -> Params? {
+            guard let data = try? JSONSerialization.data(withJSONObject: params) else { return nil }
+            return try? JSONDecoder().decode(type, from: data)
+        }
 
         let notification: CodexAppServerNotification
         switch method {
         case "thread/started":
-            guard let n = try? decoder.decode(ThreadStartedParams.self, from: paramsData) else { return }
+            guard let n = decoded(ThreadStartedParams.self) else { return }
             notification = .threadStarted(thread: n.thread)
         case "thread/status/changed":
-            guard let n = try? decoder.decode(ThreadStatusChangedParams.self, from: paramsData) else { return }
+            guard let n = decoded(ThreadStatusChangedParams.self) else { return }
             notification = .threadStatusChanged(threadId: n.threadId, status: n.status)
         case "thread/closed":
-            guard let n = try? decoder.decode(ThreadClosedParams.self, from: paramsData) else { return }
+            guard let n = decoded(ThreadClosedParams.self) else { return }
             notification = .threadClosed(threadId: n.threadId)
         case "thread/name/updated":
-            guard let n = try? decoder.decode(ThreadNameUpdatedParams.self, from: paramsData) else { return }
+            guard let n = decoded(ThreadNameUpdatedParams.self) else { return }
             notification = .threadNameUpdated(threadId: n.threadId, name: n.name)
         case "turn/started":
-            guard let n = try? decoder.decode(TurnNotificationParams.self, from: paramsData) else { return }
+            guard let n = decoded(TurnNotificationParams.self) else { return }
             notification = .turnStarted(threadId: n.threadId, turn: n.turn)
         case "turn/completed":
-            guard let n = try? decoder.decode(TurnNotificationParams.self, from: paramsData) else { return }
+            guard let n = decoded(TurnNotificationParams.self) else { return }
             notification = .turnCompleted(threadId: n.threadId, turn: n.turn)
         default:
             notification = .unknown(method: method)

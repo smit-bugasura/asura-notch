@@ -89,7 +89,11 @@ public final class OpenCodePluginInstallationManager: @unchecked Sendable {
         let pluginPresent = fileManager.fileExists(atPath: pluginFileURL.path)
         let registered = isPluginRegistered()
         let pluginCurrent = expectedPluginData.map { (try? Data(contentsOf: pluginFileURL)) == $0 } ?? false
-        let manifest = try loadManifest()
+        let manifest = try HookConfigFile.loadManifest(
+            OpenCodePluginInstallerManifest.self,
+            at: manifestURL,
+            fileManager: fileManager
+        )
 
         return OpenCodePluginInstallationStatus(
             openCodeConfigDirectory: openCodeConfigDirectory,
@@ -116,10 +120,7 @@ public final class OpenCodePluginInstallationManager: @unchecked Sendable {
 
         // Write manifest
         let manifest = OpenCodePluginInstallerManifest(pluginPath: pluginFileURL.path)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(manifest).write(to: manifestURL, options: .atomic)
+        try HookConfigFile.writeManifest(manifest, to: manifestURL)
 
         return try status(expectedPluginData: pluginSourceData)
     }
@@ -179,14 +180,10 @@ public final class OpenCodePluginInstallationManager: @unchecked Sendable {
         json["plugin"] = plugins
 
         if fileManager.fileExists(atPath: configURL.path) {
-            try backupFile(at: configURL)
+            try HookConfigFile.backUp(configURL, fileManager: fileManager)
         }
 
-        let outputData = try JSONSerialization.data(
-            withJSONObject: json,
-            options: [.prettyPrinted, .sortedKeys]
-        )
-        try outputData.write(to: configURL, options: .atomic)
+        try HookConfigFile.serialize(json).write(to: configURL, options: .atomic)
     }
 
     private func unregisterPluginFromConfig() throws {
@@ -205,7 +202,7 @@ public final class OpenCodePluginInstallationManager: @unchecked Sendable {
         }
 
         if fileManager.fileExists(atPath: configURL.path) {
-            try backupFile(at: configURL)
+            try HookConfigFile.backUp(configURL, fileManager: fileManager)
         }
 
         if plugins.isEmpty {
@@ -214,38 +211,6 @@ public final class OpenCodePluginInstallationManager: @unchecked Sendable {
             json["plugin"] = plugins
         }
 
-        let outputData = try JSONSerialization.data(
-            withJSONObject: json,
-            options: [.prettyPrinted, .sortedKeys]
-        )
-        try outputData.write(to: configURL, options: .atomic)
-    }
-
-    // MARK: - Helpers
-
-    private func loadManifest() throws -> OpenCodePluginInstallerManifest? {
-        guard fileManager.fileExists(atPath: manifestURL.path) else {
-            return nil
-        }
-
-        let data = try Data(contentsOf: manifestURL)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(OpenCodePluginInstallerManifest.self, from: data)
-    }
-
-    private func backupFile(at url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else {
-            return
-        }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let timestamp = formatter.string(from: .now).replacingOccurrences(of: ":", with: "-")
-        let backupURL = url.appendingPathExtension("backup.\(timestamp)")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
-        }
-        try fileManager.copyItem(at: url, to: backupURL)
+        try HookConfigFile.serialize(json).write(to: configURL, options: .atomic)
     }
 }

@@ -120,68 +120,14 @@ public enum HookHealthCheck {
         managedHooksBinaryURL: URL = ManagedHooksBinary.defaultURL(),
         fileManager: FileManager = .default
     ) -> HookHealthReport {
-        var issues: [HookHealthReport.Issue] = []
-        let settingsURL = claudeDirectory.appendingPathComponent("settings.json")
-        let manifestURL = claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.fileName)
-
-        // 1. Check binary
-        let resolvedBinaryPath = resolveBinaryPath(
-            explicit: hooksBinaryURL,
-            managed: managedHooksBinaryURL,
-            fileManager: fileManager
-        )
-
-        if let path = resolvedBinaryPath {
-            if !fileManager.isExecutableFile(atPath: path) {
-                issues.append(.binaryNotExecutable(path: path))
-            }
-        } else {
-            issues.append(.binaryNotFound)
-        }
-
-        // 2. Check config file
-        let settingsPath = settingsURL.path
-        if fileManager.fileExists(atPath: settingsPath) {
-            if let data = try? Data(contentsOf: settingsURL) {
-                // Check JSON validity
-                if (try? JSONSerialization.jsonObject(with: data)) == nil {
-                    issues.append(.configMalformedJSON(path: settingsPath))
-                } else {
-                    // Check command paths in hooks
-                    let staleCommands = findStaleCommandPaths(
-                        in: data,
-                        fileManager: fileManager
-                    )
-                    for cmd in staleCommands {
-                        issues.append(.staleCommandPath(recorded: cmd, configPath: settingsPath))
-                    }
-
-                    // Check for other hooks (informational)
-                    var otherNames = findThirdPartyHookNames(in: data)
-                    if containsClaudeIslandHook(in: data) {
-                        otherNames.append("claude-island")
-                    }
-                    if !otherNames.isEmpty {
-                        issues.append(.otherHooksDetected(names: otherNames.sorted()))
-                    }
-                }
-            }
-        }
-
-        // 3. Check manifest
-        if fileManager.fileExists(atPath: settingsPath),
-           hasAsuraNotchHooks(in: settingsURL, fileManager: fileManager) {
-            let legacyManifestURL = claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.legacyFileName)
-            if !fileManager.fileExists(atPath: manifestURL.path) && !fileManager.fileExists(atPath: legacyManifestURL.path) {
-                issues.append(.manifestMissing(expectedPath: manifestURL.path))
-            }
-        }
-
-        return HookHealthReport(
+        checkHooks(
             agent: .claude,
-            issues: issues,
-            binaryPath: resolvedBinaryPath,
-            configPath: settingsPath
+            configURL: claudeDirectory.appendingPathComponent("settings.json"),
+            manifestURL: claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.fileName),
+            legacyManifestURL: claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.legacyFileName),
+            hooksBinaryURL: hooksBinaryURL,
+            managedHooksBinaryURL: managedHooksBinaryURL,
+            fileManager: fileManager
         )
     }
 
@@ -192,59 +138,14 @@ public enum HookHealthCheck {
         managedHooksBinaryURL: URL = ManagedHooksBinary.defaultURL(),
         fileManager: FileManager = .default
     ) -> HookHealthReport {
-        var issues: [HookHealthReport.Issue] = []
-        let hooksURL = codexDirectory.appendingPathComponent("hooks.json")
-        let manifestURL = codexDirectory.appendingPathComponent(CodexHookInstallerManifest.fileName)
-
-        // 1. Check binary
-        let resolvedBinaryPath = resolveBinaryPath(
-            explicit: hooksBinaryURL,
-            managed: managedHooksBinaryURL,
-            fileManager: fileManager
-        )
-
-        if let path = resolvedBinaryPath {
-            if !fileManager.isExecutableFile(atPath: path) {
-                issues.append(.binaryNotExecutable(path: path))
-            }
-        } else {
-            issues.append(.binaryNotFound)
-        }
-
-        // 2. Check config file
-        let hooksPath = hooksURL.path
-        if fileManager.fileExists(atPath: hooksPath) {
-            if let data = try? Data(contentsOf: hooksURL) {
-                if (try? JSONSerialization.jsonObject(with: data)) == nil {
-                    issues.append(.configMalformedJSON(path: hooksPath))
-                } else {
-                    let staleCommands = findStaleCommandPaths(in: data, fileManager: fileManager)
-                    for cmd in staleCommands {
-                        issues.append(.staleCommandPath(recorded: cmd, configPath: hooksPath))
-                    }
-
-                    let otherNames = findThirdPartyHookNames(in: data)
-                    if !otherNames.isEmpty {
-                        issues.append(.otherHooksDetected(names: otherNames.sorted()))
-                    }
-                }
-            }
-        }
-
-        // 3. Check manifest
-        if fileManager.fileExists(atPath: hooksPath),
-           hasAsuraNotchHooks(in: hooksURL, fileManager: fileManager) {
-            let legacyManifestURL = codexDirectory.appendingPathComponent(CodexHookInstallerManifest.legacyFileName)
-            if !fileManager.fileExists(atPath: manifestURL.path) && !fileManager.fileExists(atPath: legacyManifestURL.path) {
-                issues.append(.manifestMissing(expectedPath: manifestURL.path))
-            }
-        }
-
-        return HookHealthReport(
+        checkHooks(
             agent: .codex,
-            issues: issues,
-            binaryPath: resolvedBinaryPath,
-            configPath: hooksPath
+            configURL: codexDirectory.appendingPathComponent("hooks.json"),
+            manifestURL: codexDirectory.appendingPathComponent(CodexHookInstallerManifest.fileName),
+            legacyManifestURL: codexDirectory.appendingPathComponent(CodexHookInstallerManifest.legacyFileName),
+            hooksBinaryURL: hooksBinaryURL,
+            managedHooksBinaryURL: managedHooksBinaryURL,
+            fileManager: fileManager
         )
     }
 
@@ -275,6 +176,78 @@ public enum HookHealthCheck {
 
     // MARK: - Private helpers
 
+    /// The checks Claude Code and Codex share: helper binary, config file and manifest.
+    private static func checkHooks(
+        agent: HookHealthReport.Agent,
+        configURL: URL,
+        manifestURL: URL,
+        legacyManifestURL: URL,
+        hooksBinaryURL: URL?,
+        managedHooksBinaryURL: URL,
+        fileManager: FileManager
+    ) -> HookHealthReport {
+        var issues: [HookHealthReport.Issue] = []
+
+        // 1. Helper binary
+        let binaryPath = resolveBinaryPath(
+            explicit: hooksBinaryURL,
+            managed: managedHooksBinaryURL,
+            fileManager: fileManager
+        )
+        if let binaryPath {
+            if !fileManager.isExecutableFile(atPath: binaryPath) {
+                issues.append(.binaryNotExecutable(path: binaryPath))
+            }
+        } else {
+            issues.append(.binaryNotFound)
+        }
+
+        // 2. Config file
+        var commands: [String] = []
+        if let data = try? Data(contentsOf: configURL) {
+            if let config = try? JSONSerialization.jsonObject(with: data) {
+                commands = hookCommands(in: config)
+                issues += staleCommandPaths(in: commands, fileManager: fileManager).map {
+                    HookHealthReport.Issue.staleCommandPath(recorded: $0, configPath: configURL.path)
+                }
+
+                // Other tools' hooks are only mentioned, not a problem.
+                var otherNames = Set(
+                    commands
+                        .filter { !mentionsOurs($0) && !$0.lowercased().contains("claude-island") }
+                        .map(extractCommandName)
+                        .filter { !$0.isEmpty }
+                ).sorted()
+                if agent == .claude, commands.contains(where: { $0.contains("claude-island-state.py") }) {
+                    otherNames.append("claude-island")
+                }
+                if !otherNames.isEmpty {
+                    issues.append(.otherHooksDetected(names: otherNames.sorted()))
+                }
+            } else {
+                issues.append(.configMalformedJSON(path: configURL.path))
+            }
+        }
+
+        // 3. Manifest
+        let hasOurHooks = commands.contains {
+            let normalized = $0.lowercased()
+            return normalized.contains("asuranotchhooks") || normalized.contains("openislandhooks")
+        }
+        if hasOurHooks,
+           !fileManager.fileExists(atPath: manifestURL.path),
+           !fileManager.fileExists(atPath: legacyManifestURL.path) {
+            issues.append(.manifestMissing(expectedPath: manifestURL.path))
+        }
+
+        return HookHealthReport(
+            agent: agent,
+            issues: issues,
+            binaryPath: binaryPath,
+            configPath: configURL.path
+        )
+    }
+
     private static func resolveBinaryPath(
         explicit: URL?,
         managed: URL,
@@ -298,138 +271,44 @@ public enum HookHealthCheck {
         return nil
     }
 
-    /// Extracts command paths from hooks JSON and checks if they point to existing files.
-    private static func findStaleCommandPaths(
-        in data: Data,
-        fileManager: FileManager
-    ) -> [String] {
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let hooks = root["hooks"] as? [String: Any] else {
-            return []
-        }
+    /// Every hook command in a Claude-style config.
+    private static func hookCommands(in config: Any) -> [String] {
+        guard let hooks = (config as? [String: Any])?["hooks"] as? [String: Any] else { return [] }
 
-        var staleCommands: [String] = []
-        var seenCommands: Set<String> = []
-
-        for (_, eventValue) in hooks {
-            guard let groups = eventValue as? [[String: Any]] else { continue }
-            for group in groups {
-                guard let hookEntries = group["hooks"] as? [[String: Any]] else { continue }
-                for hook in hookEntries {
-                    guard let command = hook["command"] as? String else { continue }
-
-                    // Only check Asura Notch / Open Island commands
-                    let normalized = command.lowercased()
-                    guard normalized.contains("asuranotchhooks") || normalized.contains("openislandhooks")
-                        || normalized.contains("asura-notch") || normalized.contains("open-island") else {
-                        continue
-                    }
-
-                    // Extract the actual binary path from the shell-quoted command
-                    let binaryPath = extractBinaryPath(from: command)
-                    guard !seenCommands.contains(binaryPath) else { continue }
-                    seenCommands.insert(binaryPath)
-
-                    // A hook still running Open Island's binary talks to a socket this app
-                    // doesn't listen on, so it needs the same repair as a missing binary.
-                    if !fileManager.fileExists(atPath: binaryPath)
-                        || URL(fileURLWithPath: binaryPath).lastPathComponent == ManagedHooksBinary.legacyBinaryName {
-                        staleCommands.append(binaryPath)
-                    }
-                }
+        return hooks.values.flatMap { event -> [String] in
+            guard let groups = event as? [[String: Any]] else { return [] }
+            return groups.flatMap { group -> [String] in
+                guard let entries = group["hooks"] as? [[String: Any]] else { return [] }
+                return entries.compactMap { $0["command"] as? String }
             }
         }
-
-        return staleCommands
     }
 
-    /// Finds third-party (non-Asura Notch) hook command names for display.
-    private static func findThirdPartyHookNames(in data: Data) -> [String] {
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let hooks = root["hooks"] as? [String: Any] else {
-            return []
-        }
-
-        var names: Set<String> = []
-
-        for (_, eventValue) in hooks {
-            guard let groups = eventValue as? [[String: Any]] else { continue }
-            for group in groups {
-                guard let hookEntries = group["hooks"] as? [[String: Any]] else { continue }
-                for hook in hookEntries {
-                    guard let command = hook["command"] as? String else { continue }
-                    let normalized = command.lowercased()
-
-                    // Skip Asura Notch / Open Island hooks
-                    if normalized.contains("asuranotchhooks") || normalized.contains("openislandhooks")
-                        || normalized.contains("asura-notch") || normalized.contains("open-island") {
-                        continue
-                    }
-
-                    // Skip claude-island (reported separately)
-                    if normalized.contains("claude-island") {
-                        continue
-                    }
-
-                    // Extract a short name from the command for display
-                    let name = extractCommandName(from: command)
-                    if !name.isEmpty {
-                        names.insert(name)
-                    }
-                }
-            }
-        }
-
-        return names.sorted()
+    /// Whether the command mentions Asura Notch or Open Island.
+    private static func mentionsOurs(_ command: String) -> Bool {
+        let normalized = command.lowercased()
+        return normalized.contains("asuranotchhooks") || normalized.contains("openislandhooks")
+            || normalized.contains("asura-notch") || normalized.contains("open-island")
     }
 
-    /// Checks if settings.json contains claude-island hooks.
-    private static func containsClaudeIslandHook(in data: Data) -> Bool {
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let hooks = root["hooks"] as? [String: Any] else {
-            return false
-        }
+    /// Paths of our helper in `commands` that are missing or belong to Open Island.
+    private static func staleCommandPaths(in commands: [String], fileManager: FileManager) -> [String] {
+        var stale: [String] = []
+        var seen: Set<String> = []
 
-        for (_, eventValue) in hooks {
-            guard let groups = eventValue as? [[String: Any]] else { continue }
-            for group in groups {
-                guard let hookEntries = group["hooks"] as? [[String: Any]] else { continue }
-                for hook in hookEntries {
-                    if let command = hook["command"] as? String,
-                       command.contains("claude-island-state.py") {
-                        return true
-                    }
-                }
+        for command in commands where mentionsOurs(command) {
+            let binaryPath = extractBinaryPath(from: command)
+            guard seen.insert(binaryPath).inserted else { continue }
+
+            // A hook still running Open Island's binary talks to a socket this app
+            // doesn't listen on, so it needs the same repair as a missing binary.
+            if !fileManager.fileExists(atPath: binaryPath)
+                || URL(fileURLWithPath: binaryPath).lastPathComponent == ManagedHooksBinary.legacyBinaryName {
+                stale.append(binaryPath)
             }
         }
 
-        return false
-    }
-
-    /// Checks whether any Asura Notch managed hooks exist in a config file.
-    private static func hasAsuraNotchHooks(in url: URL, fileManager: FileManager) -> Bool {
-        guard let data = try? Data(contentsOf: url),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let hooks = root["hooks"] as? [String: Any] else {
-            return false
-        }
-
-        for (_, eventValue) in hooks {
-            guard let groups = eventValue as? [[String: Any]] else { continue }
-            for group in groups {
-                guard let hookEntries = group["hooks"] as? [[String: Any]] else { continue }
-                for hook in hookEntries {
-                    if let command = hook["command"] as? String {
-                        let normalized = command.lowercased()
-                        if normalized.contains("asuranotchhooks") || normalized.contains("openislandhooks") {
-                            return true
-                        }
-                    }
-                }
-            }
-        }
-
-        return false
+        return stale
     }
 
     /// Extracts the binary path from a potentially shell-quoted command string.

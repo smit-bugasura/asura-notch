@@ -56,37 +56,12 @@ public struct PiTrackedSessionRecord: Equatable, Codable, Sendable {
     }
 }
 
-public final class PiSessionRegistry: @unchecked Sendable {
-    public let fileURL: URL
-    private let fileManager: FileManager
-
+public final class PiSessionRegistry: SessionRecordFile<PiTrackedSessionRecord>, @unchecked Sendable {
     public static var defaultFileURL: URL {
         CodexSessionStore.defaultDirectoryURL.appendingPathComponent("pi-session-registry.json")
     }
 
-    public init(
-        fileURL: URL = PiSessionRegistry.defaultFileURL,
-        fileManager: FileManager = .default
-    ) {
-        self.fileURL = fileURL
-        self.fileManager = fileManager
-    }
-
-    public func load() throws -> [PiTrackedSessionRecord] {
-        guard fileManager.fileExists(atPath: fileURL.path) else { return [] }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode([PiTrackedSessionRecord].self, from: Data(contentsOf: fileURL))
-    }
-
-    public func save(_ records: [PiTrackedSessionRecord]) throws {
-        try fileManager.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(records).write(to: fileURL, options: .atomic)
+    public override init(fileURL: URL = PiSessionRegistry.defaultFileURL) {
+        super.init(fileURL: fileURL)
     }
 }

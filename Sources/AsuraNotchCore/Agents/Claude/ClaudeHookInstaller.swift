@@ -64,20 +64,22 @@ public enum ClaudeHookInstaller {
     ]
 
     public static func hookCommand(for binaryPath: String, source: String = "claude") -> String {
-        "\(shellQuote(binaryPath)) --source \(source)"
+        "\(HookConfigFile.shellQuote(binaryPath)) --source \(source)"
     }
 
     public static func installSettingsJSON(
         existingData: Data?,
         hookCommand: String
     ) throws -> ClaudeHookFileMutation {
-        var rootObject = try loadRootObject(from: existingData)
+        var rootObject = try HookConfigFile.rootObject(from: existingData, orThrow: ClaudeHookInstallerError.invalidSettingsJSON)
         let existingHooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
         var hooksObject: [String: Any] = [:]
 
         for (eventName, value) in existingHooksObject {
             let existingGroups = value as? [Any] ?? []
-            let cleanedGroups = sanitizeForInstall(groups: existingGroups, replacingCommand: hookCommand)
+            let cleanedGroups = HookConfigFile.removeHooks(from: existingGroups) {
+                isManagedHook($0, managedCommand: hookCommand)
+            }
 
             if !cleanedGroups.isEmpty {
                 hooksObject[eventName] = cleanedGroups
@@ -86,12 +88,16 @@ public enum ClaudeHookInstaller {
 
         for spec in eventSpecs {
             let existingGroups = hooksObject[spec.name] as? [Any] ?? []
-            let cleanedGroups = sanitizeForInstall(groups: existingGroups, replacingCommand: hookCommand)
-            hooksObject[spec.name] = cleanedGroups + [managedGroup(matcher: spec.matcher, timeout: spec.timeout, hookCommand: hookCommand)]
+            let cleanedGroups = HookConfigFile.removeHooks(from: existingGroups) {
+                isManagedHook($0, managedCommand: hookCommand)
+            }
+            hooksObject[spec.name] = cleanedGroups + [
+                HookConfigFile.managedGroup(command: hookCommand, matcher: spec.matcher, timeout: spec.timeout)
+            ]
         }
 
         rootObject["hooks"] = hooksObject
-        let data = try serialize(rootObject)
+        let data = try HookConfigFile.serialize(rootObject)
 
         return ClaudeHookFileMutation(
             contents: data,
@@ -114,15 +120,19 @@ public enum ClaudeHookInstaller {
             )
         }
 
-        var rootObject = try loadRootObject(from: existingData)
+        var rootObject = try HookConfigFile.rootObject(from: existingData, orThrow: ClaudeHookInstallerError.invalidSettingsJSON)
         var hooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
         var mutated = false
 
         for spec in eventSpecs {
             let existingGroups = hooksObject[spec.name] as? [Any] ?? []
-            let cleanedGroups = sanitize(groups: existingGroups, managedCommand: managedCommand)
-
-            if cleanedGroups.count != existingGroups.count || containsManagedHook(in: existingGroups, managedCommand: managedCommand) {
+            let cleanedGroups = HookConfigFile.removeHooks(from: existingGroups) {
+                isManagedHook($0, managedCommand: managedCommand)
+            }
+            let hadManagedHook = HookConfigFile.containsHook(in: existingGroups) {
+                isManagedHook($0, managedCommand: managedCommand)
+            }
+            if cleanedGroups.count != existingGroups.count || hadManagedHook {
                 mutated = true
             }
 
@@ -139,7 +149,7 @@ public enum ClaudeHookInstaller {
             rootObject["hooks"] = hooksObject
         }
 
-        let contents = rootObject.isEmpty ? nil : try serialize(rootObject)
+        let contents = rootObject.isEmpty ? nil : try HookConfigFile.serialize(rootObject)
         return ClaudeHookFileMutation(
             contents: contents,
             changed: mutated || contents != existingData,
@@ -148,131 +158,12 @@ public enum ClaudeHookInstaller {
         )
     }
 
-    private static func loadRootObject(from data: Data?) throws -> [String: Any] {
-        guard let data else {
-            return [:]
-        }
-
-        let object = try JSONSerialization.jsonObject(with: data)
-        guard let rootObject = object as? [String: Any] else {
-            throw ClaudeHookInstallerError.invalidSettingsJSON
-        }
-
-        return rootObject
-    }
-
-    private static func serialize(_ object: [String: Any]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
-    }
-
-    private static func sanitize(groups: [Any], managedCommand: String?) -> [[String: Any]] {
-        groups.compactMap { item in
-            guard var group = item as? [String: Any] else {
-                return nil
-            }
-
-            let existingHooks = group["hooks"] as? [Any] ?? []
-            let filteredHooks = existingHooks.compactMap { hook -> [String: Any]? in
-                guard let hook = hook as? [String: Any] else {
-                    return nil
-                }
-
-                return isManagedHook(hook, managedCommand: managedCommand) ? nil : hook
-            }
-
-            guard !filteredHooks.isEmpty else {
-                return nil
-            }
-
-            group["hooks"] = filteredHooks
-            return group
-        }
-    }
-
-    private static func sanitizeForInstall(groups: [Any], replacingCommand: String) -> [[String: Any]] {
-        groups.compactMap { item in
-            guard var group = item as? [String: Any] else {
-                return nil
-            }
-
-            let existingHooks = group["hooks"] as? [Any] ?? []
-            let filteredHooks = existingHooks.compactMap { hook -> [String: Any]? in
-                guard let hook = hook as? [String: Any] else {
-                    return nil
-                }
-
-                return isManagedHookForInstall(hook, replacingCommand: replacingCommand) ? nil : hook
-            }
-
-            guard !filteredHooks.isEmpty else {
-                return nil
-            }
-
-            group["hooks"] = filteredHooks
-            return group
-        }
-    }
-
-    private static func containsManagedHook(in groups: [Any], managedCommand: String?) -> Bool {
-        groups.contains { item in
-            guard let group = item as? [String: Any],
-                  let hooks = group["hooks"] as? [Any] else {
-                return false
-            }
-
-            return hooks.contains { hook in
-                guard let hook = hook as? [String: Any] else {
-                    return false
-                }
-
-                return isManagedHook(hook, managedCommand: managedCommand)
-            }
-        }
-    }
-
     private static func containsClaudeIslandHook(in hooksObject: [String: Any]) -> Bool {
         hooksObject.values.contains { value in
-            let groups = value as? [Any] ?? []
-            return groups.contains { item in
-                guard let group = item as? [String: Any],
-                      let hooks = group["hooks"] as? [Any] else {
-                    return false
-                }
-
-                return hooks.contains { hook in
-                    guard let hook = hook as? [String: Any],
-                          let command = hook["command"] as? String else {
-                        return false
-                    }
-
-                    return command.contains("claude-island-state.py")
-                }
+            HookConfigFile.containsHook(in: value as? [Any] ?? []) { hook in
+                (hook["command"] as? String)?.contains("claude-island-state.py") == true
             }
         }
-    }
-
-    private static func managedGroup(
-        matcher: String?,
-        timeout: Int?,
-        hookCommand: String
-    ) -> [String: Any] {
-        var hook: [String: Any] = [
-            "type": "command",
-            "command": hookCommand,
-        ]
-        if let timeout {
-            hook["timeout"] = timeout
-        }
-
-        var group: [String: Any] = [
-            "hooks": [hook],
-        ]
-
-        if let matcher {
-            group["matcher"] = matcher
-        }
-
-        return group
     }
 
     private static func isManagedHook(_ hook: [String: Any], managedCommand: String?) -> Bool {
@@ -287,18 +178,6 @@ public enum ClaudeHookInstaller {
         return isLegacyAsuraNotchHookCommand(command)
     }
 
-    private static func isManagedHookForInstall(_ hook: [String: Any], replacingCommand: String) -> Bool {
-        if isManagedHook(hook, managedCommand: replacingCommand) {
-            return true
-        }
-
-        guard let command = hook["command"] as? String else {
-            return false
-        }
-
-        return isLegacyAsuraNotchHookCommand(command)
-    }
-
     private static func isLegacyAsuraNotchHookCommand(_ command: String) -> Bool {
         let normalized = command.lowercased()
         if (normalized.contains("asuranotchhooks") || normalized.contains("openislandhooks")) && normalized.contains("--source claude") {
@@ -307,13 +186,5 @@ public enum ClaudeHookInstaller {
 
         return (normalized.contains("asura-notch-bridge") || normalized.contains("open-island-bridge"))
             && normalized.contains("claude")
-    }
-
-    private static func shellQuote(_ string: String) -> String {
-        guard !string.isEmpty else {
-            return "''"
-        }
-
-        return "'\(string.replacingOccurrences(of: "'", with: "'\\''"))'"
     }
 }

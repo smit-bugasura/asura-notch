@@ -25,13 +25,10 @@ public struct HermesHookFileMutation: Codable, Equatable, Sendable {
 }
 
 public enum HermesHookInstallerError: Error, LocalizedError {
-    case invalidConfigYAML
     case unsupportedYAMLStructure
 
     public var errorDescription: String? {
         switch self {
-        case .invalidConfigYAML:
-            "The existing Hermes config.yaml is not valid YAML."
         case .unsupportedYAMLStructure:
             "The Hermes config.yaml uses a hooks structure Asura Notch cannot safely edit."
         }
@@ -68,8 +65,6 @@ public enum HermesHookInstaller {
         "pre_approval_request",
         "pre_api_request",
     ]
-
-    /// Indent of an event key directly under `hooks:`.
 
     public static func hookCommand(for binaryPath: String) -> String {
         "\(binaryPath) --source hermes"
@@ -576,10 +571,10 @@ public enum HermesHookInstaller {
     private static func quotedManagedCommand(_ command: String) -> String {
         let argumentsSuffix = " --source hermes"
         guard command.hasSuffix(argumentsSuffix) else {
-            return shellQuote(command)
+            return HookConfigFile.shellQuote(command)
         }
         let binary = String(command.dropLast(argumentsSuffix.count))
-        return "\(shellQuote(binary)) --source hermes"
+        return "\(HookConfigFile.shellQuote(binary)) --source hermes"
     }
 
     /// Body of an event: every line after the key until the next event key or
@@ -790,10 +785,5 @@ public enum HermesHookInstaller {
             lines.append(eventEntry(command: hookCommand, indent: defaultEventIndent))
         }
         return lines.joined(separator: "\n") + "\n"
-    }
-
-    private static func shellQuote(_ string: String) -> String {
-        guard !string.isEmpty else { return "''" }
-        return "'\(string.replacingOccurrences(of: "'", with: "'\\''"))'"
     }
 }

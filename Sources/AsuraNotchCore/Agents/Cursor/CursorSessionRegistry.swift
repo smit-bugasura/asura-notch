@@ -75,44 +75,12 @@ public extension CursorTrackedSessionRecord {
     }
 }
 
-public final class CursorSessionRegistry: @unchecked Sendable {
-    public let fileURL: URL
-    private let fileManager: FileManager
-
-    public static var defaultDirectoryURL: URL {
-        CodexSessionStore.defaultDirectoryURL
-    }
-
+public final class CursorSessionRegistry: SessionRecordFile<CursorTrackedSessionRecord>, @unchecked Sendable {
     public static var defaultFileURL: URL {
-        defaultDirectoryURL.appendingPathComponent("cursor-session-registry.json")
+        CodexSessionStore.defaultDirectoryURL.appendingPathComponent("cursor-session-registry.json")
     }
 
-    public init(
-        fileURL: URL = CursorSessionRegistry.defaultFileURL,
-        fileManager: FileManager = .default
-    ) {
-        self.fileURL = fileURL
-        self.fileManager = fileManager
-    }
-
-    public func load() throws -> [CursorTrackedSessionRecord] {
-        guard fileManager.fileExists(atPath: fileURL.path) else { return [] }
-
-        let data = try Data(contentsOf: fileURL)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode([CursorTrackedSessionRecord].self, from: data)
-    }
-
-    public func save(_ records: [CursorTrackedSessionRecord]) throws {
-        let directoryURL = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-
-        let data = try encoder.encode(records)
-        try data.write(to: fileURL, options: .atomic)
+    public override init(fileURL: URL = CursorSessionRegistry.defaultFileURL) {
+        super.init(fileURL: fileURL)
     }
 }

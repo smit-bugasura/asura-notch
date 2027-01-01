@@ -48,6 +48,19 @@ struct SubprocessRunnerTests {
         #expect(result.exitStatus == 0)
         #expect(result.timedOut == false)
         #expect(result.standardOutput?.count == 150000)
+        #expect(result.standardError?.count == 150000)
+    }
+
+    @Test
+    func childGetsOnlyItsOwnStreams() throws {
+        var ends: [Int32] = [-1, -1]
+        try #require(pipe(&ends) == 0)
+        defer { ends.forEach { close($0) } }
+
+        let result = try #require(
+            SubprocessRunner.run(executablePath: "/bin/sh", arguments: ["-c", "echo leaked >&\(ends[1])"])
+        )
+        #expect(result.exitStatus != 0)
     }
 
     @Test

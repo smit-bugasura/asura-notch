@@ -53,7 +53,7 @@ public enum AntigravityHookInstaller {
     public static let managedTimeoutSeconds = 5
 
     public static func hookCommand(for binaryPath: String, event: AntigravityHookEvent) -> String {
-        "\(shellQuote(binaryPath)) --source antigravity --event \(event.rawValue)"
+        "\(HookConfigFile.shellQuote(binaryPath)) --source antigravity --event \(event.rawValue)"
     }
 
     public static func managedDefinition(
@@ -314,11 +314,6 @@ public enum AntigravityHookInstaller {
         data.append(UInt8(ascii: "\n"))
         return data
     }
-
-    private static func shellQuote(_ string: String) -> String {
-        guard !string.isEmpty else { return "''" }
-        return "'\(string.replacingOccurrences(of: "'", with: "'\\''"))'"
-    }
 }
 
 public struct AntigravityHookInstallationStatus: Equatable, Sendable {
@@ -527,13 +522,7 @@ public final class AntigravityHookInstallationManager: @unchecked Sendable {
     }
 
     private func loadManifest() -> AntigravityHookInstallerManifest? {
-        guard fileManager.fileExists(atPath: manifestURL.path),
-              let data = try? Data(contentsOf: manifestURL) else {
-            return nil
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(AntigravityHookInstallerManifest.self, from: data)
+        try? HookConfigFile.loadManifest(AntigravityHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
     }
 
     private func writeManifestIfNeeded(binaryPath: String) throws {
@@ -542,9 +531,6 @@ public final class AntigravityHookInstallationManager: @unchecked Sendable {
         }
         try fileManager.createDirectory(at: configDirectory, withIntermediateDirectories: true)
         let manifest = AntigravityHookInstallerManifest(binaryPath: binaryPath)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(manifest).write(to: manifestURL, options: .atomic)
+        try HookConfigFile.writeManifest(manifest, to: manifestURL)
     }
 }

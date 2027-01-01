@@ -109,7 +109,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
         // A session can go on for hours without a word from the user, so give up looking for one.
         let maxRecords = 1_000
         var recordCount = 0
-        forEachRecord(in: file, fromEnd: false) { record in
+        JSONLines.forEachRecord(in: file, fromEnd: false) { record in
             recordCount += 1
             if entrypoint == nil, let value = record["entrypoint"] as? String, !value.isEmpty {
                 entrypoint = value
@@ -133,7 +133,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
         var hasNewerText = false
         recordCount = 0
         let timestampFormatter = ISO8601DateFormatter()
-        forEachRecord(in: file, fromEnd: true) { record in
+        JSONLines.forEachRecord(in: file, fromEnd: true) { record in
             recordCount += 1
             if sessionID == nil, let value = record["sessionId"] as? String, !value.isEmpty {
                 sessionID = value
@@ -196,7 +196,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             currentToolInputPreview: currentToolInputPreview,
             model: model
         )
-        let summary = lastAssistantMessage.flatMap(Self.normalizedText)
+        let summary = clipped(lastAssistantMessage, limit: 140)
             ?? lastUserPrompt
             ?? "Recovered Claude session in \(workspaceName)."
 
@@ -219,53 +219,6 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
         )
     }
 
-    /// Calls `body` with one record (a line of JSON) after the other, starting at either
-    /// end of the file, until it returns false. Reads in chunks to keep memory small.
-    private func forEachRecord(in file: FileHandle, fromEnd: Bool, _ body: ([String: Any]) -> Bool) {
-        let chunkSize: UInt64 = 256 * 1_024
-        let newline = UInt8(ascii: "\n")
-        var position = fromEnd ? (try? file.seekToEnd()) ?? 0 : 0
-        var cutLine = Data() // The part of a line that was in the chunk before.
-        var isReading = true
-
-        while isReading {
-            autoreleasepool {
-                let size = fromEnd ? min(chunkSize, position) : chunkSize
-                if fromEnd { position -= size }
-                try? file.seek(toOffset: position)
-                let chunk = (size > 0 ? try? file.read(upToCount: Int(size)) : nil) ?? Data()
-                if !fromEnd { position += UInt64(chunk.count) }
-
-                var lines: [Data] = []
-                if chunk.isEmpty {
-                    lines = [cutLine]
-                    isReading = false
-                } else {
-                    var start = 0
-                    let newlines = chunk.withUnsafeBytes { bytes in bytes.indices.filter { bytes[$0] == newline } }
-                    for end in newlines + [chunk.count] {
-                        lines.append(chunk[start..<end])
-                        start = end + 1
-                    }
-                    if fromEnd { lines.reverse() }
-                    // Joined in new memory: on macOS 26, growing a slice of a chunk with `+` can crash.
-                    var whole = Data(capacity: lines[0].count + cutLine.count)
-                    for part in fromEnd ? [lines[0], cutLine] : [cutLine, lines[0]] { whole.append(part) }
-                    lines[0] = whole
-                    cutLine = lines.removeLast()
-                }
-
-                for line in lines where !line.isEmpty {
-                    guard let record = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
-                    guard body(record) else {
-                        isReading = false
-                        return
-                    }
-                }
-            }
-        }
-    }
-
     /// What the user typed in a record, or nil for everything else.
     static func promptText(from record: [String: Any]) -> String? {
         guard record["isMeta"] as? Bool != true, record["isCompactSummary"] as? Bool != true else { return nil }
@@ -274,7 +227,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
         for block in blocks where block["type"] as? String == "text" {
             let typed = (block["text"] as? String ?? "")
                 .replacingOccurrences(of: Self.untypedText, with: "", options: .regularExpression)
-            if let text = normalizedText(typed), !text.hasPrefix("[Request interrupted"), !text.hasPrefix("[Image: ") {
+            if let text = clipped(typed, limit: 140), !text.hasPrefix("[Request interrupted"), !text.hasPrefix("[Image: ") {
                 return text
             }
         }
@@ -341,7 +294,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
 
     private func previewText(for value: Any) -> String? {
         if let text = value as? String {
-            return Self.normalizedText(text)
+            return clipped(text, limit: 140)
         }
 
         guard JSONSerialization.isValidJSONObject(value),
@@ -350,25 +303,6 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             return nil
         }
 
-        return Self.normalizedText(text)
-    }
-
-    private static func normalizedText(_ value: String) -> String? {
-        let collapsed = value
-            .replacingOccurrences(of: "\n", with: " ")
-            .replacingOccurrences(of: "\t", with: " ")
-            .split(separator: " ", omittingEmptySubsequences: true)
-            .joined(separator: " ")
-
-        guard !collapsed.isEmpty else {
-            return nil
-        }
-
-        guard collapsed.count > 140 else {
-            return collapsed
-        }
-
-        let endIndex = collapsed.index(collapsed.startIndex, offsetBy: 139)
-        return "\(collapsed[..<endIndex])…"
+        return clipped(text, limit: 140)
     }
 }

@@ -97,14 +97,6 @@ struct OverlayPlacementDiagnostics {
     var modeDescription: String {
         mode.rawValue
     }
-
-    private static func format(_ rect: NSRect) -> String {
-        let originX = Int(rect.origin.x.rounded())
-        let originY = Int(rect.origin.y.rounded())
-        let width = Int(rect.size.width.rounded())
-        let height = Int(rect.size.height.rounded())
-        return "{{\(originX), \(originY)}, {\(width), \(height)}}"
-    }
 }
 
 enum OverlayDisplayResolver {

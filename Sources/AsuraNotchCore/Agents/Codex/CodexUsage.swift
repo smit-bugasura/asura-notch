@@ -65,7 +65,18 @@ public enum CodexUsageLoader {
     private struct Candidate {
         var fileURL: URL
         var modifiedAt: Date
+        var size: Int
     }
+
+    private struct FileResult {
+        var modifiedAt: Date
+        var size: Int
+        var snapshot: CodexUsageSnapshot?
+    }
+
+    /// Results of the last load by path, so files that did not change are not read again.
+    nonisolated(unsafe) private static var lastResults: [String: FileResult] = [:]
+    private static let lastResultsLock = NSLock()
 
     public static func load(
         fromRootURL rootURL: URL = defaultRootURL,
@@ -74,7 +85,7 @@ public enum CodexUsageLoader {
         guard fileManager.fileExists(atPath: rootURL.path),
               let enumerator = fileManager.enumerator(
                 at: rootURL,
-                includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
+                includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey],
                 options: [.skipsHiddenFiles]
               ) else {
             return nil
@@ -86,7 +97,7 @@ public enum CodexUsageLoader {
             guard fileURL.lastPathComponent.hasPrefix("rollout-"),
                   fileURL.pathExtension == "jsonl",
                   let resourceValues = try? fileURL.resourceValues(
-                    forKeys: [.contentModificationDateKey, .isRegularFileKey]
+                    forKeys: [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]
                   ),
                   resourceValues.isRegularFile == true else {
                 continue
@@ -95,7 +106,8 @@ public enum CodexUsageLoader {
             candidates.append(
                 Candidate(
                     fileURL: fileURL,
-                    modifiedAt: resourceValues.contentModificationDate ?? .distantPast
+                    modifiedAt: resourceValues.contentModificationDate ?? .distantPast,
+                    size: resourceValues.fileSize ?? 0
                 )
             )
         }
@@ -108,11 +120,25 @@ public enum CodexUsageLoader {
             return lhs.modifiedAt > rhs.modifiedAt
         }
 
+        let known = lastResultsLock.withLock { lastResults }
+        var results: [String: FileResult] = [:]
+        defer { lastResultsLock.withLock { lastResults = results } }
+
         for candidate in sortedCandidates {
-            if let snapshot = loadLatestSnapshot(
-                from: candidate.fileURL,
-                modifiedAt: candidate.modifiedAt
-            ) {
+            let path = candidate.fileURL.path
+            if let result = known[path], result.modifiedAt == candidate.modifiedAt, result.size == candidate.size {
+                results[path] = result
+            } else if let file = try? FileHandle(forReadingFrom: candidate.fileURL) {
+                defer { try? file.close() }
+                // The newest record is the one that counts, so read from the end.
+                var latest: CodexUsageSnapshot?
+                JSONLines.forEachRecord(in: file, fromEnd: true, containing: "token_count") { record in
+                    latest = snapshot(from: record, filePath: path, fallbackTimestamp: candidate.modifiedAt)
+                    return latest == nil
+                }
+                results[path] = FileResult(modifiedAt: candidate.modifiedAt, size: candidate.size, snapshot: latest)
+            }
+            if let snapshot = results[path]?.snapshot {
                 return snapshot
             }
         }
@@ -120,34 +146,12 @@ public enum CodexUsageLoader {
         return nil
     }
 
-    private static func loadLatestSnapshot(from fileURL: URL, modifiedAt: Date) -> CodexUsageSnapshot? {
-        guard let contents = try? String(contentsOf: fileURL, encoding: .utf8) else {
-            return nil
-        }
-
-        var latestSnapshot: CodexUsageSnapshot?
-        contents.enumerateLines { line, _ in
-            guard let snapshot = snapshot(
-                from: line,
-                filePath: fileURL.path,
-                fallbackTimestamp: modifiedAt
-            ) else {
-                return
-            }
-
-            latestSnapshot = snapshot
-        }
-
-        return latestSnapshot
-    }
-
     private static func snapshot(
-        from line: String,
+        from object: [String: Any],
         filePath: String,
         fallbackTimestamp: Date
     ) -> CodexUsageSnapshot? {
-        guard let object = jsonObject(for: line),
-              object["type"] as? String == "event_msg" else {
+        guard object["type"] as? String == "event_msg" else {
             return nil
         }
 
@@ -166,7 +170,7 @@ public enum CodexUsageLoader {
 
         return CodexUsageSnapshot(
             sourceFilePath: filePath,
-            capturedAt: timestamp(from: object["timestamp"]) ?? fallbackTimestamp,
+            capturedAt: CodexRolloutReducer.parseTimestamp(object["timestamp"] as? String) ?? fallbackTimestamp,
             planType: string(from: rateLimits["plan_type"]),
             limitID: string(from: rateLimits["limit_id"]),
             windows: windows
@@ -213,26 +217,6 @@ public enum CodexUsageLoader {
         }
 
         return "\(minutes)m"
-    }
-
-    private static func jsonObject(for line: String) -> [String: Any]? {
-        guard let data = line.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data),
-              let dictionary = object as? [String: Any] else {
-            return nil
-        }
-
-        return dictionary
-    }
-
-    private static func timestamp(from value: Any?) -> Date? {
-        guard let string = value as? String else {
-            return nil
-        }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.date(from: string)
     }
 
     private static func number(from value: Any?) -> Double? {

@@ -54,9 +54,6 @@ final class OverlayUICoordinator {
     private var overlayDisplaySelectionTitle: String?
 
     @ObservationIgnored
-    private var overlayTransitionGeneration: UInt64 = 0
-
-    @ObservationIgnored
     private var notificationAutoCollapseTask: Task<Void, Never>?
 
     var hasPendingNotificationAutoCollapse: Bool {
@@ -141,14 +138,6 @@ final class OverlayUICoordinator {
 
     // MARK: - Overlay transitions
 
-    func toggleOverlay() {
-        if notchStatus == .closed {
-            notchOpen(reason: .click)
-        } else {
-            notchClose()
-        }
-    }
-
     func notchOpen(reason: NotchOpenReason, surface: NotchSurface = .sessionList()) {
         transitionOverlay(
             to: .opened,
@@ -205,8 +194,6 @@ final class OverlayUICoordinator {
     ) {
         beforeTransition?()
 
-        overlayTransitionGeneration &+= 1
-
         // Reset measured notification height when the surface changes so stale
         // measurements from a previous notification don't mis-size the new one.
         if surface != notchSurface {
@@ -230,16 +217,6 @@ final class OverlayUICoordinator {
         onPlacementResolved?()
     }
 
-    func notchPop() {
-        guard notchStatus == .closed else { return }
-        notchSurface = .sessionList()
-        notchStatus = .popping
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            guard self?.notchStatus == .popping else { return }
-            self?.notchStatus = .closed
-        }
-    }
-
     func performBootAnimation() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self else { return }
@@ -255,10 +232,6 @@ final class OverlayUICoordinator {
         guard let appModel else { return }
         overlayPanelController.ensurePanel(model: appModel, preferredScreenID: preferredOverlayScreenID)
     }
-
-    // Legacy compatibility
-    func showOverlay() { notchOpen(reason: .click, surface: .sessionList()) }
-    func hideOverlay() { notchClose() }
 
     /// Transition from notification mode (single session) to full session list.
     /// - Parameter clearExpansion: If true, clears the actionable session's expansion

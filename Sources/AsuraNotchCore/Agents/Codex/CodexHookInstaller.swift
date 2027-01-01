@@ -88,20 +88,22 @@ public enum CodexHookInstaller {
     ]
 
     public static func hookCommand(for binaryPath: String) -> String {
-        shellQuote(binaryPath)
+        HookConfigFile.shellQuote(binaryPath)
     }
 
     public static func installHooksJSON(
         existingData: Data?,
         hookCommand: String
     ) throws -> CodexHookFileMutation {
-        var rootObject = try loadRootObject(from: existingData)
+        var rootObject = try HookConfigFile.rootObject(from: existingData, orThrow: CodexHookInstallerError.invalidHooksJSON)
         let existingHooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
         var hooksObject: [String: Any] = [:]
 
         for (eventName, value) in existingHooksObject {
             let existingGroups = value as? [Any] ?? []
-            let cleanedGroups = sanitizeForInstall(groups: existingGroups, replacingCommand: hookCommand)
+            let cleanedGroups = HookConfigFile.removeHooks(from: existingGroups) {
+                isManagedHookForInstall($0, replacingCommand: hookCommand)
+            }
 
             if !cleanedGroups.isEmpty {
                 hooksObject[eventName] = cleanedGroups
@@ -110,14 +112,16 @@ public enum CodexHookInstaller {
 
         for spec in eventSpecs {
             let existingGroups = hooksObject[spec.name] as? [Any] ?? []
-            let cleanedGroups = sanitizeForInstall(groups: existingGroups, replacingCommand: hookCommand)
+            let cleanedGroups = HookConfigFile.removeHooks(from: existingGroups) {
+                isManagedHookForInstall($0, replacingCommand: hookCommand)
+            }
             hooksObject[spec.name] = cleanedGroups + [
-                managedGroup(matcher: spec.matcher, hookCommand: hookCommand, timeout: spec.timeout)
+                HookConfigFile.managedGroup(command: hookCommand, matcher: spec.matcher, timeout: spec.timeout)
             ]
         }
 
         rootObject["hooks"] = hooksObject
-        let data = try serialize(rootObject)
+        let data = try HookConfigFile.serialize(rootObject)
         let changed = data != existingData
         return CodexHookFileMutation(contents: data, changed: changed, hasRemainingHooks: true)
     }
@@ -130,15 +134,19 @@ public enum CodexHookInstaller {
             return CodexHookFileMutation(contents: nil, changed: false, hasRemainingHooks: false)
         }
 
-        var rootObject = try loadRootObject(from: existingData)
+        var rootObject = try HookConfigFile.rootObject(from: existingData, orThrow: CodexHookInstallerError.invalidHooksJSON)
         var hooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
         var mutated = false
 
         for spec in eventSpecs {
             let existingGroups = hooksObject[spec.name] as? [Any] ?? []
-            let cleanedGroups = sanitize(groups: existingGroups, managedCommand: managedCommand)
-
-            if cleanedGroups.count != existingGroups.count || containsManagedHook(in: existingGroups, managedCommand: managedCommand) {
+            let cleanedGroups = HookConfigFile.removeHooks(from: existingGroups) {
+                isManagedHook($0, managedCommand: managedCommand)
+            }
+            let hadManagedHook = HookConfigFile.containsHook(in: existingGroups) {
+                isManagedHook($0, managedCommand: managedCommand)
+            }
+            if cleanedGroups.count != existingGroups.count || hadManagedHook {
                 mutated = true
             }
 
@@ -154,7 +162,7 @@ public enum CodexHookInstaller {
         }
 
         rootObject["hooks"] = hooksObject
-        let data = try serialize(rootObject)
+        let data = try HookConfigFile.serialize(rootObject)
         return CodexHookFileMutation(contents: data, changed: mutated || data != existingData, hasRemainingHooks: true)
     }
 
@@ -278,104 +286,6 @@ public enum CodexHookInstaller {
         }
 
         return .current
-    }
-
-    private static func loadRootObject(from data: Data?) throws -> [String: Any] {
-        guard let data else {
-            return [:]
-        }
-
-        let object = try JSONSerialization.jsonObject(with: data)
-        guard let rootObject = object as? [String: Any] else {
-            throw CodexHookInstallerError.invalidHooksJSON
-        }
-
-        return rootObject
-    }
-
-    private static func serialize(_ object: [String: Any]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
-    }
-
-    private static func sanitize(groups: [Any], managedCommand: String?) -> [[String: Any]] {
-        groups.compactMap { item in
-            guard var group = item as? [String: Any] else {
-                return nil
-            }
-
-            let existingHooks = group["hooks"] as? [Any] ?? []
-            let filteredHooks = existingHooks.compactMap { hook -> [String: Any]? in
-                guard let hook = hook as? [String: Any] else {
-                    return nil
-                }
-
-                return isManagedHook(hook, managedCommand: managedCommand) ? nil : hook
-            }
-
-            guard !filteredHooks.isEmpty else {
-                return nil
-            }
-
-            group["hooks"] = filteredHooks
-            return group
-        }
-    }
-
-    private static func sanitizeForInstall(groups: [Any], replacingCommand: String) -> [[String: Any]] {
-        groups.compactMap { item in
-            guard var group = item as? [String: Any] else {
-                return nil
-            }
-
-            let existingHooks = group["hooks"] as? [Any] ?? []
-            let filteredHooks = existingHooks.compactMap { hook -> [String: Any]? in
-                guard let hook = hook as? [String: Any] else {
-                    return nil
-                }
-
-                return isManagedHookForInstall(hook, replacingCommand: replacingCommand) ? nil : hook
-            }
-
-            guard !filteredHooks.isEmpty else {
-                return nil
-            }
-
-            group["hooks"] = filteredHooks
-            return group
-        }
-    }
-
-    private static func containsManagedHook(in groups: [Any], managedCommand: String?) -> Bool {
-        groups.contains { item in
-            guard let group = item as? [String: Any],
-                  let hooks = group["hooks"] as? [Any] else {
-                return false
-            }
-
-            return hooks.contains { hook in
-                guard let hook = hook as? [String: Any] else {
-                    return false
-                }
-
-                return isManagedHook(hook, managedCommand: managedCommand)
-            }
-        }
-    }
-
-    private static func managedGroup(matcher: String?, hookCommand: String, timeout: Int) -> [String: Any] {
-        var group: [String: Any] = [
-            "hooks": [[
-                "type": "command",
-                "command": hookCommand,
-                "timeout": timeout,
-            ]]
-        ]
-
-        if let matcher {
-            group["matcher"] = matcher
-        }
-
-        return group
     }
 
     private static func isManagedHook(_ hook: [String: Any], managedCommand: String?) -> Bool {
@@ -573,13 +483,5 @@ public enum CodexHookInstaller {
 
         let data = output.fileHandleForReading.readDataToEndOfFile()
         return String(data: data, encoding: .utf8)
-    }
-
-    private static func shellQuote(_ string: String) -> String {
-        guard !string.isEmpty else {
-            return "''"
-        }
-
-        return "'\(string.replacingOccurrences(of: "'", with: "'\\''"))'"
     }
 }

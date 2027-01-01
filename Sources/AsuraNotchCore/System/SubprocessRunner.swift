@@ -1,30 +1,33 @@
 import Foundation
 
-/// Runs the short-lived helper processes (ps, tmux, tty, osascript) used by
-/// hook runtime context resolution.
+/// Runs the short-lived helper processes (ps, lsof, tmux, tty, osascript) used
+/// by the hooks and by the app.
 ///
 /// Foundation's `Process.waitUntilExit()` polls the run loop and costs a
 /// fixed ~67ms per call on macOS no matter how fast the child is, which
 /// dominates hook latency once an event resolves its context through a dozen
 /// helpers. `posix_spawn` plus `waitpid` has no such overhead (~2ms per call)
 /// and gives every call a hard deadline, so a wedged child can never stall a
-/// hook.
-enum SubprocessRunner {
+/// hook. Both streams are read while the child runs, so long output cannot
+/// fill a pipe and block it.
+public enum SubprocessRunner {
     /// Outcome of a finished child process.
-    struct Result: Sendable {
-        let exitStatus: Int32
-        let standardOutput: String?
-        let timedOut: Bool
+    public struct Result: Sendable {
+        public let exitStatus: Int32
+        public let standardOutput: String?
+        public let standardError: String?
+        public let timedOut: Bool
     }
 
     /// Default deadline for helper commands. `ps`, `tmux`, and `tty` finish in
     /// milliseconds; a call still running after this has wedged.
-    static let defaultTimeout: TimeInterval = 1.0
+    public static let defaultTimeout: TimeInterval = 1.0
 
     /// Runs the executable and waits for it to finish, or returns nil when the
     /// process could not be spawned. When the deadline passes the child is
-    /// killed with SIGKILL and the result is marked `timedOut`.
-    static func run(
+    /// killed with SIGKILL and the result is marked `timedOut`. Pass
+    /// `.infinity` to wait as long as the child needs.
+    public static func run(
         executablePath: String,
         arguments: [String],
         timeout: TimeInterval = SubprocessRunner.defaultTimeout
@@ -55,19 +58,27 @@ enum SubprocessRunner {
         defer {
             _ = posix_spawn_file_actions_destroy(&fileActions)
         }
-        _ = posix_spawn_file_actions_addclose(&fileActions, stdoutRead)
-        _ = posix_spawn_file_actions_addclose(&fileActions, stderrRead)
         _ = posix_spawn_file_actions_adddup2(&fileActions, stdoutWrite, STDOUT_FILENO)
         _ = posix_spawn_file_actions_adddup2(&fileActions, stderrWrite, STDERR_FILENO)
-        _ = posix_spawn_file_actions_addclose(&fileActions, stdoutWrite)
-        _ = posix_spawn_file_actions_addclose(&fileActions, stderrWrite)
+        if fcntl(STDIN_FILENO, F_GETFD) >= 0 {
+            _ = posix_spawn_file_actions_addinherit_np(&fileActions, STDIN_FILENO)
+        }
+
+        // The child gets only the three streams above. Otherwise a child started
+        // at the same moment on another thread would keep these pipes open.
+        var attributes: posix_spawnattr_t?
+        _ = posix_spawnattr_init(&attributes)
+        defer {
+            _ = posix_spawnattr_destroy(&attributes)
+        }
+        _ = posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_CLOEXEC_DEFAULT))
 
         let argumentStrings: [String] = [executablePath] + arguments
         var argv: [UnsafeMutablePointer<CChar>?] = argumentStrings.map { strdup($0) }
         argv.append(nil)
 
         var pid: pid_t = 0
-        let spawnStatus = posix_spawn(&pid, executablePath, &fileActions, nil, &argv, environ)
+        let spawnStatus = posix_spawn(&pid, executablePath, &fileActions, &attributes, &argv, environ)
         for pointer in argv {
             if let pointer {
                 free(pointer)
@@ -129,6 +140,7 @@ enum SubprocessRunner {
                     return Result(
                         exitStatus: status,
                         standardOutput: String(data: stdoutData, encoding: .utf8),
+                        standardError: String(data: stderrData, encoding: .utf8),
                         timedOut: timedOut
                     )
                 }
@@ -139,6 +151,7 @@ enum SubprocessRunner {
                     return Result(
                         exitStatus: status,
                         standardOutput: String(data: stdoutData, encoding: .utf8),
+                        standardError: String(data: stderrData, encoding: .utf8),
                         timedOut: timedOut
                     )
                 }
@@ -149,7 +162,7 @@ enum SubprocessRunner {
     /// Runs the executable and returns its trimmed stdout, or nil when the
     /// process fails to launch, exits non-zero, exceeds the deadline, or
     /// produces no output.
-    static func output(
+    public static func output(
         executablePath: String,
         arguments: [String],
         timeout: TimeInterval = SubprocessRunner.defaultTimeout

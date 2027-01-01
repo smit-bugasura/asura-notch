@@ -43,10 +43,14 @@ public final class CursorHookInstallationManager: @unchecked Sendable {
     public func status(hooksBinaryURL: URL? = nil) throws -> CursorHookInstallationStatus {
         let hooksURL = cursorDirectory.appendingPathComponent("hooks.json")
         let manifestURL = cursorDirectory.appendingPathComponent(CursorHookInstallerManifest.fileName)
-        let resolvedBinaryURL = resolvedHooksBinaryURL(explicitURL: hooksBinaryURL)
+        let resolvedBinaryURL = HookConfigFile.hooksBinary(
+            explicit: hooksBinaryURL,
+            managed: managedHooksBinaryURL,
+            fileManager: fileManager
+        )
 
         let hooksData = try? Data(contentsOf: hooksURL)
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(CursorHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let managedCommand = manifest?.hookCommand ?? resolvedBinaryURL.map { CursorHookInstaller.hookCommand(for: $0.path) }
         let uninstallMutation = try CursorHookInstaller.uninstallHooksJSON(
             existingData: hooksData,
@@ -82,7 +86,7 @@ public final class CursorHookInstallationManager: @unchecked Sendable {
         )
 
         if mutation.changed, fileManager.fileExists(atPath: hooksURL.path) {
-            try backupFile(at: hooksURL)
+            try HookConfigFile.backUp(hooksURL, fileManager: fileManager)
         }
 
         if let contents = mutation.contents {
@@ -90,10 +94,7 @@ public final class CursorHookInstallationManager: @unchecked Sendable {
         }
 
         let manifest = CursorHookInstallerManifest(hookCommand: command)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(manifest).write(to: manifestURL, options: .atomic)
+        try HookConfigFile.writeManifest(manifest, to: manifestURL)
 
         return try status(hooksBinaryURL: installedBinaryURL)
     }
@@ -102,7 +103,7 @@ public final class CursorHookInstallationManager: @unchecked Sendable {
     public func uninstall() throws -> CursorHookInstallationStatus {
         let hooksURL = cursorDirectory.appendingPathComponent("hooks.json")
         let manifestURL = cursorDirectory.appendingPathComponent(CursorHookInstallerManifest.fileName)
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(CursorHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let existingHooks = try? Data(contentsOf: hooksURL)
         let mutation = try CursorHookInstaller.uninstallHooksJSON(
             existingData: existingHooks,
@@ -110,7 +111,7 @@ public final class CursorHookInstallationManager: @unchecked Sendable {
         )
 
         if mutation.changed, fileManager.fileExists(atPath: hooksURL.path) {
-            try backupFile(at: hooksURL)
+            try HookConfigFile.backUp(hooksURL, fileManager: fileManager)
         }
 
         if let contents = mutation.contents {
@@ -124,39 +125,5 @@ public final class CursorHookInstallationManager: @unchecked Sendable {
         }
 
         return try status()
-    }
-
-    private func loadManifest(at url: URL) throws -> CursorHookInstallerManifest? {
-        guard fileManager.fileExists(atPath: url.path) else { return nil }
-
-        let data = try Data(contentsOf: url)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(CursorHookInstallerManifest.self, from: data)
-    }
-
-    private func resolvedHooksBinaryURL(explicitURL: URL?) -> URL? {
-        if let explicitURL {
-            return explicitURL.standardizedFileURL
-        }
-
-        guard fileManager.isExecutableFile(atPath: managedHooksBinaryURL.path) else {
-            return nil
-        }
-
-        return managedHooksBinaryURL
-    }
-
-    private func backupFile(at url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else { return }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let timestamp = formatter.string(from: .now).replacingOccurrences(of: ":", with: "-")
-        let backupURL = url.appendingPathExtension("backup.\(timestamp)")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
-        }
-        try fileManager.copyItem(at: url, to: backupURL)
     }
 }

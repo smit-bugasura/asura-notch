@@ -2,13 +2,6 @@ import Foundation
 import AsuraNotchCore
 
 struct ActiveAgentProcessDiscovery {
-    private static let processCommandTimeout: TimeInterval = 0.5
-    private static let lsofCommandTimeout: TimeInterval = 0.2
-
-    private final class OutputBox: @unchecked Sendable {
-        var data = Data()
-    }
-
     struct ProcessSnapshot: Equatable, Sendable {
         var tool: AgentTool
         var sessionID: String?
@@ -40,18 +33,36 @@ struct ActiveAgentProcessDiscovery {
         }
     }
 
-    private struct RunningProcess {
-        var pid: String
-        var parentPID: String
-        var terminalTTY: String?
-        var command: String
+    struct RunningProcess {
+        let pid: String
+        let parentPID: String
+        let terminalTTY: String?
+        let command: String
+        /// Lowercased once, because every process is checked against every agent.
+        let lowered: String
+        let firstToken: String
+
+        init(pid: String, parentPID: String, terminalTTY: String?, command: String) {
+            self.pid = pid
+            self.parentPID = parentPID
+            self.terminalTTY = terminalTTY
+            self.command = command
+            lowered = command.lowercased()
+            firstToken = String(lowered.prefix { $0 != " " })
+        }
     }
 
     typealias CommandRunner = @Sendable (_ executablePath: String, _ arguments: [String]) -> String?
 
-    private let commandRunner: CommandRunner
+    let commandRunner: CommandRunner
 
-    init(commandRunner: @escaping CommandRunner = Self.commandOutput) {
+    init(commandRunner: @escaping CommandRunner = { executablePath, arguments in
+        SubprocessRunner.output(
+            executablePath: executablePath,
+            arguments: arguments,
+            timeout: executablePath.hasSuffix("/lsof") ? 0.2 : 0.5
+        )
+    }) {
         self.commandRunner = commandRunner
     }
 
@@ -76,14 +87,14 @@ struct ActiveAgentProcessDiscovery {
             // sessions could be evicted by the liveness polls.
             // ZCode is an Electron app whose processes never carry a TTY.
             if process.terminalTTY == nil
-                && !isOpenCodeProcess(command: process.command)
-                && !isHermesProcess(command: process.command)
-                && !isZcodeProcess(command: process.command)
-                && antigravityProcessSurface(command: process.command) == nil {
+                && !process.isOpenCode
+                && !process.isHermes
+                && !process.isZcode
+                && process.antigravitySurface == nil {
                 continue
             }
 
-            if isCodexProcess(command: process.command) {
+            if process.isCodex {
                 guard let snapshot = codexSnapshot(for: process, processesByPID: processesByPID) else {
                     continue
                 }
@@ -97,7 +108,7 @@ struct ActiveAgentProcessDiscovery {
                 continue
             }
 
-            if isClaudeProcess(command: process.command) {
+            if process.isClaude {
                 guard let snapshot = claudeSnapshot(for: process, processesByPID: processesByPID) else {
                     continue
                 }
@@ -111,7 +122,7 @@ struct ActiveAgentProcessDiscovery {
                 continue
             }
 
-            if isCursorAgentProcess(command: process.command) {
+            if process.isCursorAgent {
                 guard let snapshot = cursorSnapshot(for: process, processesByPID: processesByPID) else {
                     continue
                 }
@@ -137,7 +148,7 @@ struct ActiveAgentProcessDiscovery {
                 continue
             }
 
-            if isOpenCodeProcess(command: process.command) {
+            if process.isOpenCode {
                 let lsofOutput = lsofOutput(pid: process.pid)
                 let cwd = lsofOutput.flatMap(workingDirectory(from:))
 
@@ -174,118 +185,35 @@ struct ActiveAgentProcessDiscovery {
                     terminalApp: terminalApp(for: process, processesByPID: processesByPID)
                 )
 
-                if snapshot.terminalApp == nil, let agentTTY = process.terminalTTY {
-                    if let (tmuxTarget, hostTerminalApp, socketPath) = resolveTmuxInfo(
-                        agentTTY: agentTTY,
-                        processes: processesByPID.values.map { $0 },
-                        processesByPID: processesByPID
-                    ) {
-                        snapshot.terminalApp = hostTerminalApp
-                        snapshot.tmuxTarget = tmuxTarget
-                        snapshot.tmuxSocketPath = socketPath
-                    }
-                }
-
+                addTmuxInfo(to: &snapshot, processesByPID: processesByPID)
                 snapshots.append(snapshot)
                 continue
             }
 
-            if isGeminiProcess(command: process.command) {
-                let claimKey = "gemini:\(process.pid)"
-                guard claimedKeys.insert(claimKey).inserted else {
-                    continue
-                }
-
-                let lsofOutput = lsofOutput(pid: process.pid)
-                snapshots.append(ProcessSnapshot(
-                    tool: .geminiCLI,
-                    sessionID: nil,
-                    workingDirectory: lsofOutput.flatMap(workingDirectory(from:)),
-                    terminalTTY: process.terminalTTY,
-                    terminalApp: terminalApp(for: process, processesByPID: processesByPID)
-                ))
-                continue
-            }
-
-            if isKimiProcess(command: process.command) {
-                let claimKey = "kimi:\(process.pid)"
-                guard claimedKeys.insert(claimKey).inserted else {
-                    continue
-                }
-
-                let lsofOutput = lsofOutput(pid: process.pid)
-                snapshots.append(ProcessSnapshot(
-                    tool: .kimiCLI,
-                    sessionID: nil,
-                    workingDirectory: lsofOutput.flatMap(workingDirectory(from:)),
-                    terminalTTY: process.terminalTTY,
-                    terminalApp: terminalApp(for: process, processesByPID: processesByPID)
-                ))
-                continue
-            }
-
-            if let antigravitySurface = antigravityProcessSurface(command: process.command) {
-                let claimKey = "antigravity:\(antigravitySurface.rawValue):\(process.pid)"
-                guard claimedKeys.insert(claimKey).inserted else {
-                    continue
-                }
-
-                switch antigravitySurface {
-                case .desktop:
+            // The rest have no session ID here. Their folder and terminal are
+            // enough to match them to the sessions their hooks reported.
+            let tool: AgentTool
+            if process.isGemini {
+                tool = .geminiCLI
+            } else if process.isKimi {
+                tool = .kimiCLI
+            } else if let surface = process.antigravitySurface {
+                if surface != .cli {
                     snapshots.append(ProcessSnapshot(
                         tool: .antigravity,
                         sessionID: nil,
                         workingDirectory: nil,
                         terminalTTY: nil,
-                        terminalApp: AntigravityRuntime.desktopAppName
+                        terminalApp: surface == .desktop ? AntigravityRuntime.desktopAppName : AntigravityRuntime.ideAppName
                     ))
-                case .ide:
-                    snapshots.append(ProcessSnapshot(
-                        tool: .antigravity,
-                        sessionID: nil,
-                        workingDirectory: nil,
-                        terminalTTY: nil,
-                        terminalApp: AntigravityRuntime.ideAppName
-                    ))
-                case .cli:
-                    let lsofOutput = lsofOutput(pid: process.pid)
-                    snapshots.append(ProcessSnapshot(
-                        tool: .antigravity,
-                        sessionID: nil,
-                        workingDirectory: lsofOutput.flatMap(workingDirectory(from:)),
-                        terminalTTY: process.terminalTTY,
-                        terminalApp: terminalApp(for: process, processesByPID: processesByPID)
-                    ))
-                }
-                continue
-            }
-
-            if isGrokProcess(command: process.command) {
-                let claimKey = "grok:\(process.pid)"
-                guard claimedKeys.insert(claimKey).inserted else {
                     continue
                 }
-
-                let lsofOutput = lsofOutput(pid: process.pid)
-                snapshots.append(ProcessSnapshot(
-                    tool: .grokBuild,
-                    sessionID: nil,
-                    workingDirectory: lsofOutput.flatMap(workingDirectory(from:)),
-                    terminalTTY: process.terminalTTY,
-                    terminalApp: terminalApp(for: process, processesByPID: processesByPID)
-                ))
-                continue
-            }
-
-            if isZcodeProcess(command: process.command) {
-                // One snapshot for the whole app: every ZCode session lives in
-                // the same Electron process, so per-session liveness is
-                // hook-driven (same fallback shape as Kimi).
-                let claimKey = "zcode:\(process.pid)"
-                guard claimedKeys.insert(claimKey).inserted else {
-                    continue
-                }
-
+                tool = .antigravity
+            } else if process.isGrok {
+                tool = .grokBuild
+            } else if process.isZcode {
+                // Every ZCode session lives in the same Electron process, so
+                // per-session liveness is hook-driven (same as Kimi).
                 snapshots.append(ProcessSnapshot(
                     tool: .zcode,
                     sessionID: nil,
@@ -294,41 +222,21 @@ struct ActiveAgentProcessDiscovery {
                     terminalApp: terminalApp(for: process, processesByPID: processesByPID)
                 ))
                 continue
-            }
-
-            if isHermesProcess(command: process.command) {
-                let claimKey = "hermes:\(process.pid)"
-                guard claimedKeys.insert(claimKey).inserted else {
-                    continue
-                }
-
-                let lsofOutput = lsofOutput(pid: process.pid)
-                snapshots.append(ProcessSnapshot(
-                    tool: .hermes,
-                    sessionID: nil,
-                    workingDirectory: lsofOutput.flatMap(workingDirectory(from:)),
-                    terminalTTY: process.terminalTTY,
-                    terminalApp: terminalApp(for: process, processesByPID: processesByPID)
-                ))
+            } else if process.isHermes {
+                tool = .hermes
+            } else if let piAgent = process.piVariant {
+                tool = piAgent.tool
+            } else {
                 continue
             }
 
-            if let piAgent = piAgentVariant(command: process.command) {
-                let claimKey = "\(piAgent.rawValue):\(process.pid)"
-                guard claimedKeys.insert(claimKey).inserted else {
-                    continue
-                }
-
-                let lsofOutput = lsofOutput(pid: process.pid)
-                snapshots.append(ProcessSnapshot(
-                    tool: piAgent.tool,
-                    sessionID: nil,
-                    workingDirectory: lsofOutput.flatMap(workingDirectory(from:)),
-                    terminalTTY: process.terminalTTY,
-                    terminalApp: terminalApp(for: process, processesByPID: processesByPID)
-                ))
-                continue
-            }
+            snapshots.append(ProcessSnapshot(
+                tool: tool,
+                sessionID: nil,
+                workingDirectory: lsofOutput(pid: process.pid).flatMap(workingDirectory(from:)),
+                terminalTTY: process.terminalTTY,
+                terminalApp: terminalApp(for: process, processesByPID: processesByPID)
+            ))
         }
 
         return snapshots
@@ -354,7 +262,7 @@ struct ActiveAgentProcessDiscovery {
 
                 let pid = String(components[0])
                 let parentPID = String(components[1])
-                let tty = normalizedTTY(String(components[2]))
+                let tty = components[2] == "??" ? nil : normalizedTTYForMatching(String(components[2]))
                 let command = String(components[3]).trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !command.isEmpty else {
                     return nil
@@ -382,18 +290,7 @@ struct ActiveAgentProcessDiscovery {
             terminalApp: terminalApp(for: process, processesByPID: processesByPID)
         )
 
-        // If terminalApp is nil and we have a TTY, try to resolve tmux info
-        if snapshot.terminalApp == nil, let agentTTY = process.terminalTTY {
-            if let (tmuxTarget, hostTerminalApp, socketPath) = resolveTmuxInfo(
-                agentTTY: agentTTY,
-                processes: processesByPID.values.map { $0 },
-                processesByPID: processesByPID
-            ) {
-                snapshot.terminalApp = hostTerminalApp
-                snapshot.tmuxTarget = tmuxTarget
-                snapshot.tmuxSocketPath = socketPath
-            }
-        }
+        addTmuxInfo(to: &snapshot, processesByPID: processesByPID)
 
         return snapshot
     }
@@ -418,17 +315,7 @@ struct ActiveAgentProcessDiscovery {
             terminalApp: terminalApp(for: process, processesByPID: processesByPID)
         )
 
-        if snapshot.terminalApp == nil, let agentTTY = process.terminalTTY {
-            if let (tmuxTarget, hostTerminalApp, socketPath) = resolveTmuxInfo(
-                agentTTY: agentTTY,
-                processes: processesByPID.values.map { $0 },
-                processesByPID: processesByPID
-            ) {
-                snapshot.terminalApp = hostTerminalApp
-                snapshot.tmuxTarget = tmuxTarget
-                snapshot.tmuxSocketPath = socketPath
-            }
-        }
+        addTmuxInfo(to: &snapshot, processesByPID: processesByPID)
 
         return snapshot
     }
@@ -484,18 +371,7 @@ struct ActiveAgentProcessDiscovery {
             transcriptPath: transcriptPath
         )
 
-        // If terminalApp is nil and we have a TTY, try to resolve tmux info
-        if snapshot.terminalApp == nil, let agentTTY = process.terminalTTY {
-            if let (tmuxTarget, hostTerminalApp, socketPath) = resolveTmuxInfo(
-                agentTTY: agentTTY,
-                processes: processesByPID.values.map { $0 },
-                processesByPID: processesByPID
-            ) {
-                snapshot.terminalApp = hostTerminalApp
-                snapshot.tmuxTarget = tmuxTarget
-                snapshot.tmuxSocketPath = socketPath
-            }
-        }
+        addTmuxInfo(to: &snapshot, processesByPID: processesByPID)
 
         return snapshot
     }
@@ -557,7 +433,7 @@ struct ActiveAgentProcessDiscovery {
         return nil
     }
 
-    private func terminalApp(
+    func terminalApp(
         for process: RunningProcess,
         processesByPID: [String: RunningProcess]
     ) -> String? {
@@ -569,7 +445,7 @@ struct ActiveAgentProcessDiscovery {
               currentParentPID != "1",
               visited.insert(currentParentPID).inserted,
               let parent = processesByPID[currentParentPID] {
-            if let terminalApp = recognizedTerminalApp(for: parent.command) {
+            if let terminalApp = parent.recognizedTerminalApp {
                 return terminalApp
             }
 
@@ -579,134 +455,9 @@ struct ActiveAgentProcessDiscovery {
         return nil
     }
 
-    private func recognizedTerminalApp(for command: String) -> String? {
-        let lowered = command.lowercased()
-
-        if lowered.contains("/codex.app/contents/macos/") {
-            return "Codex.app"
-        }
-
-        if lowered.contains("/cmux.app/contents/macos/cmux") {
-            return "cmux"
-        }
-
-        // Rex shells are children of the Rex Server process, not Rex.app.
-        if lowered.contains("/rex server.app/contents/macos/rex") {
-            return "Rex"
-        }
-
-        if lowered.contains("/ghostty.app/contents/macos/ghostty") || lowered.hasSuffix("/ghostty") {
-            return "Ghostty"
-        }
-
-        if lowered.contains("/terminal.app/contents/macos/terminal") {
-            return "Terminal"
-        }
-
-        if lowered.contains("/iterm.app/contents/macos/iterm2") {
-            return "iTerm"
-        }
-
-        if lowered.contains("/kaku.app/contents/macos/kaku-gui") || lowered.hasSuffix("/kaku-gui") {
-            return "Kaku"
-        }
-
-        if lowered.contains("/wezterm.app/contents/macos/wezterm-gui") || lowered.hasSuffix("/wezterm-gui") {
-            return "WezTerm"
-        }
-
-        if lowered.contains("/warp.app/") || lowered.hasSuffix("/warp") {
-            return "Warp"
-        }
-
-        if lowered.hasSuffix("/zellij") {
-            return "Zellij"
-        }
-
-        // VS Code family — check forks BEFORE plain VS Code so fork apps that
-        // retain the upstream "Code Helper" naming inside their Electron
-        // framework aren't misidentified as VS Code (#415).
-        if lowered.contains("/antigravity ide.app/") {
-            return AntigravityRuntime.ideAppName
-        }
-        if lowered.contains("/antigravity.app/") {
-            return AntigravityRuntime.desktopAppName
-        }
-        if lowered.contains("/cursor.app/") {
-            return "Cursor"
-        }
-        if lowered.contains("/windsurf.app/") {
-            return "Windsurf"
-        }
-        if lowered.contains("/trae.app/") {
-            return "Trae"
-        }
-        // Zed ships as Zed.app / Zed Preview.app; both live under …/Zed*.app/
-        if lowered.contains("/zed.app/")
-            || lowered.contains("/zed preview.app/")
-            || lowered.hasSuffix("/zed") {
-            return "Zed"
-        }
-        // Conductor's agents run under the conductor-runtime sidecar and the
-        // Conductor.app bundle, not a terminal.
-        if lowered.contains("/conductor.app/contents/macos/")
-            || lowered.contains("/com.conductor.app/") {
-            return "Conductor"
-        }
-        // T3 Code also ships as "T3 Code (Beta).app" and "T3 Code (Nightly).app".
-        if lowered.range(of: "/t3 code[^/]*\\.app/contents/", options: .regularExpression) != nil {
-            return "T3 Code"
-        }
-        if lowered.contains("/qoder.app/") {
-            return "Qoder"
-        }
-        if lowered.contains("/zcode.app/contents/macos/zcode") {
-            return "ZCode"
-        }
-        if lowered.contains("/codebuddy.app/") {
-            return "CodeBuddy"
-        }
-        if lowered.contains("/visual studio code - insiders.app/") {
-            return "VS Code Insiders"
-        }
-        if lowered.contains("/visual studio code.app/") {
-            return "VS Code"
-        }
-
-        // JetBrains IDEs
-        if lowered.contains("/intellij idea.app/") || lowered.contains("/idea.app/") {
-            return "IntelliJ IDEA"
-        }
-        if lowered.contains("/webstorm.app/") {
-            return "WebStorm"
-        }
-        if lowered.contains("/pycharm.app/") {
-            return "PyCharm"
-        }
-        if lowered.contains("/goland.app/") {
-            return "GoLand"
-        }
-        if lowered.contains("/clion.app/") {
-            return "CLion"
-        }
-        if lowered.contains("/rubymine.app/") {
-            return "RubyMine"
-        }
-        if lowered.contains("/phpstorm.app/") {
-            return "PhpStorm"
-        }
-        if lowered.contains("/rider.app/") {
-            return "Rider"
-        }
-        if lowered.contains("/rustrover.app/") {
-            return "RustRover"
-        }
-
-        return nil
-    }
-
+    /// `-nP` keeps lsof from looking up host and port names, which can take seconds.
     private func lsofOutput(pid: String) -> String? {
-        commandRunner("/usr/sbin/lsof", ["-a", "-p", pid, "-Fn"])
+        commandRunner("/usr/sbin/lsof", ["-a", "-p", pid, "-nP", "-Fn"])
     }
 
     private func workingDirectory(from lsofOutput: String) -> String? {
@@ -776,473 +527,5 @@ struct ActiveAgentProcessDiscovery {
         }
 
         return nil
-    }
-
-    private func normalizedTTY(_ rawValue: String?) -> String? {
-        guard let rawValue else {
-            return nil
-        }
-
-        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != "??" else {
-            return nil
-        }
-
-        if trimmed.hasPrefix("/dev/") {
-            return trimmed
-        }
-
-        return "/dev/\(trimmed)"
-    }
-
-    private func isCodexProcess(command: String) -> Bool {
-        let lowered = command.lowercased()
-        guard let firstToken = lowered.split(separator: " ").first.map(String.init) else {
-            return false
-        }
-
-        return firstToken == "codex"
-            || firstToken.hasSuffix("/codex")
-            || lowered.contains("/codex/codex")
-    }
-
-    private func isCursorAgentProcess(command: String) -> Bool {
-        let lowered = command.lowercased()
-        guard let firstToken = lowered.split(separator: " ").first.map(String.init) else {
-            return false
-        }
-
-        return firstToken == "cursor-agent"
-            || firstToken.hasSuffix("/cursor-agent")
-    }
-
-    private func isOpenCodeProcess(command: String) -> Bool {
-        let lowered = command.lowercased()
-
-        guard let firstToken = lowered.split(separator: " ").first.map(String.init) else {
-            return false
-        }
-
-        // Fast path: explicitly launched as opencode or opencode-ai
-        if firstToken == "opencode"
-            || firstToken == "opencode-ai"
-            || firstToken.hasSuffix("/opencode")
-            || firstToken.hasSuffix("/opencode-ai")
-        {
-            return true
-        }
-
-        guard lowered.contains("opencode") else {
-            return false
-        }
-
-        // Wrappers: npx, npm exec, yarn, pnpm dlx, bunx
-        let isPackageRunner = firstToken == "npx" || firstToken.hasSuffix("/npx")
-            || firstToken == "pnpx" || firstToken.hasSuffix("/pnpx")
-            || firstToken == "bunx" || firstToken.hasSuffix("/bunx")
-            || ((firstToken == "npm" || firstToken.hasSuffix("/npm")) && (lowered.contains(" exec ") || lowered.contains(" run ")))
-            || ((firstToken == "pnpm" || firstToken.hasSuffix("/pnpm")) && (lowered.contains(" dlx ") || lowered.contains(" exec ") || lowered.contains(" run ")))
-            || firstToken == "yarn" || firstToken.hasSuffix("/yarn")
-
-        if isPackageRunner {
-            let tokens = lowered.split(separator: " ")
-            let packageIndex = tokens.firstIndex { token in
-                if token.hasPrefix("@opencode-ai/") {
-                    return true
-                }
-                let baseToken = token.hasPrefix("@") ? String(token) : (token.split(separator: "@").first.map(String.init) ?? String(token))
-                return baseToken == "opencode" || baseToken == "opencode-ai"
-            }
-            
-            if let packageIndex = packageIndex {
-                let installLike: Set<Substring> = ["install", "i", "add", "remove", "rm", "uninstall", "update", "upgrade", "up", "unlink"]
-                let isInstallCommand = tokens[..<packageIndex].contains(where: { installLike.contains($0) })
-                if !isInstallCommand {
-                    return true
-                }
-            }
-        }
-
-        // Node / Bun executing the specific CLI script
-        let isNode = firstToken == "node" || firstToken.hasSuffix("/node") || firstToken == "bun" || firstToken.hasSuffix("/bun")
-        if isNode && (
-            lowered.contains("/opencode-ai/")
-            || lowered.contains("/@opencode-ai/")
-            || lowered.contains("/node_modules/opencode/")
-            || lowered.contains("/node_modules/opencode-ai/")
-            || lowered.contains("/node_modules/@opencode-ai/")
-            || lowered.hasSuffix("/.bin/opencode")
-            || lowered.contains("/.bin/opencode ")
-            || lowered.hasSuffix("/.bin/opencode-ai")
-            || lowered.contains("/.bin/opencode-ai ")
-            || lowered.hasSuffix("/.bin/@opencode-ai")
-            || lowered.contains("/.bin/@opencode-ai ")
-        ) {
-            return true
-        }
-
-        return false
-    }
-
-    /// Matches Antigravity Desktop App, Antigravity IDE, and Antigravity CLI (`agy`)
-    /// executables strictly so unrelated scripts whose arguments mention
-    /// `~/.gemini/antigravity/...` or names like `vagy`/`agyx`/`agy.py` do not match.
-    private func antigravityProcessSurface(command: String) -> AntigravitySurface? {
-        let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let lowered = trimmed.lowercased()
-
-        if lowered.contains("/antigravity ide.app/contents/macos/")
-            && !lowered.contains(" helper") {
-            return .ide
-        }
-        if lowered.contains("/antigravity.app/contents/macos/antigravity")
-            && !lowered.contains(" helper") {
-            return .desktop
-        }
-        if let firstToken = lowered.split(separator: " ").first.map(String.init) {
-            let binaryName = (firstToken as NSString).lastPathComponent
-            if binaryName == "agy", firstToken == "agy" || firstToken.hasSuffix("/agy") {
-                return .cli
-            }
-            if binaryName == "language_server" {
-                let tokens = lowered.split(separator: " ").map(String.init)
-                for (index, token) in tokens.enumerated() {
-                    let value: String?
-                    if token == "--app_data_dir", tokens.indices.contains(index + 1) {
-                        value = tokens[index + 1]
-                    } else if token.hasPrefix("--app_data_dir=") {
-                        value = String(token.dropFirst("--app_data_dir=".count))
-                    } else {
-                        value = nil
-                    }
-                    switch value {
-                    case "antigravity-cli": return .cli
-                    case "antigravity-ide": return .ide
-                    case "antigravity": return .desktop
-                    default: break
-                    }
-                }
-            }
-        }
-        return nil
-    }
-
-    private func isGeminiProcess(command: String) -> Bool {
-        let lowered = command.lowercased()
-        guard let firstToken = lowered.split(separator: " ").first.map(String.init) else {
-            return false
-        }
-
-        return firstToken == "gemini"
-            || firstToken.hasSuffix("/gemini")
-            || lowered.contains("/bin/gemini")
-            || lowered.contains("/google/gemini-cli")
-            || lowered.contains("/@google/gemini-cli")
-    }
-
-    /// Matches the `kimi` CLI (Moonshot) entry-point. `kimi-info` / `kimi-mcp` /
-    /// `kimi-term` / `kimi-vis` / `kimi-web` are auxiliary subcommands shipped
-    /// alongside the main binary and must not be picked up as agent sessions.
-    private func isKimiProcess(command: String) -> Bool {
-        let lowered = command.lowercased()
-        guard let firstToken = lowered.split(separator: " ").first.map(String.init) else {
-            return false
-        }
-
-        let binaryName = (firstToken as NSString).lastPathComponent
-        guard binaryName == "kimi" else {
-            return false
-        }
-
-        return firstToken == "kimi" || firstToken.hasSuffix("/kimi")
-    }
-
-    /// Matches the Grok Build / Grok CLI entry-point (`grok` under `~/.grok/bin`
-    /// or on PATH). Avoids matching incidental paths that merely contain the
-    /// substring "grok".
-    private func isGrokProcess(command: String) -> Bool {
-        let lowered = command.lowercased()
-        guard let firstToken = lowered.split(separator: " ").first.map(String.init) else {
-            return false
-        }
-
-        let binaryName = (firstToken as NSString).lastPathComponent
-        guard binaryName == "grok" else {
-            return false
-        }
-
-        return firstToken == "grok" || firstToken.hasSuffix("/grok")
-    }
-
-    /// Matches ZCode sessions. ZCode is an Electron desktop app: all sessions
-    /// run inside one app process whose command embeds the agent engine at
-    /// `…/ZCode.app/Contents/Resources/glm/zcode.cjs`. The Electron helper
-    /// processes share the framework naming and are matched by the same
-    /// bundle-path substring.
-    private func isZcodeProcess(command: String) -> Bool {
-        let lowered = command.lowercased()
-        return lowered.contains("/zcode.app/contents/resources/glm/zcode.cjs")
-            || (lowered.hasSuffix("/zcode") && lowered.contains("/zcode.app/contents/macos/"))
-    }
-
-    /// Matches the Hermes Agent gateway (`python -m tui_gateway.entry`) and the
-    /// Hermes TUI process (`node .../ui-tui/dist/entry.js`). Both run TTY-less
-    /// under iTerm2/Terminal, and ps/lsof cannot recover Hermes' session ID,
-    /// so the snapshot only anchors liveness — session identity comes from
-    /// the hook channel.
-    private func isHermesProcess(command: String) -> Bool {
-        let lowered = command.lowercased()
-        let tokens = lowered.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard let executable = tokens.first else {
-            return false
-        }
-        let executableName = (executable as NSString).lastPathComponent
-
-        // The gateway runs as `python|python3[.x] -m tui_gateway.entry`; a bare
-        // substring match would also admit unrelated commands such as
-        // `grep tui_gateway.entry file`, which then keep sessions alive.
-        if executableName == "python" || executableName.hasPrefix("python3") {
-            for index in tokens.indices.dropLast()
-            where tokens[index] == "-m" && tokens[index + 1] == "tui_gateway.entry" {
-                return true
-            }
-            return false
-        }
-
-        guard lowered.contains("/ui-tui/dist/entry.js") else {
-            return false
-        }
-        return executableName == "node"
-    }
-
-    private func piAgentVariant(command: String) -> PiAgentVariant? {
-        let lowered = command.lowercased()
-        guard let firstToken = lowered.split(separator: " ").first.map(String.init) else {
-            return nil
-        }
-        let binaryName = (firstToken as NSString).lastPathComponent
-
-        if binaryName == "omp"
-            || lowered.contains("/@oh-my-pi/pi-coding-agent/")
-            || lowered.contains("/node_modules/@oh-my-pi/pi-coding-agent/")
-        {
-            return .ohMyPi
-        }
-
-        if binaryName == "pi"
-            || lowered.contains("/@earendil-works/pi-coding-agent/")
-            || lowered.contains("/node_modules/@earendil-works/pi-coding-agent/")
-        {
-            return .pi
-        }
-
-        return nil
-    }
-
-    /// Returns `true` when the given `ps` command string belongs to a Claude Code process.
-    /// Matches the official `~/.local/bin/claude` path as well as any absolute path whose
-    /// last component is `claude` (e.g. `~/.codefuse/.../claude`).
-    private func isClaudeProcess(command: String) -> Bool {
-        let lowered = command.lowercased()
-        if lowered.contains("/.local/bin/claude") {
-            return true
-        }
-
-        guard let firstToken = lowered.split(separator: " ").first.map(String.init) else {
-            return false
-        }
-
-        return firstToken == "claude"
-            || firstToken.hasSuffix("/claude")
-    }
-
-    private static func commandOutput(executablePath: String, arguments: [String]) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executablePath)
-        process.arguments = arguments
-
-        let outputPipe = Pipe()
-        process.standardOutput = outputPipe
-        process.standardError = Pipe()
-        let completionGroup = DispatchGroup()
-        completionGroup.enter()
-        process.terminationHandler = { _ in
-            completionGroup.leave()
-        }
-        let outputGroup = DispatchGroup()
-        outputGroup.enter()
-        let outputBox = OutputBox()
-        DispatchQueue.global(qos: .utility).async {
-            outputBox.data = outputPipe.fileHandleForReading.readDataToEndOfFile()
-            outputGroup.leave()
-        }
-        let timeout: TimeInterval = executablePath.hasSuffix("/lsof")
-            ? Self.lsofCommandTimeout
-            : Self.processCommandTimeout
-
-        do {
-            try process.run()
-        } catch {
-            return nil
-        }
-
-        let waitResult = completionGroup.wait(timeout: .now() + timeout)
-        if waitResult == .timedOut {
-            process.terminate()
-            _ = completionGroup.wait(timeout: .now() + 0.1)
-            return nil
-        }
-
-        guard process.terminationStatus == 0 else {
-            return nil
-        }
-
-        _ = outputGroup.wait(timeout: .now() + 0.1)
-        guard let output = String(data: outputBox.data, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-              !output.isEmpty else {
-            return nil
-        }
-
-        return output
-    }
-
-    // MARK: - Tmux support
-
-    private func resolveTmuxPath() -> String? {
-        let candidates = [
-            "/opt/homebrew/bin/tmux",
-            "/usr/local/bin/tmux",
-            "/usr/bin/tmux",
-        ]
-
-        if let found = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
-            return found
-        }
-
-        // Fallback to 'which'
-        guard let output = commandRunner("/usr/bin/which", ["tmux"]) else {
-            return nil
-        }
-
-        let path = output.trimmingCharacters(in: .whitespacesAndNewlines)
-        return path.isEmpty ? nil : path
-    }
-
-    private func resolveTmuxInfo(
-        agentTTY: String,
-        processes: [RunningProcess],
-        processesByPID: [String: RunningProcess]
-    ) -> (target: String, hostTerminalApp: String?, socketPath: String?)? {
-        guard let tmuxPath = resolveTmuxPath() else {
-            return nil
-        }
-
-        // Find tmux-server process to extract socket path if custom
-        var socketPath: String? = nil
-        for process in processes {
-            if isTmuxServerProcess(command: process.command) {
-                // Extract socket path from tmux-server command line
-                let parts = process.command.split(separator: " ").map(String.init)
-                for (index, part) in parts.enumerated() {
-                    if (part == "-S" || part == "-L"), parts.indices.contains(index + 1) {
-                        socketPath = String(parts[index + 1])
-                        break
-                    }
-                }
-                break
-            }
-        }
-
-        // Query tmux list-panes to find the pane matching our TTY
-        guard let tmuxTarget = queryTmuxTarget(agentTTY: agentTTY, tmuxPath: tmuxPath, socketPath: socketPath) else {
-            return nil
-        }
-
-        // Find the terminal app hosting the tmux client connected to this pane
-        let sessionName = tmuxTarget.split(separator: ":").first.map(String.init)
-        guard let hostTerminalApp = findTmuxClientTerminal(tmuxPath: tmuxPath, socketPath: socketPath, processesByPID: processesByPID, sessionName: sessionName) else {
-            return nil
-        }
-
-        return (tmuxTarget, hostTerminalApp, socketPath)
-    }
-
-    private func queryTmuxTarget(agentTTY: String, tmuxPath: String, socketPath: String?) -> String? {
-        var args: [String] = ["list-panes", "-a", "-F", "#{pane_tty}\t#{session_name}:#{window_index}.#{pane_index}"]
-
-        if let socketPath = socketPath {
-            args = ["-S", socketPath] + args
-        }
-
-        guard let output = commandRunner(tmuxPath, args) else {
-            return nil
-        }
-
-        for line in output.split(separator: "\n") {
-            let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
-            guard parts.count == 2 else {
-                continue
-            }
-
-            let ptrTTY = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
-            let target = parts[1].trimmingCharacters(in: .whitespacesAndNewlines)
-
-            if ptrTTY == agentTTY {
-                return target
-            }
-        }
-
-        return nil
-    }
-
-    private func findTmuxClientTerminal(
-        tmuxPath: String,
-        socketPath: String?,
-        processesByPID: [String: RunningProcess],
-        sessionName: String? = nil
-    ) -> String? {
-        // When we know the session, filter clients to that session — there may
-        // be multiple tmux clients from different host terminals attached to
-        // different sessions, and picking the wrong one resolves the wrong
-        // terminal app.
-        var args: [String] = ["list-clients", "-F", "#{client_tty}"]
-        if let sessionName {
-            args = ["list-clients", "-t", sessionName, "-F", "#{client_tty}"]
-        }
-
-        if let socketPath {
-            args = ["-S", socketPath] + args
-        }
-
-        guard let output = commandRunner(tmuxPath, args) else {
-            return nil
-        }
-
-        for clientTTYLine in output.split(separator: "\n") {
-            let clientTTY = clientTTYLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !clientTTY.isEmpty else {
-                continue
-            }
-
-            // Find the process whose TTY matches this client TTY, then walk its parents
-            for process in processesByPID.values {
-                if process.terminalTTY == clientTTY {
-                    if let terminalApp = terminalApp(for: process, processesByPID: processesByPID) {
-                        return terminalApp
-                    }
-                }
-            }
-        }
-
-        return nil
-    }
-
-    private func isTmuxServerProcess(command: String) -> Bool {
-        let lowered = command.lowercased()
-        return lowered.contains("tmux") && lowered.contains("new-session")
-            || lowered.hasSuffix("tmux-server")
-            || lowered.contains("tmux") && lowered.contains("server")
     }
 }

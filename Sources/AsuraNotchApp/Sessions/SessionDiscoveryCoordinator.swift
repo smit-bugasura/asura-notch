@@ -172,40 +172,17 @@ final class SessionDiscoveryCoordinator {
             try? piSessionRegistry.save(payload.piRecords)
         }
 
-        // Restore persisted Codex sessions.
-        if !payload.codexRecords.isEmpty {
-            state = SessionState(sessions: mergeDiscoveredSessions(payload.codexRecords.map(\.restorableSession)))
-            onStatusMessage?("Restored \(payload.codexRecords.count) recent Codex session(s) from local cache.")
-        }
-
-        // Restore persisted Claude sessions.
-        if !payload.claudeRecords.isEmpty {
-            let restoredSessions = payload.claudeRecords.map(\.restorableSession)
-            state = SessionState(sessions: mergeDiscoveredSessions(restoredSessions))
-            onStatusMessage?("Restored \(payload.claudeRecords.count) recent Claude session(s) from local registry.")
-        }
-
-        // Restore persisted OpenCode sessions.
-        if !payload.openCodeRecords.isEmpty {
-            let restoredSessions = payload.openCodeRecords.map(\.restorableSession)
-            state = SessionState(sessions: mergeDiscoveredSessions(restoredSessions))
-            onStatusMessage?("Restored \(payload.openCodeRecords.count) recent OpenCode session(s) from local registry.")
-        }
-
-        // Restore persisted Cursor sessions.
-        if !payload.cursorRecords.isEmpty {
-            let restoredSessions = payload.cursorRecords.map(\.restorableSession)
-            state = SessionState(sessions: mergeDiscoveredSessions(restoredSessions))
-            onStatusMessage?("Restored \(payload.cursorRecords.count) recent Cursor session(s) from local registry.")
-        }
-
-        if !payload.piRecords.isEmpty {
-            let restoredAt = Date.now
-            let restoredSessions = payload.piRecords.map {
-                $0.restorableSession(at: restoredAt)
-            }
-            state = SessionState(sessions: mergeDiscoveredSessions(restoredSessions))
-            onStatusMessage?("Restored \(payload.piRecords.count) recent Pi session(s) from local registry.")
+        // Restore persisted sessions.
+        let restoredAt = Date.now
+        for (agent, sessions, source) in [
+            ("Codex", payload.codexRecords.map(\.restorableSession), "cache"),
+            ("Claude", payload.claudeRecords.map(\.restorableSession), "registry"),
+            ("OpenCode", payload.openCodeRecords.map(\.restorableSession), "registry"),
+            ("Cursor", payload.cursorRecords.map(\.restorableSession), "registry"),
+            ("Pi", payload.piRecords.map { $0.restorableSession(at: restoredAt) }, "registry"),
+        ] where !sessions.isEmpty {
+            state = SessionState(sessions: mergeDiscoveredSessions(sessions))
+            onStatusMessage?("Restored \(sessions.count) recent \(agent) session(s) from local \(source).")
         }
 
         // Merge discovered Codex sessions.
@@ -469,6 +446,9 @@ final class SessionDiscoveryCoordinator {
     @ObservationIgnored
     private var lastCodexAppReconcileDate: Date = .distantPast
 
+    @ObservationIgnored
+    private var watchedRolloutTargets: [CodexRolloutWatchTarget] = []
+
     // MARK: - Rollout tracking
 
     /// Periodic Codex.app maintenance: reconcile archived/stalled sessions and
@@ -494,13 +474,21 @@ final class SessionDiscoveryCoordinator {
                 transcriptPath: transcriptPath
             )
         }
+        // The order of the sessions changes all the time, the files seldom do.
+        .sorted { $0.sessionID < $1.sessionID }
 
+        guard targets != watchedRolloutTargets else { return }
+        watchedRolloutTargets = targets
         codexRolloutWatcher.sync(targets: targets)
     }
 
     private func reconcileStalledCodexAppSessionsIfNeeded() {
         let now = Date.now
-        guard now.timeIntervalSince(lastCodexAppReconcileDate) >= 15 else { return }
+        guard now.timeIntervalSince(lastCodexAppReconcileDate) >= 15,
+              state.sessionsByID.values.contains(where: {
+                  $0.tool == .codex && !$0.isSessionEnded
+                      && ($0.isCodexAppSession || $0.jumpTarget?.terminalApp == "Codex.app")
+              }) else { return }
         lastCodexAppReconcileDate = now
 
         let archivedSessionIDs = CodexArchivedSessionIndex.archivedSessionIDs()
@@ -551,8 +539,9 @@ final class SessionDiscoveryCoordinator {
             return session
         }
 
-        let merged = mergeDiscoveredSessions(discoveredSessions)
-        state = SessionState(sessions: merged)
+        let merged = SessionState(sessions: mergeDiscoveredSessions(discoveredSessions))
+        guard merged != state else { return }
+        state = merged
         refreshCodexRolloutTracking()
         scheduleCodexSessionPersistence()
         let newCount = recordsToMerge.count { !existingIDs.contains($0.sessionID) }

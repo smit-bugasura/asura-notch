@@ -43,9 +43,13 @@ public final class GeminiHookInstallationManager: @unchecked Sendable {
     public func status(hooksBinaryURL: URL? = nil) throws -> GeminiHookInstallationStatus {
         let settingsURL = geminiDirectory.appendingPathComponent("settings.json")
         let manifestURL = geminiDirectory.appendingPathComponent(GeminiHookInstallerManifest.fileName)
-        let resolvedBinaryURL = resolvedHooksBinaryURL(explicitURL: hooksBinaryURL)
+        let resolvedBinaryURL = HookConfigFile.hooksBinary(
+            explicit: hooksBinaryURL,
+            managed: managedHooksBinaryURL,
+            fileManager: fileManager
+        )
         let settingsData = try? Data(contentsOf: settingsURL)
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(GeminiHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let managedCommand = manifest?.hookCommand ?? resolvedBinaryURL.map { GeminiHookInstaller.hookCommand(for: $0.path) }
         let uninstallMutation = try GeminiHookInstaller.uninstallSettingsJSON(
             existingData: settingsData,
@@ -81,7 +85,7 @@ public final class GeminiHookInstallationManager: @unchecked Sendable {
         )
 
         if mutation.changed, fileManager.fileExists(atPath: settingsURL.path) {
-            try backupFile(at: settingsURL)
+            try HookConfigFile.backUp(settingsURL, fileManager: fileManager)
         }
 
         if let contents = mutation.contents {
@@ -89,10 +93,7 @@ public final class GeminiHookInstallationManager: @unchecked Sendable {
         }
 
         let manifest = GeminiHookInstallerManifest(hookCommand: command)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(manifest).write(to: manifestURL, options: .atomic)
+        try HookConfigFile.writeManifest(manifest, to: manifestURL)
 
         return try status(hooksBinaryURL: installedBinaryURL)
     }
@@ -101,7 +102,7 @@ public final class GeminiHookInstallationManager: @unchecked Sendable {
     public func uninstall() throws -> GeminiHookInstallationStatus {
         let settingsURL = geminiDirectory.appendingPathComponent("settings.json")
         let manifestURL = geminiDirectory.appendingPathComponent(GeminiHookInstallerManifest.fileName)
-        let manifest = try loadManifest(at: manifestURL)
+        let manifest = try HookConfigFile.loadManifest(GeminiHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let existingSettings = try? Data(contentsOf: settingsURL)
         let mutation = try GeminiHookInstaller.uninstallSettingsJSON(
             existingData: existingSettings,
@@ -109,7 +110,7 @@ public final class GeminiHookInstallationManager: @unchecked Sendable {
         )
 
         if mutation.changed, fileManager.fileExists(atPath: settingsURL.path) {
-            try backupFile(at: settingsURL)
+            try HookConfigFile.backUp(settingsURL, fileManager: fileManager)
         }
 
         if let contents = mutation.contents {
@@ -123,39 +124,5 @@ public final class GeminiHookInstallationManager: @unchecked Sendable {
         }
 
         return try status()
-    }
-
-    private func loadManifest(at url: URL) throws -> GeminiHookInstallerManifest? {
-        guard fileManager.fileExists(atPath: url.path) else { return nil }
-
-        let data = try Data(contentsOf: url)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(GeminiHookInstallerManifest.self, from: data)
-    }
-
-    private func resolvedHooksBinaryURL(explicitURL: URL?) -> URL? {
-        if let explicitURL {
-            return explicitURL.standardizedFileURL
-        }
-
-        guard fileManager.isExecutableFile(atPath: managedHooksBinaryURL.path) else {
-            return nil
-        }
-
-        return managedHooksBinaryURL
-    }
-
-    private func backupFile(at url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else { return }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let timestamp = formatter.string(from: .now).replacingOccurrences(of: ":", with: "-")
-        let backupURL = url.appendingPathExtension("backup.\(timestamp)")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
-        }
-        try fileManager.copyItem(at: url, to: backupURL)
     }
 }

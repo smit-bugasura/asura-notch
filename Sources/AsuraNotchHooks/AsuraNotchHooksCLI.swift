@@ -27,9 +27,10 @@ struct AsuraNotchHooksCLI {
     static func main() {
         do {
             let arguments = Array(CommandLine.arguments.dropFirst())
-            let source = hookSource(arguments: arguments)
+            let sourceString = value(after: "--source", in: arguments)
+            let source = sourceString.flatMap(HookSource.init(rawValue:)) ?? .codex
             let explicitAntigravityEvent = source == .antigravity
-                ? antigravityEvent(arguments: arguments)
+                ? value(after: "--event", in: arguments).flatMap(AntigravityHookEvent.init(rawValue:))
                 : nil
             var wroteAntigravityOutput = false
             defer {
@@ -50,7 +51,6 @@ struct AsuraNotchHooksCLI {
                 return
             }
 
-            let sourceString = rawSourceString(arguments: arguments)
             let decoder = JSONDecoder()
             let client = BridgeCommandClient(socketURL: BridgeSocketLocation.currentURL())
             var projectFolder: String?
@@ -210,40 +210,7 @@ struct AsuraNotchHooksCLI {
         SafeFileDescriptorWriter.write(data)
     }
 
-    private static func hookSource(arguments: [String]) -> HookSource {
-        var index = 0
-        while index < arguments.count {
-            if arguments[index] == "--source", index + 1 < arguments.count {
-                return HookSource(rawValue: arguments[index + 1]) ?? .codex
-            }
-
-            index += 1
-        }
-
-        return .codex
-    }
-
-    private static func antigravityEvent(arguments: [String]) -> AntigravityHookEvent? {
-        var index = 0
-        while index < arguments.count {
-            if arguments[index] == "--event", index + 1 < arguments.count {
-                return AntigravityHookEvent(rawValue: arguments[index + 1])
-            }
-            index += 1
-        }
-        return nil
-    }
-
-    private static func rawSourceString(arguments: [String]) -> String? {
-        var index = 0
-        while index < arguments.count {
-            if arguments[index] == "--source", index + 1 < arguments.count {
-                return arguments[index + 1]
-            }
-
-            index += 1
-        }
-
-        return nil
+    private static func value(after flag: String, in arguments: [String]) -> String? {
+        zip(arguments, arguments.dropFirst()).first { $0.0 == flag }?.1
     }
 }

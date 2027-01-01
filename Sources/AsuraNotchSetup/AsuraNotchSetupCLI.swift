@@ -8,9 +8,6 @@ struct AsuraNotchSetupCLI {
         do {
             let command = try SetupCommand(arguments: Array(CommandLine.arguments.dropFirst()))
             try command.run()
-        } catch let error as SetupError {
-            fputs("error: \(error.localizedDescription)\n", stderr)
-            exit(1)
         } catch {
             fputs("error: \(error.localizedDescription)\n", stderr)
             exit(1)
@@ -44,14 +41,14 @@ private struct SetupCommand {
     }
 
     let action: Action
-    let codexDirectory: URL
-    let claudeDirectory: URL
-    let kimiDirectory: URL
-    let grokDirectory: URL
-    let zcodeDirectory: URL
-    let hermesDirectory: URL
-    let antigravityConfigDirectory: URL
-    let hooksBinary: URL?
+    private(set) var codexDirectory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex", isDirectory: true)
+    private(set) var claudeDirectory = ClaudeConfigDirectory.resolved()
+    private(set) var kimiDirectory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".kimi", isDirectory: true)
+    private(set) var grokDirectory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".grok", isDirectory: true)
+    private(set) var zcodeDirectory = ZCodeHookInstallationManager.defaultDirectory
+    private(set) var hermesDirectory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".hermes", isDirectory: true)
+    private(set) var antigravityConfigDirectory = AntigravityHookInstallationManager.defaultConfigDirectory
+    private(set) var hooksBinary: URL?
 
     init(arguments: [String]) throws {
         guard let rawAction = arguments.first,
@@ -61,93 +58,38 @@ private struct SetupCommand {
 
         self.action = action
 
-        var hooksBinary: URL?
-        var codexDirectory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex", isDirectory: true)
-        var claudeDirectory = ClaudeConfigDirectory.resolved()
-        var kimiDirectory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".kimi", isDirectory: true)
-        var grokDirectory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".grok", isDirectory: true)
-        var zcodeDirectory = ZCodeHookInstallationManager.defaultDirectory
-        var hermesDirectory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".hermes", isDirectory: true)
-        var antigravityConfigDirectory = AntigravityHookInstallationManager.defaultConfigDirectory
+        let directoryFlags: [String: WritableKeyPath<SetupCommand, URL>] = [
+            "--codex-dir": \.codexDirectory,
+            "--claude-dir": \.claudeDirectory,
+            "--kimi-dir": \.kimiDirectory,
+            "--grok-dir": \.grokDirectory,
+            "--zcode-dir": \.zcodeDirectory,
+            "--hermes-dir": \.hermesDirectory,
+            "--antigravity-config-dir": \.antigravityConfigDirectory,
+        ]
 
         var index = 1
         while index < arguments.count {
-            switch arguments[index] {
-            case "--hooks-binary":
-                index += 1
-                guard index < arguments.count else {
-                    throw SetupError.missingValue("--hooks-binary")
-                }
-                hooksBinary = URL(fileURLWithPath: arguments[index]).standardizedFileURL
-
-            case "--codex-dir":
-                index += 1
-                guard index < arguments.count else {
-                    throw SetupError.missingValue("--codex-dir")
-                }
-                codexDirectory = URL(fileURLWithPath: arguments[index]).standardizedFileURL
-
-            case "--claude-dir":
-                index += 1
-                guard index < arguments.count else {
-                    throw SetupError.missingValue("--claude-dir")
-                }
-                claudeDirectory = URL(fileURLWithPath: arguments[index]).standardizedFileURL
-
-            case "--kimi-dir":
-                index += 1
-                guard index < arguments.count else {
-                    throw SetupError.missingValue("--kimi-dir")
-                }
-                kimiDirectory = URL(fileURLWithPath: arguments[index]).standardizedFileURL
-
-            case "--grok-dir":
-                index += 1
-                guard index < arguments.count else {
-                    throw SetupError.missingValue("--grok-dir")
-                }
-                grokDirectory = URL(fileURLWithPath: arguments[index]).standardizedFileURL
-
-            case "--zcode-dir":
-                index += 1
-                guard index < arguments.count else {
-                    throw SetupError.missingValue("--zcode-dir")
-                }
-                zcodeDirectory = URL(fileURLWithPath: arguments[index]).standardizedFileURL
-
-            case "--hermes-dir":
-                index += 1
-                guard index < arguments.count else {
-                    throw SetupError.missingValue("--hermes-dir")
-                }
-                hermesDirectory = URL(fileURLWithPath: arguments[index]).standardizedFileURL
-
-            case "--antigravity-config-dir":
-                index += 1
-                guard index < arguments.count else {
-                    throw SetupError.missingValue("--antigravity-config-dir")
-                }
-                antigravityConfigDirectory = URL(fileURLWithPath: arguments[index]).standardizedFileURL
-
-            default:
-                throw SetupError.unexpectedArgument(arguments[index])
+            let flag = arguments[index]
+            guard flag == "--hooks-binary" || directoryFlags[flag] != nil else {
+                throw SetupError.unexpectedArgument(flag)
+            }
+            guard index + 1 < arguments.count else {
+                throw SetupError.missingValue(flag)
             }
 
-            index += 1
+            let url = URL(fileURLWithPath: arguments[index + 1]).standardizedFileURL
+            if let directory = directoryFlags[flag] {
+                self[keyPath: directory] = url
+            } else {
+                hooksBinary = url
+            }
+            index += 2
         }
 
-        if (action == .install || action == .installClaude || action == .installKimi || action == .installGrok || action == .installZcode || action == .installHermes || action == .installAntigravity), hooksBinary == nil {
+        if action.rawValue.hasPrefix("install"), hooksBinary == nil {
             hooksBinary = HooksBinaryLocator.locate()
         }
-
-        self.codexDirectory = codexDirectory
-        self.claudeDirectory = claudeDirectory
-        self.kimiDirectory = kimiDirectory
-        self.grokDirectory = grokDirectory
-        self.zcodeDirectory = zcodeDirectory
-        self.hermesDirectory = hermesDirectory
-        self.antigravityConfigDirectory = antigravityConfigDirectory
-        self.hooksBinary = hooksBinary
     }
 
     func run() throws {

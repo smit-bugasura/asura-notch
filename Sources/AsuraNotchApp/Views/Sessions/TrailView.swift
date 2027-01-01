@@ -34,6 +34,38 @@ struct TrailView: View {
     let session: AgentSession
     let model: AppModel
     let now: Date
+    @State private var cache = StopCache()
+
+    /// Sorting the steps is slow, so the same steps are sorted once.
+    @MainActor
+    private final class StopCache {
+        private var steps: [ClaudeLog.Step] = []
+        private var stops: [Stop] = []
+
+        func stops(for steps: [ClaudeLog.Step]) -> [Stop] {
+            if steps != self.steps {
+                self.steps = steps
+                stops = TrailView.stops(for: steps)
+            }
+            return stops
+        }
+    }
+
+    /// Only a new picture is decoded, not the same one on every redraw.
+    private struct PromptPicture: View {
+        let data: Data
+
+        var body: some View {
+            if let picture = NSImage(data: data) {
+                Image(nsImage: picture)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 54, height: 34)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+        }
+    }
 
     private static let red = Color(red: 1, green: 0.42, blue: 0.4)
 
@@ -70,22 +102,14 @@ struct TrailView: View {
     }
 
     var body: some View {
-        let stops = Self.stops(for: log.steps)
+        let stops = cache.stops(for: log.steps)
         let shown = Array(stops.suffix([.compact: 3, .wide: 5, .extraWide: 6][model.asura.panelWidth] ?? 5))
         // The row's title may already be this message.
         let prompt = session.latestUserPromptText.flatMap { $0 == session.spotlightHeadlinePromptText ? nil : $0 }
-        let picture = log.promptPicture.flatMap(NSImage.init(data:))
         VStack(alignment: .leading, spacing: 12) {
-            if prompt != nil || picture != nil {
+            if prompt != nil || log.promptPicture != nil {
                 HStack(spacing: 11) {
-                    if let picture {
-                        Image(nsImage: picture)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 54, height: 34)
-                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            .accessibilityHidden(true)
-                    }
+                    if let picture = log.promptPicture { PromptPicture(data: picture) }
                     Text(prompt ?? model.lang.t("trail.picture"))
                         .font(.system(size: 12.5))
                         .foregroundStyle(.white.opacity(0.62))

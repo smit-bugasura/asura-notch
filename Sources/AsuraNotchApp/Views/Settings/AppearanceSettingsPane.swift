@@ -4,8 +4,6 @@ import AsuraNotchCore
 /// How the closed and the open notch look, each with a live picture above its choices.
 struct AppearanceSettingsPane: View {
     @Bindable var model: AppModel
-    @Environment(\.appearsActive) private var appearsActive
-    @State private var previewMode: UnifiedBars.Mode = .running
 
     private var lang: LanguageManager { model.lang }
     private var profile: NotchAppearanceDisplayProfile { model.appearanceSettingsProfile }
@@ -24,7 +22,9 @@ struct AppearanceSettingsPane: View {
             }
 
             Section(lang.t("settings.appearance.notchPart.title")) {
-                closedPreview
+                ClosedNotchPreview(
+                    profile: profile, preferences: preferences, showsAsura: model.asura.isEnabled, lang: lang
+                )
                 menu("rightSlot", \.rightSlot, of: NotchRightSlot.allCases)
                 // The camera housing covers this place on a MacBook.
                 if profile == .topBar { menu("centerLabel", \.centerLabel, of: NotchCenterLabel.allCases) }
@@ -84,61 +84,6 @@ struct AppearanceSettingsPane: View {
             }
         }
         .padding(.vertical, 4)
-    }
-
-    // MARK: - Closed notch
-
-    private var closedPreview: some View {
-        NotchPreviewPill(
-            mode: previewMode,
-            label: previewLabel,
-            rightSlot: previewRightSlot,
-            layout: profile == .notch ? .macbook : .external,
-            physicalNotchWidth: 180,
-            background: preferences.background.color,
-            showsAsura: model.asura.isEnabled
-        )
-        // Only here: animating the change itself would redraw the whole page.
-        .animation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.45), value: previewMode)
-        .frame(height: 84, alignment: .top)
-        .background(PreviewWallpaper())
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .padding(.vertical, 4)
-        // Shows one state after the other, and rests while another app is in front.
-        .task(id: appearsActive) {
-            guard appearsActive else { return }
-            let order: [UnifiedBars.Mode] = [.idle, .running, .waiting]
-            while (try? await Task.sleep(for: .seconds(4))) != nil {
-                previewMode = order[((order.firstIndex(of: previewMode) ?? 0) + 1) % order.count]
-            }
-        }
-    }
-
-    private var previewLabel: String? {
-        switch (previewMode, preferences.centerLabel) {
-        case _ where profile == .notch: nil
-        case (_, .off), (.idle, _): nil
-        case (.waiting, _): lang.t("settings.appearance.preview.permissionNeeded")
-        case (.running, .agentAction): lang.t("settings.appearance.preview.agentEditing")
-        case (.running, .sessionName): "asura-notch"
-        }
-    }
-
-    private var previewRightSlot: NotchRightSlotContent? {
-        switch preferences.rightSlot {
-        case .none: nil
-        case .sign: .sign(previewMode == .idle ? .done : (previewMode == .running ? .working(2) : .needsYou(1)))
-        case .count: .count(3)
-        case .usage: .usage(42)
-        case .agents:
-            // Three Claude sessions, the second one waiting in turn.
-            .agents((0..<3).map {
-                .session(
-                    color: Color(hex: AgentTool.claudeCode.brandColorHex) ?? .white,
-                    state: previewMode == .waiting && $0 == 1 ? .waiting : .running
-                )
-            })
-        }
     }
 
     // MARK: - Open notch
@@ -238,6 +183,70 @@ struct AppearanceSettingsPane: View {
                 age: "2h", phase: .idle, attentionRank: 4, updatedRank: 4
             ),
         ]
+    }
+}
+
+/// The closed notch in one state after the other. On its own, so only this is redrawn when the state changes.
+private struct ClosedNotchPreview: View {
+    let profile: NotchAppearanceDisplayProfile
+    let preferences: NotchAppearancePreferences
+    let showsAsura: Bool
+    let lang: LanguageManager
+
+    @Environment(\.appearsActive) private var appearsActive
+    @State private var previewMode: UnifiedBars.Mode = .running
+
+    var body: some View {
+        NotchPreviewPill(
+            mode: previewMode,
+            label: previewLabel,
+            rightSlot: previewRightSlot,
+            layout: profile == .notch ? .macbook : .external,
+            physicalNotchWidth: 180,
+            background: preferences.background.color,
+            showsAsura: showsAsura
+        )
+        // Only here: animating the change itself would redraw the whole page.
+        .animation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.45), value: previewMode)
+        .frame(height: 84, alignment: .top)
+        .background(PreviewWallpaper())
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.vertical, 4)
+        // Shows one state after the other, and rests while another app is in front.
+        .task(id: appearsActive) {
+            guard appearsActive else { return }
+            let order: [UnifiedBars.Mode] = [.idle, .running, .waiting]
+            while (try? await Task.sleep(for: .seconds(4))) != nil {
+                previewMode = order[((order.firstIndex(of: previewMode) ?? 0) + 1) % order.count]
+            }
+        }
+    }
+
+    private var previewLabel: String? {
+        switch (previewMode, preferences.centerLabel) {
+        case _ where profile == .notch: nil
+        case (_, .off), (.idle, _): nil
+        case (.waiting, _): lang.t("settings.appearance.preview.permissionNeeded")
+        case (.running, .agentAction): lang.t("settings.appearance.preview.agentEditing")
+        case (.running, .sessionName): "asura-notch"
+        }
+    }
+
+    private var previewRightSlot: NotchRightSlotContent? {
+        switch preferences.rightSlot {
+        case .none: nil
+        case .sign: .sign(previewMode == .idle ? .done : (previewMode == .running ? .working(2) : .needsYou(1)))
+        case .count: .count(3)
+        case .usage: .usage(42)
+        case .agents:
+            // Three Claude sessions, the second one waiting in turn.
+            .agents((0..<3).map {
+                .session(
+                    color: Color(hex: AgentTool.claudeCode.brandColorHex) ?? .white,
+                    state: previewMode == .waiting && $0 == 1 ? .waiting : .running
+                )
+            })
+        }
     }
 }
 

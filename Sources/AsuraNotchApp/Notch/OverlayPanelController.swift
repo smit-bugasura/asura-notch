@@ -8,9 +8,7 @@ private let overlayLog = Logger(subsystem: "app.asuranotch", category: "overlay"
 
 @MainActor
 final class OverlayPanelController {
-    private static let openedContentWidthPadding: CGFloat = 0
-    private static let openedContentBottomPadding: CGFloat = 0
-    /// Must match `NotchPanelView.maxSessionListHeight` — the AutoHeightScrollView cap.
+    /// The list scrolls from here on.
     private static let maxSessionListHeight: CGFloat = 560
     static let maxVisibleSessionRows: Int = 10
     // Header 56, its line, the gap above the rows, the footer and the outer padding.
@@ -58,11 +56,6 @@ final class OverlayPanelController {
         panel.acceptsMouseMovedEvents = true
         startEventMonitoring()
         return diagnostics
-    }
-
-    func hide() {
-        panel?.ignoresMouseEvents = true
-        panel?.acceptsMouseMovedEvents = false
     }
 
     func setInteractive(_ interactive: Bool) {
@@ -484,8 +477,8 @@ final class OverlayPanelController {
 
         guard let model else {
             return CGSize(
-                width: openedPanelWidth(for: screen, preferred: .wide) + Self.openedContentWidthPadding + (insets.horizontal * 2),
-                height: screen.notchSize.height + Self.openedEmptyStateHeight + Self.openedContentBottomPadding + insets.bottom
+                width: openedPanelWidth(for: screen, preferred: .wide) + (insets.horizontal * 2),
+                height: screen.notchSize.height + Self.openedEmptyStateHeight + insets.bottom
             )
         }
 
@@ -493,10 +486,10 @@ final class OverlayPanelController {
         let contentHeight = openedContentHeight(for: model, width: panelWidth)
         // Use at least the empty-state height so the window doesn't shrink
         // when sessions come and go while opened.
-        let height = screen.notchSize.height + max(contentHeight, Self.openedEmptyStateHeight) + Self.openedContentBottomPadding + insets.bottom
+        let height = screen.notchSize.height + max(contentHeight, Self.openedEmptyStateHeight) + insets.bottom
 
         return CGSize(
-            width: panelWidth + Self.openedContentWidthPadding + (insets.horizontal * 2),
+            width: panelWidth + (insets.horizontal * 2),
             height: height
         )
     }
@@ -564,7 +557,6 @@ final class OverlayPanelController {
         let titles: CGFloat = model.notchSessionGroup == .none ? 0 : 24 * CGFloat(sections.count)
         let line = model.lastSessionNeedingUser == nil ? 0 : NotchPanelView.partingLineHeight
         let listHeight = rowHeights.reduce(CGFloat.zero, +) + replyHeight + titles + line + peek
-        // Cap to match AutoHeightScrollView's maxHeight in NotchPanelView.
         // The extras take their room from the list's cap, so a full panel still fits the screen.
         let extrasHeight = NotchExtrasView.height(for: model.asura.features) + FileShelfRow.height(for: model)
             + ClipboardRow.height(for: model) + FuseView.height(for: model)
@@ -807,17 +799,6 @@ final class NotchEventMonitors {
             Task { @MainActor in mouseDownHandler(location, true) }
             return event
         }
-    }
-
-    func stop() {
-        if let m = globalMoveMonitor { NSEvent.removeMonitor(m) }
-        if let m = localMoveMonitor { NSEvent.removeMonitor(m) }
-        if let m = globalClickMonitor { NSEvent.removeMonitor(m) }
-        if let m = localClickMonitor { NSEvent.removeMonitor(m) }
-        globalMoveMonitor = nil
-        localMoveMonitor = nil
-        globalClickMonitor = nil
-        localClickMonitor = nil
     }
 }
 

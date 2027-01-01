@@ -45,14 +45,14 @@ public enum GeminiHookInstaller {
     ]
 
     public static func hookCommand(for binaryPath: String) -> String {
-        "\(shellQuote(binaryPath)) --source gemini"
+        "\(HookConfigFile.shellQuote(binaryPath)) --source gemini"
     }
 
     public static func installSettingsJSON(
         existingData: Data?,
         hookCommand: String
     ) throws -> GeminiHookFileMutation {
-        var rootObject = try loadRootObject(from: existingData)
+        var rootObject = try HookConfigFile.rootObject(from: existingData, orThrow: GeminiHookInstallerError.invalidSettingsJSON)
         var hooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
 
         for spec in eventSpecs {
@@ -63,7 +63,7 @@ public enum GeminiHookInstaller {
         }
 
         rootObject["hooks"] = hooksObject
-        let data = try serialize(rootObject)
+        let data = try HookConfigFile.serialize(rootObject)
         return GeminiHookFileMutation(
             contents: data,
             changed: data != existingData,
@@ -79,7 +79,7 @@ public enum GeminiHookInstaller {
             return GeminiHookFileMutation(contents: nil, changed: false, managedHooksPresent: false)
         }
 
-        var rootObject = try loadRootObject(from: existingData)
+        var rootObject = try HookConfigFile.rootObject(from: existingData, orThrow: GeminiHookInstallerError.invalidSettingsJSON)
         var hooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
         var mutated = false
 
@@ -103,27 +103,12 @@ public enum GeminiHookInstaller {
             rootObject["hooks"] = hooksObject
         }
 
-        let contents = rootObject.isEmpty ? nil : try serialize(rootObject)
+        let contents = rootObject.isEmpty ? nil : try HookConfigFile.serialize(rootObject)
         return GeminiHookFileMutation(
             contents: contents,
             changed: mutated || contents != existingData,
             managedHooksPresent: mutated
         )
-    }
-
-    private static func loadRootObject(from data: Data?) throws -> [String: Any] {
-        guard let data else { return [:] }
-
-        let object = try JSONSerialization.jsonObject(with: data)
-        guard let rootObject = object as? [String: Any] else {
-            throw GeminiHookInstallerError.invalidSettingsJSON
-        }
-
-        return rootObject
-    }
-
-    private static func serialize(_ object: [String: Any]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
     }
 
     private static func managedGroup(matcher: String?, hookCommand: String) -> [String: Any] {
@@ -162,10 +147,5 @@ public enum GeminiHookInstaller {
         let normalized = command.lowercased()
         return (normalized.contains("asuranotchhooks") || normalized.contains("openislandhooks"))
             && normalized.contains("gemini")
-    }
-
-    private static func shellQuote(_ string: String) -> String {
-        guard !string.isEmpty else { return "''" }
-        return "'\(string.replacingOccurrences(of: "'", with: "'\\''"))'"
     }
 }

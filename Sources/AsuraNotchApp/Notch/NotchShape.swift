@@ -76,8 +76,4 @@ extension NotchShape {
     /// Runs parallel to the notch's own corner: the outer radius less the margin.
     /// A box or button in the last line is twice as high, so its ends are round.
     static let contentRadius = openedBottomRadius - contentInset
-
-    static var opened: NotchShape {
-        NotchShape(topCornerRadius: openedTopRadius, bottomCornerRadius: openedBottomRadius)
-    }
 }

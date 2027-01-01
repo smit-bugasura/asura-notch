@@ -163,80 +163,46 @@ public struct SessionState: Equatable, Sendable {
             upsert(session)
 
         case let .jumpTargetUpdated(payload):
-            guard var session = sessionsByID[payload.sessionID] else {
-                return
+            update(payload.sessionID, at: payload.timestamp) {
+                $0.jumpTarget = payload.jumpTarget
+                Self.refreshCodexAppClassification(for: &$0)
             }
-
-            session.jumpTarget = payload.jumpTarget
-            session.updatedAt = payload.timestamp
-            Self.refreshCodexAppClassification(for: &session)
-            upsert(session)
 
         case let .sessionMetadataUpdated(payload):
-            guard var session = sessionsByID[payload.sessionID] else {
-                return
+            update(payload.sessionID, at: payload.timestamp) {
+                $0.codexMetadata = payload.codexMetadata.isEmpty ? nil : payload.codexMetadata
             }
-
-            session.codexMetadata = payload.codexMetadata.isEmpty ? nil : payload.codexMetadata
-            session.updatedAt = payload.timestamp
-            upsert(session)
 
         case let .claudeSessionMetadataUpdated(payload):
-            guard var session = sessionsByID[payload.sessionID] else {
-                return
+            update(payload.sessionID, at: payload.timestamp) {
+                $0.claudeMetadata = payload.claudeMetadata.isEmpty ? nil : payload.claudeMetadata
             }
-
-            session.claudeMetadata = payload.claudeMetadata.isEmpty ? nil : payload.claudeMetadata
-            session.updatedAt = payload.timestamp
-            upsert(session)
 
         case let .geminiSessionMetadataUpdated(payload):
-            guard var session = sessionsByID[payload.sessionID] else {
-                return
+            update(payload.sessionID, at: payload.timestamp) {
+                $0.geminiMetadata = payload.geminiMetadata.isEmpty ? nil : payload.geminiMetadata
             }
-
-            session.geminiMetadata = payload.geminiMetadata.isEmpty ? nil : payload.geminiMetadata
-            session.updatedAt = payload.timestamp
-            upsert(session)
 
         case let .hermesSessionMetadataUpdated(payload):
-            guard var session = sessionsByID[payload.sessionID] else {
-                return
+            update(payload.sessionID, at: payload.timestamp) {
+                $0.hermesMetadata = payload.hermesMetadata.isEmpty ? nil : payload.hermesMetadata
+                $0.jumpTarget = payload.jumpTarget ?? $0.jumpTarget
             }
-
-            session.hermesMetadata = payload.hermesMetadata.isEmpty ? nil : payload.hermesMetadata
-            if let jumpTarget = payload.jumpTarget {
-                session.jumpTarget = jumpTarget
-            }
-            session.updatedAt = payload.timestamp
-            upsert(session)
 
         case let .openCodeSessionMetadataUpdated(payload):
-            guard var session = sessionsByID[payload.sessionID] else {
-                return
+            update(payload.sessionID, at: payload.timestamp) {
+                $0.openCodeMetadata = payload.openCodeMetadata.isEmpty ? nil : payload.openCodeMetadata
             }
-
-            session.openCodeMetadata = payload.openCodeMetadata.isEmpty ? nil : payload.openCodeMetadata
-            session.updatedAt = payload.timestamp
-            upsert(session)
 
         case let .cursorSessionMetadataUpdated(payload):
-            guard var session = sessionsByID[payload.sessionID] else {
-                return
+            update(payload.sessionID, at: payload.timestamp) {
+                $0.cursorMetadata = payload.cursorMetadata.isEmpty ? nil : payload.cursorMetadata
             }
-
-            session.cursorMetadata = payload.cursorMetadata.isEmpty ? nil : payload.cursorMetadata
-            session.updatedAt = payload.timestamp
-            upsert(session)
 
         case let .piSessionMetadataUpdated(payload):
-            guard var session = sessionsByID[payload.sessionID] else {
-                return
+            update(payload.sessionID, at: payload.timestamp) {
+                $0.piMetadata = payload.piMetadata.isEmpty ? nil : payload.piMetadata
             }
-
-            session.piMetadata = payload.piMetadata.isEmpty ? nil : payload.piMetadata
-            session.updatedAt = payload.timestamp
-            upsert(session)
 
         case let .sessionHeartbeat(payload) where sessionsByID[payload.sessionID] == nil:
             guard let recoverySession = payload.recoverySession else {
@@ -277,6 +243,14 @@ public struct SessionState: Equatable, Sendable {
         }
     }
 
+    /// Changes a session we know; an unknown one is left out.
+    private mutating func update(_ sessionID: String, at timestamp: Date, _ change: (inout AgentSession) -> Void) {
+        guard var session = sessionsByID[sessionID] else { return }
+        session.updatedAt = timestamp
+        change(&session)
+        upsert(session)
+    }
+
     public mutating func resolvePermission(
         sessionID: String,
         resolution: PermissionResolution,
@@ -297,19 +271,15 @@ public struct SessionState: Equatable, Sendable {
         } else if resolution.isApproved {
             session.phase = .running
             switch session.tool {
-            case .claudeCode, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI, .zcode:
+            case .claudeCode, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI, .zcode, .openCode:
                 session.summary = "Permission approved. \(session.tool.displayName) continued the tool."
-            case .openCode:
-                session.summary = "Permission approved. OpenCode continued the tool."
             default:
                 session.summary = "Permission approved. Agent resumed work."
             }
         } else {
             session.phase = .completed
             switch session.tool {
-            case .claudeCode, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI, .zcode:
-                session.summary = "Permission denied in Asura Notch."
-            case .openCode:
+            case .claudeCode, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI, .zcode, .openCode:
                 session.summary = "Permission denied in Asura Notch."
             default:
                 session.summary = "Permission denied. Review the session in the terminal."

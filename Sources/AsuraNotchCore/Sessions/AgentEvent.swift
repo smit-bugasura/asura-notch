@@ -325,6 +325,27 @@ public enum AgentEvent: Equatable, Codable, Sendable {
     case sessionHeartbeat(SessionHeartbeat)
     case actionableStateResolved(ActionableStateResolved)
 
+    /// The session this event is about.
+    public var sessionID: String {
+        switch self {
+        case let .sessionStarted(payload): payload.sessionID
+        case let .activityUpdated(payload): payload.sessionID
+        case let .permissionRequested(payload): payload.sessionID
+        case let .questionAsked(payload): payload.sessionID
+        case let .sessionCompleted(payload): payload.sessionID
+        case let .jumpTargetUpdated(payload): payload.sessionID
+        case let .sessionMetadataUpdated(payload): payload.sessionID
+        case let .claudeSessionMetadataUpdated(payload): payload.sessionID
+        case let .geminiSessionMetadataUpdated(payload): payload.sessionID
+        case let .openCodeSessionMetadataUpdated(payload): payload.sessionID
+        case let .cursorSessionMetadataUpdated(payload): payload.sessionID
+        case let .piSessionMetadataUpdated(payload): payload.sessionID
+        case let .hermesSessionMetadataUpdated(payload): payload.sessionID
+        case let .sessionHeartbeat(payload): payload.sessionID
+        case let .actionableStateResolved(payload): payload.sessionID
+        }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case type
         case sessionStarted

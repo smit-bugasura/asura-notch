@@ -1,120 +1,7 @@
 import AppKit
-import EventKit
-import Observation
 import AsuraNotchCore
+import Observation
 import SwiftUI
-
-/// Optional features the user can switch on in Settings.
-enum NotchFeature: String, CaseIterable, Codable {
-    case todo, music, meeting, focus, usage, recap, outfits, icons
-    case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones, shelf, clipboard, sameFile
-    case crew, trail, branch, memory, fuse, treasure, film
-    case messages, goals, changes, callAgain, confirm, glow, quiet
-
-    /// Shown as their own group in Settings.
-    static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .callAgain, .confirm, .glow, .restart]
-    static let sessionFeatures: [NotchFeature] = [.messages, .goals, .changes, .crew, .trail, .branch, .memory, .icons, .outfits, .sameFile, .tasks]
-    static let limitFeatures: [NotchFeature] = [.fuse, .treasure, .usageAlerts, .usage]
-
-    /// A Mac without a battery has nothing to tell about it.
-    @MainActor
-    var isAvailable: Bool { self != .battery || LidAwake.battery() != nil }
-
-    var color: Color {
-        switch self {
-        case .todo: .orange
-        case .music: .pink
-        case .meeting: .blue
-        case .focus: .red
-        case .usage: .yellow
-        case .recap: .green
-        case .outfits: .purple
-        case .icons: .cyan
-        case .diff: .green
-        case .plans: .indigo
-        case .shortcuts: .gray
-        case .restart: .teal
-        case .usageAlerts: .orange
-        case .tasks: .brown
-        case .battery: .green
-        case .headphones: .blue
-        case .shelf: .cyan
-        case .clipboard: .indigo
-        case .sameFile: .orange
-        case .crew: .red
-        case .trail: .blue
-        case .branch: .green
-        case .memory: .purple
-        case .fuse: .orange
-        case .treasure: .yellow
-        case .film: .indigo
-        case .messages: .blue
-        case .goals: .teal
-        case .changes: .green
-        case .callAgain: .orange
-        case .confirm: .green
-        case .glow: .yellow
-        case .quiet: .purple
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .todo: "checklist"
-        case .music: "music.note"
-        case .meeting: "calendar"
-        case .focus: "timer"
-        case .usage: "gauge.with.dots.needle.67percent"
-        case .recap: "chart.bar.fill"
-        case .outfits: "paintpalette.fill"
-        case .icons: "square.grid.2x2.fill"
-        case .diff: "plus.forwardslash.minus"
-        case .plans: "list.bullet.clipboard.fill"
-        case .shortcuts: "command"
-        case .restart: "arrow.clockwise"
-        case .usageAlerts: "bell.badge.fill"
-        case .tasks: "server.rack"
-        case .battery: "battery.100percent.bolt"
-        case .headphones: "headphones"
-        case .shelf: "tray.full.fill"
-        case .clipboard: "doc.on.clipboard"
-        case .sameFile: "exclamationmark.triangle.fill"
-        case .crew: "person.3.fill"
-        case .trail: "point.topleft.down.to.point.bottomright.curvepath.fill"
-        case .branch: "arrow.triangle.branch"
-        case .memory: "brain"
-        case .fuse: "flame.fill"
-        case .treasure: "dollarsign.circle.fill"
-        case .film: "film.fill"
-        case .messages: "arrow.up.message.fill"
-        case .goals: "checklist.checked"
-        case .changes: "plus.forwardslash.minus"
-        case .callAgain: "bell.and.waves.left.and.right.fill"
-        case .confirm: "checkmark.circle.fill"
-        case .glow: "light.max"
-        case .quiet: "moon.fill"
-        }
-    }
-}
-
-struct TodoItem: Identifiable, Equatable, Sendable {
-    let id: String
-    let title: String
-    let due: Date?
-    var isDone = false
-}
-
-struct UpcomingMeeting: Equatable {
-    let title: String
-    let start: Date
-}
-
-struct NowPlaying: Equatable {
-    let bundleID: String
-    var title: String
-    var artist: String
-    var isPlaying: Bool
-}
 
 struct FocusTimer: Equatable {
     var isBreak: Bool
@@ -148,44 +35,23 @@ struct DailyRecap: Codable, Equatable {
     var seconds: TimeInterval = 0
 }
 
-/// Data behind the optional features. Everything stays on this Mac:
-/// Reminders and Calendar through EventKit, music through the player's own
-/// notifications and scripting.
+/// Data behind the optional features. Everything stays on this Mac.
 @MainActor
 @Observable
 final class NotchExtras {
-    static let musicBundleID = "com.apple.Music"
-    static let spotifyBundleID = "com.spotify.client"
-
     @ObservationIgnored weak var model: AppModel?
-    @ObservationIgnored private lazy var store = EKEventStore()
-    @ObservationIgnored private var storeObserver: (any NSObjectProtocol)?
-    @ObservationIgnored private var musicObservers: [any NSObjectProtocol] = []
-    @ObservationIgnored private var minuteTask: Task<Void, Never>?
     @ObservationIgnored private var focusTask: Task<Void, Never>?
     /// Since when each session has been at work, as far as this app saw it.
     @ObservationIgnored private(set) var runStarts: [String: Date] = [:]
 
-    var todoAccess = false
-    var calendarAccess = false
-    var todos: [TodoItem] = []
-    var todoError: String?
-    var meeting: UpcomingMeeting?
-    var nowPlaying: NowPlaying? {
-        didSet {
-            if nowPlaying?.title != oldValue?.title || nowPlaying?.artist != oldValue?.artist { readArtwork() }
-        }
-    }
-    var artwork: NSImage?
-    /// The strongest colour of the cover, for the glow around it.
-    var artworkColor: Color?
-    var musicError: String?
     var focus: FocusTimer?
     var recap = DailyRecap(day: .now)
     /// Limit alerts waiting to be shown, first one first.
     var alerts: [UsageAlert] = []
     let shelf = FileShelf()
     let clipboard = ClipboardHistory()
+    let agenda = Agenda()
+    let music = MusicPlayer()
     let logs = SessionLogs()
     let film = FilmTime()
     let messages = NotchMessages()
@@ -212,8 +78,8 @@ final class NotchExtras {
     private(set) var projectPictures: [URL: ProjectPicture] = [:]
     /// When each of those files was written, also for projects without an icon.
     @ObservationIgnored private var projectPictureDates: [URL: Date] = [:]
-    /// Moves once a minute while a meeting countdown is on.
-    var clock = Date.now
+    /// Where the icon of each folder is kept. Every row asks on every redraw, and finding out reads the disk.
+    @ObservationIgnored private var projectIconFiles: [String: URL] = [:]
 
     private var features: Set<NotchFeature> { model?.asura.features ?? [] }
 
@@ -223,6 +89,8 @@ final class NotchExtras {
         self.model = model
         logs.model = model
         film.model = model
+        agenda.model = model
+        music.model = model
         messages.model = model
         messages.start()
         if let data = UserDefaults.standard.data(forKey: UsageHistory.defaultsKey) {
@@ -253,43 +121,6 @@ final class NotchExtras {
     func featuresChanged(added: Set<NotchFeature>) {
         logs.featuresChanged()
         film.featuresChanged()
-        if features.contains(.todo) || features.contains(.meeting) {
-            if storeObserver == nil {
-                storeObserver = NotificationCenter.default.addObserver(
-                    forName: .EKEventStoreChanged, object: nil, queue: .main
-                ) { [weak self] _ in
-                    MainActor.assumeIsolated {
-                        self?.refreshTodos()
-                        self?.refreshMeeting()
-                    }
-                }
-            }
-        } else if let storeObserver {
-            NotificationCenter.default.removeObserver(storeObserver)
-            self.storeObserver = nil
-        }
-
-        if features.contains(.meeting) {
-            if minuteTask == nil {
-                minuteTask = Task { [weak self] in
-                    while (try? await Task.sleep(for: .seconds(60))) != nil {
-                        self?.refreshMeeting()
-                    }
-                }
-            }
-        } else {
-            minuteTask?.cancel()
-            minuteTask = nil
-        }
-
-        if features.contains(.music) {
-            if musicObservers.isEmpty { observeMusic() }
-        } else {
-            musicObservers.forEach { DistributedNotificationCenter.default().removeObserver($0) }
-            musicObservers = []
-            nowPlaying = nil
-        }
-
         do {
             // The hook helper looks for icons only while this folder exists.
             if features.contains(.icons) {
@@ -348,20 +179,15 @@ final class NotchExtras {
             tasksLoop = nil
             tasks = []
         }
-        refreshTodos()
-        refreshMeeting()
-        if added.contains(.todo) { requestAccess(to: .reminder) }
-        if added.contains(.meeting) { requestAccess(to: .event) }
-        if added.contains(.music) { readCurrentTrack() }
+        agenda.featuresChanged(added: added)
+        music.featuresChanged(added: added)
     }
 
     func panelOpened() {
-        todos.removeAll(where: \.isDone)
-        shelf.refresh()
+        agenda.panelOpened()
+        if features.contains(.shelf) { shelf.refresh() }
         if features.contains(.clipboard) { clipboard.check() }
-        refreshTodos()
-        refreshMeeting()
-        if nowPlaying == nil { readCurrentTrack() }
+        if music.nowPlaying == nil { music.readCurrentTrack() }
         watchTasks()
         logs.showsTreasure = false
         showsCurve = false
@@ -381,7 +207,12 @@ final class NotchExtras {
         switch model?.asura.projectPictures[project] {
         case .letter: return nil
         case .custom: return ProjectPicture.customFile(for: project)
-        case nil: return directory.map { ProjectIcon.file(for: $0) }
+        case nil:
+            guard let directory else { return nil }
+            if let file = projectIconFiles[directory] { return file }
+            let file = ProjectIcon.file(for: directory)
+            projectIconFiles[directory] = file
+            return file
         }
     }
 
@@ -395,8 +226,8 @@ final class NotchExtras {
             }
         }
         for file in files {
-            // Not there yet: the helper writes it with the project's next hook.
-            guard let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+            // No date: the helper writes the file with the project's next hook. A URL may remember an old date.
+            guard let date = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date,
                   projectPictureDates[file] != date else { continue }
             projectPictureDates[file] = date
             Task {
@@ -500,252 +331,6 @@ final class NotchExtras {
         guard !new.isEmpty, let model else { return }
         alerts += new
         NotificationSoundService.playNotification(isMuted: model.isSoundMuted || film.isOn)
-    }
-
-    // MARK: - Reminders and Calendar
-
-    func requestAccess(to type: EKEntityType) {
-        let key = type == .reminder ? "NSRemindersFullAccessUsageDescription" : "NSCalendarsFullAccessUsageDescription"
-        // macOS ends the process if it asks without a usage text, as in `swift run`.
-        guard Bundle.main.object(forInfoDictionaryKey: key) != nil else { return }
-
-        switch EKEventStore.authorizationStatus(for: type) {
-        case .fullAccess:
-            break
-        case .notDetermined:
-            let finished: @Sendable (Bool, (any Error)?) -> Void = { [weak self] _, error in
-                let message = error?.localizedDescription
-                Task { @MainActor in
-                    if let message { self?.model?.lastActionMessage = message }
-                    self?.refreshTodos()
-                    self?.refreshMeeting()
-                }
-            }
-            if type == .reminder {
-                store.requestFullAccessToReminders(completion: finished)
-            } else {
-                store.requestFullAccessToEvents(completion: finished)
-            }
-        default:
-            // Already answered: only System Settings can change it.
-            let pane = type == .reminder ? "Privacy_Reminders" : "Privacy_Calendars"
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
-                NSWorkspace.shared.open(url)
-            }
-        }
-    }
-
-    func refreshTodos() {
-        todoAccess = EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
-        guard features.contains(.todo), todoAccess else {
-            todos = []
-            return
-        }
-        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
-        store.fetchReminders(matching: predicate) { @Sendable [weak self] reminders in
-            let items = reminders?.map { reminder in
-                TodoItem(
-                    id: reminder.calendarItemIdentifier,
-                    title: reminder.title ?? "",
-                    due: reminder.dueDateComponents.flatMap { Calendar.current.date(from: $0) }
-                )
-            }
-            Task { @MainActor in
-                guard let self else { return }
-                guard let items else {
-                    self.todoError = self.model?.lang.t("extras.todo.readError")
-                    return
-                }
-                self.todoError = nil
-                let done = self.todos.filter { todo in todo.isDone && !items.contains { $0.id == todo.id } }
-                self.todos = Self.today(items, now: .now) + done
-            }
-        }
-    }
-
-    /// Due or overdue first, then undated ones. Later dates stay out.
-    static func today(_ items: [TodoItem], now: Date) -> [TodoItem] {
-        let due = items
-            .filter { $0.due.map { $0 < now || Calendar.current.isDate($0, inSameDayAs: now) } ?? false }
-            .sorted { $0.due! < $1.due! }
-        return due + items.filter { $0.due == nil }
-    }
-
-    func toggle(_ todo: TodoItem) {
-        guard let reminder = store.calendarItem(withIdentifier: todo.id) as? EKReminder else {
-            refreshTodos()
-            return
-        }
-        reminder.isCompleted = !todo.isDone
-        do {
-            try store.save(reminder, commit: true)
-            todoError = nil
-            if let index = todos.firstIndex(where: { $0.id == todo.id }) { todos[index].isDone.toggle() }
-        } catch {
-            store.reset()
-            todoError = error.localizedDescription
-        }
-    }
-
-    func refreshMeeting() {
-        clock = .now
-        calendarAccess = EKEventStore.authorizationStatus(for: .event) == .fullAccess
-        guard features.contains(.meeting), calendarAccess,
-              let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: clock)) else {
-            meeting = nil
-            return
-        }
-        let predicate = store.predicateForEvents(withStart: clock, end: tomorrow, calendars: nil)
-        meeting = store.events(matching: predicate)
-            .filter { event in
-                !event.isAllDay && event.startDate > clock && event.status != .canceled
-                    && event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } != true
-            }
-            .min { $0.startDate < $1.startDate }
-            .map { UpcomingMeeting(title: $0.title ?? "", start: $0.startDate) }
-    }
-
-    // MARK: - Music
-
-    private func observeMusic() {
-        for (name, bundleID) in [
-            ("com.apple.Music.playerInfo", Self.musicBundleID),
-            ("com.spotify.client.PlaybackStateChanged", Self.spotifyBundleID),
-        ] {
-            musicObservers.append(DistributedNotificationCenter.default().addObserver(
-                forName: Notification.Name(name), object: nil, queue: .main
-            ) { [weak self] notification in
-                let state = notification.userInfo?["Player State"] as? String
-                let title = notification.userInfo?["Name"] as? String
-                let artist = notification.userInfo?["Artist"] as? String
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    if state == "Stopped" || title == nil {
-                        if self.nowPlaying?.bundleID == bundleID { self.nowPlaying = nil }
-                    } else {
-                        self.nowPlaying = NowPlaying(
-                            bundleID: bundleID, title: title ?? "", artist: artist ?? "", isPlaying: state == "Playing"
-                        )
-                    }
-                }
-            })
-        }
-    }
-
-    /// Players only announce changes, so ask once for a song that is already on.
-    private func readCurrentTrack() {
-        guard features.contains(.music), let bundleID = runningPlayer else { return }
-        tell(bundleID, """
-        if player state is stopped then return ""
-        return (player state as text) & linefeed & (name of current track) & linefeed & (artist of current track)
-        """) { [weak self] output in
-            let lines = output.components(separatedBy: "\n")
-            guard let self, self.nowPlaying == nil, lines.count >= 3 else { return }
-            self.nowPlaying = NowPlaying(
-                bundleID: bundleID, title: lines[1], artist: lines[2], isPlaying: lines[0] == "playing"
-            )
-        }
-    }
-
-    /// Apple Music hands over the cover it already has. Spotify only offers a
-    /// web address, and this app does not download pictures.
-    private func readArtwork() {
-        artwork = nil
-        artworkColor = nil
-        guard let track = nowPlaying, track.bundleID == Self.musicBundleID else { return }
-        tell(Self.musicBundleID, "get raw data of artwork 1 of current track", reportsErrors: false) { [weak self] output in
-            // Printed as «data JPEGFFD8…»: a four-letter type, then hexadecimal bytes.
-            guard let self, self.nowPlaying?.title == track.title,
-                  let start = output.range(of: "«data ")?.upperBound, let end = output.lastIndex(of: "»") else { return }
-            let hex = Array(output[start..<end].utf8.dropFirst(4))
-            var data = Data(capacity: hex.count / 2)
-            for index in stride(from: 0, to: hex.count - 1, by: 2) {
-                guard let byte = UInt8(String(decoding: hex[index...index + 1], as: UTF8.self), radix: 16) else { return }
-                data.append(byte)
-            }
-            self.artwork = NSImage(data: data)
-            self.artworkColor = self.artwork?.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(Self.strongestColor)
-        }
-    }
-
-    /// The colour a cover is remembered by. An average of all its colours is mostly a muddy brown.
-    nonisolated static func strongestColor(of cover: CGImage) -> Color? {
-        let side = 24
-        var pixels = [UInt8](repeating: 0, count: side * side * 4)
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(
-                  data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: space,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-              ) else { return nil }
-        context.draw(cover, in: CGRect(x: 0, y: 0, width: side, height: side))
-
-        // Twelve groups around the colour wheel; bright, strong colours count most.
-        var groups = [SIMD4<Double>](repeating: .zero, count: 12)
-        for pixel in stride(from: 0, to: pixels.count, by: 4) {
-            let color = SIMD3(Double(pixels[pixel]), Double(pixels[pixel + 1]), Double(pixels[pixel + 2])) / 255
-            let high = color.max(), chroma = high - color.min()
-            guard chroma > 0.1 else { continue }
-            let sector = high == color.x ? (color.y - color.z) / chroma
-                : high == color.y ? 2 + (color.z - color.x) / chroma : 4 + (color.x - color.y) / chroma
-            groups[(Int((sector * 2).rounded()) + 12) % 12] += SIMD4(color, 1) * chroma * high
-        }
-        guard let strongest = groups.max(by: { $0.w < $1.w }), strongest.w > Double(side * side) * 0.01 else {
-            return nil // Black and white.
-        }
-        let highest = max(strongest.x, strongest.y, strongest.z)
-        return Color(.sRGB, red: strongest.x / highest, green: strongest.y / highest, blue: strongest.z / highest)
-    }
-
-    private var runningPlayer: String? {
-        [nowPlaying?.bundleID, Self.spotifyBundleID, Self.musicBundleID].compactMap { $0 }.first {
-            !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty
-        }
-    }
-
-    /// `command` is one of the players' own words: playpause, next track, previous track.
-    func music(_ command: String) {
-        if let bundleID = runningPlayer {
-            tell(bundleID, command) { _ in }
-        } else if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.spotifyBundleID)
-            ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.musicBundleID) {
-            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-        }
-    }
-
-    private func tell(_ bundleID: String, _ command: String, reportsErrors: Bool = true, then: @escaping @MainActor (String) -> Void) {
-        let script = "tell application id \"\(bundleID)\"\n\(command)\nend tell"
-        // Off the main thread: the first call waits for the user's answer to macOS's permission question.
-        Task.detached { [weak self] in
-            let process = Process()
-            let output = Pipe(), errors = Pipe()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-            process.arguments = ["-e", script]
-            process.standardOutput = output
-            process.standardError = errors
-            do {
-                try process.run()
-            } catch {
-                let message = error.localizedDescription
-                await MainActor.run { self?.musicError = message }
-                return
-            }
-            let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            let problem = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            process.waitUntilExit()
-            let status = process.terminationStatus
-            await MainActor.run {
-                guard let self else { return }
-                if status == 0 {
-                    self.musicError = nil
-                    then(text.trimmingCharacters(in: .newlines))
-                } else if reportsErrors {
-                    // -1743: the user has not allowed this app to control the player.
-                    self.musicError = problem.contains("-1743")
-                        ? self.model?.lang.t("extras.music.notAllowed")
-                        : problem.trimmingCharacters(in: .whitespacesAndNewlines)
-                }
-            }
-        }
     }
 
     // MARK: - Focus timer
@@ -912,9 +497,9 @@ final class NotchExtras {
     func reaction(to mood: AsuraMood) -> AsuraMood {
         mood.reacting(
             onBreak: focus?.isBreak == true,
-            meetingSoon: meeting.map { $0.start.timeIntervalSince(clock) <= 5 * 60 } ?? false,
+            meetingSoon: agenda.meeting.map { $0.start.timeIntervalSince(agenda.clock) <= 5 * 60 } ?? false,
             nearLimit: nearLimitPercent != nil,
-            musicPlaying: nowPlaying?.isPlaying == true
+            musicPlaying: music.nowPlaying?.isPlaying == true
         )
     }
 }

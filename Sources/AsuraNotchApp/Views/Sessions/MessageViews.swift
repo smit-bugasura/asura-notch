@@ -54,7 +54,6 @@ struct DoneMark: View {
 struct MessageBox: View {
     let session: AgentSession
     let model: AppModel
-    let onSend: (String) -> Void
 
     var body: some View {
         let messages = model.extras.messages
@@ -99,7 +98,7 @@ struct MessageBox: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         } else {
             let draft = (messages.drafts[session.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let send = { if !draft.isEmpty { onSend(draft) } }
+            let send = { if !draft.isEmpty { model.replyToSession(session, text: draft) } }
             HStack(spacing: 8) {
                 ReplyTextField(
                     placeholder: messages.blockedUntil(session).map { model.lang.t("message.placeholder.waits", FuseView.time($0)) }

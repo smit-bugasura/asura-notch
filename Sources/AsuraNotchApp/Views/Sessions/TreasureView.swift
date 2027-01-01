@@ -41,25 +41,23 @@ struct TreasureView: View {
         VStack(spacing: 9) {
             HStack(alignment: .bottom, spacing: 0) {
                 ForEach(days.indices, id: \.self) { day in
-                    stack(
+                    CoinStack(
+                        date: days[day].date, models: days[day].models, total: totals[day],
                         // A little work is still a coin.
                         coins: totals[day] > 0 ? max(1, Int((totals[day] / coin).rounded())) : 0,
-                        isToday: day == days.count - 1
+                        isToday: day == days.count - 1,
+                        width: model.asura.panelWidth == .compact ? 13 : 18
                     )
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 108, alignment: .bottom)
                     .opacity(hoveredDay == nil || hoveredDay == day ? 1 : 0.4)
                     .contentShape(Rectangle())
                     .onHover { isInside in
                         if isInside { hoveredDay = day } else if hoveredDay == day { hoveredDay = nil }
                     }
-                    .accessibilityElement()
-                    .accessibilityLabel(describe(days[day], total: totals[day]))
                 }
             }
             ZStack {
                 if let hoveredDay {
-                    Text(describe(days[hoveredDay], total: totals[hoveredDay])).foregroundStyle(.white.opacity(0.85))
+                    Text(Self.describe(days[hoveredDay], total: totals[hoveredDay])).foregroundStyle(.white.opacity(0.85))
                 } else {
                     HStack {
                         Text(days.first?.date.formatted(.dateTime.month(.abbreviated).day()) ?? "")
@@ -81,21 +79,34 @@ struct TreasureView: View {
         .animation(.easeOut(duration: 0.15), value: hoveredDay)
     }
 
-    private func describe(_ day: (date: Date, models: [String: Double]), total: Double) -> String {
-        let models = day.models.sorted { $0.value > $1.value }.prefix(3).map { "\(Self.name(of: $0.key)) \(Self.dollars($0.value))" }
-        return ([day.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), Self.dollars(total)]
+    fileprivate static func describe(_ day: (date: Date, models: [String: Double]), total: Double) -> String {
+        let models = day.models.sorted { $0.value > $1.value }.prefix(3).map { "\(name(of: $0.key)) \(dollars($0.value))" }
+        return ([day.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), dollars(total)]
             + (models.count > 1 ? models : models.map { String($0.prefix { $0 != "$" }).trimmingCharacters(in: .whitespaces) }))
             .joined(separator: "  ·  ")
     }
+}
 
-    private func stack(coins: Int, isToday: Bool) -> some View {
-        let width: CGFloat = model.asura.panelWidth == .compact ? 13 : 18
-        return ZStack(alignment: .bottom) {
+/// One day's coins. A view of its own, so moving the pointer does not write all 30 days again.
+private struct CoinStack: View {
+    let date: Date
+    let models: [String: Double]
+    let total: Double
+    let coins: Int
+    let isToday: Bool
+    let width: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
             if coins == 0 { Capsule().fill(.white.opacity(0.1)).frame(width: width - 3, height: 2) }
             ForEach(0..<coins, id: \.self) { index in
                 CoinView(width: width, isLit: isToday).offset(y: CGFloat(-index) * 7.2)
             }
         }
+        .frame(maxWidth: .infinity)
+        .frame(height: 108, alignment: .bottom)
+        .accessibilityElement()
+        .accessibilityLabel(TreasureView.describe((date, models), total: total))
     }
 }
 

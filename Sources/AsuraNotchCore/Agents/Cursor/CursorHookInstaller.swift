@@ -46,14 +46,14 @@ public enum CursorHookInstaller {
     ]
 
     public static func hookCommand(for binaryPath: String) -> String {
-        "\(shellQuote(binaryPath)) --source cursor"
+        "\(HookConfigFile.shellQuote(binaryPath)) --source cursor"
     }
 
     public static func installHooksJSON(
         existingData: Data?,
         hookCommand: String
     ) throws -> CursorHookFileMutation {
-        var rootObject = try loadRootObject(from: existingData)
+        var rootObject = try HookConfigFile.rootObject(from: existingData, orThrow: CursorHookInstallerError.invalidHooksJSON)
         rootObject["version"] = 1
 
         var hooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
@@ -66,7 +66,7 @@ public enum CursorHookInstaller {
         }
 
         rootObject["hooks"] = hooksObject
-        let data = try serialize(rootObject)
+        let data = try HookConfigFile.serialize(rootObject)
 
         return CursorHookFileMutation(
             contents: data,
@@ -83,7 +83,7 @@ public enum CursorHookInstaller {
             return CursorHookFileMutation(contents: nil, changed: false, managedHooksPresent: false)
         }
 
-        var rootObject = try loadRootObject(from: existingData)
+        var rootObject = try HookConfigFile.rootObject(from: existingData, orThrow: CursorHookInstallerError.invalidHooksJSON)
         var hooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
         var mutated = false
 
@@ -112,28 +112,13 @@ public enum CursorHookInstaller {
             rootObject = [:]
         }
 
-        let contents = rootObject.isEmpty ? nil : try serialize(rootObject)
+        let contents = rootObject.isEmpty ? nil : try HookConfigFile.serialize(rootObject)
 
         return CursorHookFileMutation(
             contents: contents,
             changed: mutated || contents != existingData,
             managedHooksPresent: mutated
         )
-    }
-
-    private static func loadRootObject(from data: Data?) throws -> [String: Any] {
-        guard let data else { return [:] }
-
-        let object = try JSONSerialization.jsonObject(with: data)
-        guard let rootObject = object as? [String: Any] else {
-            throw CursorHookInstallerError.invalidHooksJSON
-        }
-
-        return rootObject
-    }
-
-    private static func serialize(_ object: [String: Any]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
     }
 
     private static func isManagedHook(_ hook: [String: Any], managedCommand: String?) -> Bool {
@@ -150,10 +135,5 @@ public enum CursorHookInstaller {
         let normalized = command.lowercased()
         return (normalized.contains("asuranotchhooks") || normalized.contains("openislandhooks"))
             && normalized.contains("cursor")
-    }
-
-    private static func shellQuote(_ string: String) -> String {
-        guard !string.isEmpty else { return "''" }
-        return "'\(string.replacingOccurrences(of: "'", with: "'\\''"))'"
     }
 }

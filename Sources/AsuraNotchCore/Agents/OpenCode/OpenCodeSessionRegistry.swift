@@ -92,61 +92,14 @@ public struct OpenCodeTrackedSessionRecord: Equatable, Codable, Sendable {
         jumpTarget = try container.decodeIfPresent(JumpTarget.self, forKey: .jumpTarget)
         openCodeMetadata = try container.decodeIfPresent(OpenCodeSessionMetadata.self, forKey: .openCodeMetadata)
     }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(sessionID, forKey: .sessionID)
-        try container.encode(title, forKey: .title)
-        try container.encodeIfPresent(origin, forKey: .origin)
-        try container.encode(attachmentState, forKey: .attachmentState)
-        try container.encode(summary, forKey: .summary)
-        try container.encode(phase, forKey: .phase)
-        try container.encode(updatedAt, forKey: .updatedAt)
-        try container.encodeIfPresent(jumpTarget, forKey: .jumpTarget)
-        try container.encodeIfPresent(openCodeMetadata, forKey: .openCodeMetadata)
-    }
 }
 
-public final class OpenCodeSessionRegistry: @unchecked Sendable {
-    public let fileURL: URL
-    private let fileManager: FileManager
-
-    public static var defaultDirectoryURL: URL {
-        CodexSessionStore.defaultDirectoryURL
-    }
-
+public final class OpenCodeSessionRegistry: SessionRecordFile<OpenCodeTrackedSessionRecord>, @unchecked Sendable {
     public static var defaultFileURL: URL {
-        defaultDirectoryURL.appendingPathComponent("opencode-session-registry.json")
+        CodexSessionStore.defaultDirectoryURL.appendingPathComponent("opencode-session-registry.json")
     }
 
-    public init(
-        fileURL: URL = OpenCodeSessionRegistry.defaultFileURL,
-        fileManager: FileManager = .default
-    ) {
-        self.fileURL = fileURL
-        self.fileManager = fileManager
-    }
-
-    public func load() throws -> [OpenCodeTrackedSessionRecord] {
-        guard fileManager.fileExists(atPath: fileURL.path) else {
-            return []
-        }
-
-        let data = try Data(contentsOf: fileURL)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode([OpenCodeTrackedSessionRecord].self, from: data)
-    }
-
-    public func save(_ records: [OpenCodeTrackedSessionRecord]) throws {
-        let directoryURL = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-
-        let data = try encoder.encode(records)
-        try data.write(to: fileURL, options: .atomic)
+    public override init(fileURL: URL = OpenCodeSessionRegistry.defaultFileURL) {
+        super.init(fileURL: fileURL)
     }
 }

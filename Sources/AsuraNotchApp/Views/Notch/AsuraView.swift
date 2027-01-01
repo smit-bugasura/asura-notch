@@ -139,6 +139,9 @@ final class AsuraLayerView: NSView {
     /// Finds the eyes in a picture with the empty eyeballs on its left half and the pupils on its right.
     static func eyes(in name: String) -> [Eye] {
         if let cached = eyes[name] { return cached }
+        // Only measured here, so this large copy is not kept unless it is also on screen.
+        let key = "\(name)@240", isShown = images[key] != nil
+        defer { if !isShown { images[key] = nil } }
         guard let image = image(name, height: 240), let data = image.dataProvider?.data as Data? else { return [] }
         let width = image.width / 2, height = image.height
 

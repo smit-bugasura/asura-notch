@@ -74,7 +74,7 @@ public enum GrokHookInstaller {
     }
 
     public static func hookCommand(for binaryPath: String) -> String {
-        "\(shellQuote(binaryPath)) --source grok"
+        "\(HookConfigFile.shellQuote(binaryPath)) --source grok"
     }
 
     public static func installHooksJSON(
@@ -85,12 +85,12 @@ public enum GrokHookInstaller {
 
         for spec in requiredEventSpecs {
             hooksObject[spec.name] = [
-                managedGroup(matcher: spec.matcher, timeout: spec.timeout, hookCommand: hookCommand),
+                HookConfigFile.managedGroup(command: hookCommand, matcher: spec.matcher, timeout: spec.timeout),
             ]
         }
 
         let rootObject: [String: Any] = ["hooks": hooksObject]
-        let data = try serialize(rootObject)
+        let data = try HookConfigFile.serialize(rootObject)
         let changed = data != existingData
 
         return GrokHookFileMutation(
@@ -185,36 +185,5 @@ public enum GrokHookInstaller {
 
         return normalized.contains("asuranotchhooks")
             || normalized.contains("asura-notch-bridge")
-    }
-
-    private static func managedGroup(
-        matcher: String?,
-        timeout: Int?,
-        hookCommand: String
-    ) -> [String: Any] {
-        var hook: [String: Any] = [
-            "type": "command",
-            "command": hookCommand,
-        ]
-        if let timeout {
-            hook["timeout"] = timeout
-        }
-
-        var group: [String: Any] = [
-            "hooks": [hook],
-        ]
-        if let matcher {
-            group["matcher"] = matcher
-        }
-        return group
-    }
-
-    private static func serialize(_ object: [String: Any]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
-    }
-
-    private static func shellQuote(_ string: String) -> String {
-        guard !string.isEmpty else { return "''" }
-        return "'\(string.replacingOccurrences(of: "'", with: "'\\''"))'"
     }
 }

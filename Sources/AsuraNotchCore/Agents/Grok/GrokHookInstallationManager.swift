@@ -56,10 +56,14 @@ public final class GrokHookInstallationManager: @unchecked Sendable {
     }
 
     public func status(hooksBinaryURL: URL? = nil) throws -> GrokHookInstallationStatus {
-        let resolvedBinaryURL = resolvedHooksBinaryURL(explicitURL: hooksBinaryURL)
+        let resolvedBinaryURL = HookConfigFile.hooksBinary(
+            explicit: hooksBinaryURL,
+            managed: managedHooksBinaryURL,
+            fileManager: fileManager
+        )
         let hooksData = try? Data(contentsOf: hooksURL)
         // Corrupt/partial manifests must not block status reads — treat as absent.
-        let manifest = loadManifest(at: manifestURL)
+        let manifest = try? HookConfigFile.loadManifest(GrokHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         let managedCommand = manifest?.hookCommand
             ?? resolvedBinaryURL.map { GrokHookInstaller.hookCommand(for: $0.path) }
 
@@ -95,7 +99,7 @@ public final class GrokHookInstallationManager: @unchecked Sendable {
 
         if mutation.changed {
             if fileManager.fileExists(atPath: hooksURL.path) {
-                try backupFile(at: hooksURL)
+                try HookConfigFile.backUp(hooksURL, fileManager: fileManager)
             }
             if let contents = mutation.contents {
                 try contents.write(to: hooksURL, options: .atomic)
@@ -104,13 +108,10 @@ public final class GrokHookInstallationManager: @unchecked Sendable {
 
         // Rewrite manifest whenever the command changes or the previous
         // file was missing/corrupt (loadManifest returns nil in both cases).
-        let previousManifest = loadManifest(at: manifestURL)
+        let previousManifest = try? HookConfigFile.loadManifest(GrokHookInstallerManifest.self, at: manifestURL, fileManager: fileManager)
         if previousManifest?.hookCommand != command {
             let manifest = GrokHookInstallerManifest(hookCommand: command)
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(manifest).write(to: manifestURL, options: .atomic)
+            try HookConfigFile.writeManifest(manifest, to: manifestURL)
         }
 
         return try status(hooksBinaryURL: installedBinaryURL)
@@ -123,7 +124,7 @@ public final class GrokHookInstallationManager: @unchecked Sendable {
             guard GrokHookInstaller.isAsuraNotchOwnedManagedFile(existingData) else {
                 throw GrokHookInstallerError.managedFileNotOwnedByAsuraNotch
             }
-            try backupFile(at: hooksURL)
+            try HookConfigFile.backUp(hooksURL, fileManager: fileManager)
             try fileManager.removeItem(at: hooksURL)
         }
 
@@ -132,42 +133,5 @@ public final class GrokHookInstallationManager: @unchecked Sendable {
         }
 
         return try status()
-    }
-
-    /// Returns nil when the file is missing or unreadable/corrupt so status
-    /// and reinstall can still proceed.
-    private func loadManifest(at url: URL) -> GrokHookInstallerManifest? {
-        guard fileManager.fileExists(atPath: url.path),
-              let data = try? Data(contentsOf: url) else {
-            return nil
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(GrokHookInstallerManifest.self, from: data)
-    }
-
-    private func resolvedHooksBinaryURL(explicitURL: URL?) -> URL? {
-        if let explicitURL {
-            return explicitURL.standardizedFileURL
-        }
-
-        guard fileManager.isExecutableFile(atPath: managedHooksBinaryURL.path) else {
-            return nil
-        }
-
-        return managedHooksBinaryURL
-    }
-
-    private func backupFile(at url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else { return }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let timestamp = formatter.string(from: .now).replacingOccurrences(of: ":", with: "-")
-        let backupURL = url.appendingPathExtension("backup.\(timestamp)")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
-        }
-        try fileManager.copyItem(at: url, to: backupURL)
     }
 }

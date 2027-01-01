@@ -41,7 +41,6 @@ public enum BridgeTransportError: Error, LocalizedError {
     case notConnected
     case malformedEnvelope
     case responseTimedOut
-    case listenerFailed(String)
     case socketPathTooLong
     case systemCallFailed(String, Int32)
 
@@ -55,8 +54,6 @@ public enum BridgeTransportError: Error, LocalizedError {
             "The bridge transport received malformed data."
         case .responseTimedOut:
             "The local bridge timed out while waiting for a response."
-        case let .listenerFailed(message):
-            "The local bridge listener failed: \(message)"
         case .socketPathTooLong:
             "The Unix socket path is too long for `sockaddr_un`."
         case let .systemCallFailed(name, code):
@@ -363,39 +360,31 @@ public enum BridgeCodec {
         decoder.dateDecodingStrategy = .millisecondsSince1970
 
         var messages: [BridgeEnvelope] = []
+        var lineStart = buffer.startIndex
+        var searchStart = buffer.index(lineStart, offsetBy: min(max(scanCursor, 0), buffer.count))
 
-        while let newlineIndex = firstNewline(in: buffer, scanCursor: &scanCursor) {
-            let line = buffer.prefix(upTo: newlineIndex)
-            buffer.removeSubrange(...newlineIndex)
-
-            // Bytes past the consumed newline have not been scanned yet.
-            scanCursor = 0
+        while let newlineIndex = buffer[searchStart...].firstIndex(of: newline) {
+            let line = buffer[lineStart..<newlineIndex]
+            lineStart = buffer.index(after: newlineIndex)
+            searchStart = lineStart
 
             guard !line.isEmpty else {
                 continue
             }
 
             do {
-                let message = try decoder.decode(BridgeEnvelope.self, from: Data(line))
-                messages.append(message)
+                messages.append(try decoder.decode(BridgeEnvelope.self, from: line))
             } catch {
+                buffer.removeSubrange(..<lineStart)
+                scanCursor = 0
                 throw BridgeTransportError.malformedEnvelope
             }
         }
 
+        // Trimmed once at the end: trimming after every line would copy the rest each time.
+        buffer.removeSubrange(..<lineStart)
+        scanCursor = buffer.count
         return messages
-    }
-
-    private static func firstNewline(in buffer: Data, scanCursor: inout Int) -> Data.Index? {
-        let scannedByteCount = min(max(scanCursor, 0), buffer.count)
-        let searchStart = buffer.index(buffer.startIndex, offsetBy: scannedByteCount)
-
-        guard let newlineIndex = buffer[searchStart...].firstIndex(of: newline) else {
-            scanCursor = buffer.count
-            return nil
-        }
-
-        return newlineIndex
     }
 }
 

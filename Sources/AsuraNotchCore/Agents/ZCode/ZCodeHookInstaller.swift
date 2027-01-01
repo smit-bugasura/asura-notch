@@ -54,21 +54,23 @@ public enum ZCodeHookInstaller {
     private static let eventNames = ["SessionStart", "UserPromptSubmit", "Stop"]
 
     public static func hookCommand(for binaryPath: String) -> String {
-        "\(shellQuote(binaryPath)) --source zcode"
+        "\(HookConfigFile.shellQuote(binaryPath)) --source zcode"
     }
 
     public static func installConfigJSON(
         existingData: Data?,
         hookCommand: String
     ) throws -> ZCodeHookFileMutation {
-        var rootObject = try loadRootObject(from: existingData)
+        var rootObject = try HookConfigFile.rootObject(from: existingData, orThrow: ZCodeHookInstallerError.invalidConfigJSON)
         var hooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
         var eventsObject = hooksObject["events"] as? [String: Any] ?? [:]
 
         for eventName in eventNames {
             let existingGroups = eventsObject[eventName] as? [Any] ?? []
-            let cleanedGroups = sanitizeGroups(existingGroups, removingCommand: hookCommand)
-            eventsObject[eventName] = cleanedGroups + [managedGroup(hookCommand: hookCommand)]
+            let cleanedGroups = HookConfigFile.removeHooks(from: existingGroups) {
+                isManagedHook($0, managedCommand: hookCommand)
+            }
+            eventsObject[eventName] = cleanedGroups + [HookConfigFile.managedGroup(command: hookCommand)]
         }
 
         // Configuration-file hooks are disabled by default; the installer is
@@ -78,7 +80,7 @@ public enum ZCodeHookInstaller {
         hooksObject["events"] = eventsObject
         rootObject["hooks"] = hooksObject
 
-        let data = try serialize(rootObject)
+        let data = try HookConfigFile.serialize(rootObject)
         return ZCodeHookFileMutation(
             contents: data,
             changed: data != existingData,
@@ -94,7 +96,7 @@ public enum ZCodeHookInstaller {
             return ZCodeHookFileMutation(contents: nil, changed: false, managedHooksPresent: false)
         }
 
-        var rootObject = try loadRootObject(from: existingData)
+        var rootObject = try HookConfigFile.rootObject(from: existingData, orThrow: ZCodeHookInstallerError.invalidConfigJSON)
         guard var hooksObject = rootObject["hooks"] as? [String: Any] else {
             return ZCodeHookFileMutation(contents: existingData, changed: false, managedHooksPresent: false)
         }
@@ -106,7 +108,9 @@ public enum ZCodeHookInstaller {
         if var eventsObject = hooksObject["events"] as? [String: Any] {
             for eventName in eventNames {
                 let existingGroups = eventsObject[eventName] as? [Any] ?? []
-                let cleanedGroups = sanitizeGroups(existingGroups, removingCommand: managedCommand)
+                let cleanedGroups = HookConfigFile.removeHooks(from: existingGroups) {
+                    isManagedHook($0, managedCommand: managedCommand)
+                }
 
                 for (existing, cleaned) in zip(existingGroups, cleanedGroups) {
                     let existingCount = (existing as? [String: Any])?["hooks"] as? [Any] ?? []
@@ -145,67 +149,12 @@ public enum ZCodeHookInstaller {
             rootObject["hooks"] = hooksObject
         }
 
-        let contents = rootObject.isEmpty ? nil : try serialize(rootObject)
+        let contents = rootObject.isEmpty ? nil : try HookConfigFile.serialize(rootObject)
         return ZCodeHookFileMutation(
             contents: contents,
             changed: removedManagedHook || contents != existingData,
             managedHooksPresent: removedManagedHook
         )
-    }
-
-    private static func loadRootObject(from data: Data?) throws -> [String: Any] {
-        guard let data else {
-            return [:]
-        }
-
-        let object = try JSONSerialization.jsonObject(with: data)
-        guard let rootObject = object as? [String: Any] else {
-            throw ZCodeHookInstallerError.invalidConfigJSON
-        }
-
-        return rootObject
-    }
-
-    private static func serialize(_ object: [String: Any]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
-    }
-
-    /// Removes managed hook entries from a group list while preserving
-    /// user-authored groups. Groups whose hook list becomes empty are dropped,
-    /// matching the Claude installer's behavior.
-    private static func sanitizeGroups(_ groups: [Any], removingCommand managedCommand: String?) -> [[String: Any]] {
-        groups.compactMap { item in
-            guard var group = item as? [String: Any] else {
-                return nil
-            }
-
-            let existingHooks = group["hooks"] as? [Any] ?? []
-            let filteredHooks = existingHooks.compactMap { hook -> [String: Any]? in
-                guard let hook = hook as? [String: Any] else {
-                    return nil
-                }
-
-                return isManagedHook(hook, managedCommand: managedCommand) ? nil : hook
-            }
-
-            guard !filteredHooks.isEmpty else {
-                return nil
-            }
-
-            group["hooks"] = filteredHooks
-            return group
-        }
-    }
-
-    private static func managedGroup(hookCommand: String) -> [String: Any] {
-        [
-            "hooks": [
-                [
-                    "type": "command",
-                    "command": hookCommand,
-                ]
-            ]
-        ]
     }
 
     private static func isManagedHook(_ hook: [String: Any], managedCommand: String?) -> Bool {
@@ -230,13 +179,5 @@ public enum ZCodeHookInstaller {
             || normalized.contains("openislandhooks")
             || normalized.contains("asura-notch-bridge")
             || normalized.contains("open-island-bridge")
-    }
-
-    private static func shellQuote(_ string: String) -> String {
-        guard !string.isEmpty else {
-            return "''"
-        }
-
-        return "'\(string.replacingOccurrences(of: "'", with: "'\\''"))'"
     }
 }

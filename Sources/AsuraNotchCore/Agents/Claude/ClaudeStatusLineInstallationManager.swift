@@ -249,9 +249,9 @@ public final class ClaudeStatusLineInstallationManager: @unchecked Sendable {
             }
         }
 
-        let settingsData = try serializeSettings(mutatedSettings)
+        let settingsData = try HookConfigFile.serialize(mutatedSettings)
         if fileManager.fileExists(atPath: settingsURL.path) {
-            try backupFile(at: settingsURL)
+            try HookConfigFile.backUp(settingsURL, fileManager: fileManager)
         }
 
         try settingsData.write(to: settingsURL, options: .atomic)
@@ -312,9 +312,9 @@ public final class ClaudeStatusLineInstallationManager: @unchecked Sendable {
         }
         mutatedSettings["statusLine"] = managedStatusLine(for: scriptURL)
 
-        let settingsData = try serializeSettings(mutatedSettings)
+        let settingsData = try HookConfigFile.serialize(mutatedSettings)
         if fileManager.fileExists(atPath: settingsURL.path) {
-            try backupFile(at: settingsURL)
+            try HookConfigFile.backUp(settingsURL, fileManager: fileManager)
         }
 
         try settingsData.write(to: settingsURL, options: .atomic)
@@ -366,9 +366,9 @@ public final class ClaudeStatusLineInstallationManager: @unchecked Sendable {
                 settings.removeValue(forKey: "statusLine")
             }
             if fileManager.fileExists(atPath: settingsURL.path) {
-                try backupFile(at: settingsURL)
+                try HookConfigFile.backUp(settingsURL, fileManager: fileManager)
             }
-            let settingsData = try serializeSettings(settings)
+            let settingsData = try HookConfigFile.serialize(settings)
             try settingsData.write(to: settingsURL, options: .atomic)
         }
 
@@ -406,31 +406,12 @@ public final class ClaudeStatusLineInstallationManager: @unchecked Sendable {
         return settings
     }
 
-    private func serializeSettings(_ settings: [String: Any]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys])
-    }
-
     private func managedStatusLine(for scriptURL: URL) -> [String: Any] {
         [
             "type": "command",
             "command": scriptURL.path,
             "padding": 2,
         ]
-    }
-
-    private func backupFile(at url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else {
-            return
-        }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let timestamp = formatter.string(from: .now).replacingOccurrences(of: ":", with: "-")
-        let backupURL = url.appendingPathExtension("backup.\(timestamp)")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
-        }
-        try fileManager.copyItem(at: url, to: backupURL)
     }
 
     /// The wrapper script executed as Claude Code's `statusLine.command` in wrap mode.

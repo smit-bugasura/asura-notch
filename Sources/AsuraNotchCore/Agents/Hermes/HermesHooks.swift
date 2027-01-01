@@ -317,8 +317,8 @@ public extension HermesHookPayload {
     func withRuntimeContext(environment: [String: String]) -> HermesHookPayload {
         withRuntimeContext(
             environment: environment,
-            currentTTYProvider: { currentTTY() },
-            terminalLocatorProvider: { terminalLocator(for: $0) }
+            currentTTYProvider: { HookTerminal.tty() },
+            terminalLocatorProvider: { HookTerminal.locate($0, timeout: 3) }
         )
     }
 
@@ -380,7 +380,7 @@ public extension HermesHookPayload {
         }
 
         if payload.terminalApp == nil {
-            payload.terminalApp = inferTerminalApp(from: environment)
+            payload.terminalApp = HookTerminal.app(in: environment)
         }
 
         // Rex sets REX_BLOCK to the pane's block ID, which `rex block focus` accepts.
@@ -393,7 +393,7 @@ public extension HermesHookPayload {
         }
 
         if let terminalApp = payload.terminalApp,
-           shouldUseFocusedTerminalLocator(for: terminalApp) {
+           HookTerminal.usesFocusedLocator(terminalApp) {
             let locator = terminalLocatorProvider(terminalApp)
             if payload.terminalSessionID == nil {
                 payload.terminalSessionID = locator.sessionID
@@ -466,205 +466,10 @@ public extension HermesHookPayload {
     }
 
     static func ancestorTTYs(pids: [Int]) -> [String] {
-        pids.compactMap { pid in
-            guard let raw = HermesHookPayload.processOutput(
-                executablePath: "/bin/ps",
-                arguments: ["-p", "\(pid)", "-o", "tty="]
-            ) else {
-                return nil
-            }
-            let tty = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !tty.isEmpty, tty != "??", tty != "-", tty != "?" else {
-                return nil
-            }
-            return tty.hasPrefix("/dev/") ? tty : "/dev/\(tty)"
-        }
-    }
-
-    private static func processOutput(executablePath: String, arguments: [String]) -> String? {
-        guard let result = SubprocessRunner.run(executablePath: executablePath, arguments: arguments),
-              result.exitStatus == 0 else {
-            return nil
-        }
-        return result.standardOutput
-    }
-
-    private static let noLocatorTerminalApps: Set<String> = [
-        "cmux", "kaku", "rex", "wezterm", "zellij",
-        "vs code", "vs code insiders", "cursor", "windsurf", "trae",
-        "intellij idea", "webstorm", "pycharm", "goland", "clion",
-        "rubymine", "phpstorm", "rider", "rustrover",
-    ]
-
-    private func shouldUseFocusedTerminalLocator(for terminalApp: String) -> Bool {
-        let lower = terminalApp.lowercased()
-        if lower.contains("ghostty") || lower.contains("jetbrains") {
-            return false
-        }
-        return !Self.noLocatorTerminalApps.contains(lower)
-    }
-
-    private func inferTerminalApp(from environment: [String: String]) -> String? {
-        if environment["CMUX_WORKSPACE_ID"] != nil || environment["CMUX_SOCKET_PATH"] != nil {
-            return "cmux"
-        }
-        if environment["ZELLIJ"] != nil {
-            return "Zellij"
-        }
-
-        if let termProgram = environment["TERM_PROGRAM"]?.lowercased(), !termProgram.isEmpty {
-            switch termProgram {
-            case "apple_terminal": return "Terminal"
-            case "iterm.app", "iterm2": return "iTerm"
-            case let value where value.contains("warp"): return "Warp"
-            case let value where value.contains("ghostty"): return "Ghostty"
-            case "kaku": return "Kaku"
-            case "rex": return "Rex"
-            case "wezterm": return "WezTerm"
-            case "vscode":
-                if environment["CURSOR_TRACE_ID"] != nil { return "Cursor" }
-                return "VS Code"
-            case "vscode-insiders": return "VS Code Insiders"
-            case "windsurf": return "Windsurf"
-            case "trae": return "Trae"
-            default: break
-            }
-        }
-
-        if environment["ITERM_SESSION_ID"] != nil || environment["LC_TERMINAL"] == "iTerm2" {
-            return "iTerm"
-        }
-        if environment["WARP_IS_LOCAL_SHELL_SESSION"] != nil {
-            return "Warp"
-        }
-        if environment["GHOSTTY_RESOURCES_DIR"] != nil {
-            return "Ghostty"
-        }
-
-        if let terminalEmulator = environment["TERMINAL_EMULATOR"]?.lowercased(),
-           terminalEmulator.contains("jetbrains") {
-            if let bundleID = environment["__CFBundleIdentifier"]?.lowercased() {
-                if bundleID.contains("webstorm") { return "WebStorm" }
-                if bundleID.contains("pycharm") { return "PyCharm" }
-                if bundleID.contains("goland") { return "GoLand" }
-                if bundleID.contains("clion") { return "CLion" }
-                if bundleID.contains("rubymine") { return "RubyMine" }
-                if bundleID.contains("phpstorm") { return "PhpStorm" }
-                if bundleID.contains("rider") { return "Rider" }
-                if bundleID.contains("rustrover") { return "RustRover" }
-                if bundleID.contains("intellij") { return "IntelliJ IDEA" }
-            }
-            return "IntelliJ IDEA"
-        }
-
-        return nil
-    }
-
-    private func currentTTY() -> String? {
-        if let tty = commandOutput(executablePath: "/usr/bin/tty", arguments: []),
-           !tty.contains("not a tty") {
-            return tty
-        }
-        return parentProcessTTY()
-    }
-
-    private func parentProcessTTY() -> String? {
-        let ppid = getppid()
-        guard let raw = commandOutput(executablePath: "/bin/ps", arguments: ["-p", "\(ppid)", "-o", "tty="]) else {
-            return nil
-        }
-
-        let tty = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !tty.isEmpty, tty != "??", tty != "-" else {
-            return nil
-        }
-
-        return tty.hasPrefix("/dev/") ? tty : "/dev/\(tty)"
-    }
-
-    private func terminalLocator(for terminalApp: String) -> (sessionID: String?, tty: String?, title: String?) {
-        let normalized = terminalApp.lowercased()
-
-        if normalized.contains("iterm") {
-            let values = osascriptValues(script: """
-            tell application "iTerm"
-                if not (it is running) then return ""
-                tell current session of current window
-                    return (id as text) & (ASCII character 31) & (tty as text) & (ASCII character 31) & (name as text)
-                end tell
-            end tell
-            """)
-            return (sessionID: values[safe: 0], tty: values[safe: 1], title: values[safe: 2])
-        }
-
-        if normalized == "cmux" {
-            return (sessionID: nil, tty: nil, title: nil)
-        }
-
-        if normalized.contains("ghostty") {
-            let values = osascriptValues(script: """
-            tell application "Ghostty"
-                if not (it is running) then return ""
-                tell focused terminal of selected tab of front window
-                    return (id as text) & (ASCII character 31) & (working directory as text) & (ASCII character 31) & (name as text)
-                end tell
-            end tell
-            """)
-            return (sessionID: values[safe: 0], tty: nil, title: values[safe: 2])
-        }
-
-        if normalized.contains("terminal") {
-            let values = osascriptValues(script: """
-            tell application "Terminal"
-                if not (it is running) then return ""
-                tell selected tab of front window
-                    return (tty as text) & (ASCII character 31) & (custom title as text)
-                end tell
-            end tell
-            """)
-            return (sessionID: nil, tty: values[safe: 0], title: values[safe: 1])
-        }
-
-        return (nil, nil, nil)
-    }
-
-    private func osascriptValues(script: String) -> [String] {
-        guard let raw = commandOutput(
-            executablePath: "/usr/bin/osascript",
-            arguments: ["-e", script],
-            timeout: 3.0
-        ) else {
-            return []
-        }
-
-        let separator = String(UnicodeScalar(31)!)
-        return raw
-            .components(separatedBy: separator)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-    }
-
-    private func commandOutput(
-        executablePath: String,
-        arguments: [String],
-        timeout: TimeInterval = SubprocessRunner.defaultTimeout
-    ) -> String? {
-        SubprocessRunner.output(executablePath: executablePath, arguments: arguments, timeout: timeout)
+        pids.compactMap { HookTerminal.tty(ofProcess: pid_t($0)) }
     }
 
     // MARK: - Text shaping
-
-    private func preserveNewlinesClipped(_ value: String?, limit: Int) -> String? {
-        guard let value, !value.isEmpty else {
-            return nil
-        }
-
-        if value.count <= limit {
-            return value
-        }
-
-        // For transcripts, the newest content is at the end.
-        return String(value.suffix(limit))
-    }
 
     /// Keeps the beginning of a long string (up to `limit` chars), preserving
     /// newlines. Used for assistant responses shown in the completion card,
@@ -680,22 +485,6 @@ public extension HermesHookPayload {
 
         return String(value.prefix(limit)) + "…"
     }
-
-    private func clipped(_ value: String?, limit: Int = 110) -> String? {
-        guard let value else { return nil }
-
-        let collapsed = value
-            .replacingOccurrences(of: "\n", with: " ")
-            .replacingOccurrences(of: "\t", with: " ")
-            .split(separator: " ", omittingEmptySubsequences: true)
-            .joined(separator: " ")
-
-        guard !collapsed.isEmpty else { return nil }
-        guard collapsed.count > limit else { return collapsed }
-
-        let endIndex = collapsed.index(collapsed.startIndex, offsetBy: limit - 1)
-        return "\(collapsed[..<endIndex])…"
-    }
 }
 
 private extension CodexHookJSONValue {
@@ -705,11 +494,5 @@ private extension CodexHookJSONValue {
         } else {
             nil
         }
-    }
-}
-
-private extension Array {
-    subscript(safe index: Int) -> Element? {
-        indices.contains(index) ? self[index] : nil
     }
 }
