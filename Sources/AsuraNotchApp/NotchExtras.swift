@@ -8,6 +8,7 @@ import SwiftUI
 enum NotchFeature: String, CaseIterable, Codable {
     case todo, music, meeting, focus, usage, recap, outfits, icons
     case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones, shelf, clipboard, sameFile
+    case crew, trail, branch, memory, fuse, treasure, film
 
     /// Shown as their own group in Settings.
     static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .restart]
@@ -37,6 +38,13 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .shelf: .cyan
         case .clipboard: .indigo
         case .sameFile: .orange
+        case .crew: .red
+        case .trail: .blue
+        case .branch: .green
+        case .memory: .purple
+        case .fuse: .orange
+        case .treasure: .yellow
+        case .film: .indigo
         }
     }
 
@@ -61,6 +69,13 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .shelf: "tray.full.fill"
         case .clipboard: "doc.on.clipboard"
         case .sameFile: "exclamationmark.triangle.fill"
+        case .crew: "person.3.fill"
+        case .trail: "point.topleft.down.to.point.bottomright.curvepath.fill"
+        case .branch: "arrow.triangle.branch"
+        case .memory: "brain"
+        case .fuse: "flame.fill"
+        case .treasure: "dollarsign.circle.fill"
+        case .film: "film.fill"
         }
     }
 }
@@ -135,6 +150,7 @@ final class NotchExtras {
     var alerts: [UsageAlert] = []
     let shelf = FileShelf()
     let clipboard = ClipboardHistory()
+    let logs = SessionLogs()
     private(set) var sameFileEdits = SameFileEdits()
     var quickNotice: QuickNotice?
     @ObservationIgnored private var batteryWatch: BatteryWatch?
@@ -157,6 +173,7 @@ final class NotchExtras {
 
     func start(with model: AppModel) {
         self.model = model
+        logs.model = model
         if let data = UserDefaults.standard.data(forKey: DailyRecap.defaultsKey) {
             do {
                 recap = try JSONDecoder().decode(DailyRecap.self, from: data)
@@ -176,6 +193,7 @@ final class NotchExtras {
 
     /// `added` holds what the user just switched on; only that may ask macOS for permission.
     func featuresChanged(added: Set<NotchFeature>) {
+        logs.featuresChanged()
         if features.contains(.todo) || features.contains(.meeting) {
             if storeObserver == nil {
                 storeObserver = NotificationCenter.default.addObserver(
@@ -286,6 +304,8 @@ final class NotchExtras {
         refreshMeeting()
         if nowPlaying == nil { readCurrentTrack() }
         watchTasks()
+        logs.watch()
+        logs.readCosts()
     }
 
     // MARK: - Project icons
@@ -703,6 +723,7 @@ final class NotchExtras {
         }
         runStarts = starts
         if features.contains(.sameFile) { trackEdits(event, sessions: sessions) }
+        logs.findParents()
     }
 
     private func trackEdits(_ event: AgentEvent, sessions: [AgentSession]) {

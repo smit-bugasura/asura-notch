@@ -184,8 +184,6 @@
 
 
 /* Island Panel - Subagents & Tasks */
-"subagents.title" = "Subagents (%lld)";
-"subagents.completed" = "Completed";
 "tasks.summary" = "Tasks (%lld completed, %lld in progress, %lld pending)";
 
 /* Island Panel - Question */

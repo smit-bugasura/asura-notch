@@ -66,10 +66,6 @@ extension AgentSession {
         let isIdle = isIdleInNotch(at: date, threshold: model.completedStaleThreshold.seconds)
         var height = (isIdle && model.notchIdleSessions == .oneLine ? SessionLine<EmptyView>.shortHeight : SessionLine<EmptyView>.height) + 2
         guard !isIdle else { return height }
-        if let subagents = claudeMetadata?.activeSubagents, !subagents.isEmpty {
-            height += 18
-            height += CGFloat(subagents.count) * 18  // each subagent row (spacing 4 + text 14)
-        }
         if let tasks = claudeMetadata?.activeTasks, !tasks.isEmpty {
             height += 17
             height += CGFloat(tasks.count) * 16  // each task row (spacing 3 + text 13)
@@ -1430,9 +1426,8 @@ private struct NotchSessionRow: View {
             if showsLine { sessionLine(isIdle: isIdle).padding(.horizontal, sideInset) }
 
             Group {
-                if isReplyExpanded, let fullReplyText {
-                    fullReply(fullReplyText)
-                } else if showsActionBody {
+                if isReplyExpanded, isExpandable { openedDetails }
+                if showsActionBody {
                     actionableBody.padding(.bottom, 12)
                 }
                 if !isIdle || isActionable { agentDetails }
@@ -1474,15 +1469,34 @@ private struct NotchSessionRow: View {
 
     private func sessionLine(isIdle: Bool) -> some View {
         let prompt = session.spotlightHeadlinePromptText
+        let helpers = model.extras.logs.helpers(of: session)
+        let log = model.extras.logs.chats[session.id]
+        let showsPlace = isReplyExpanded && model.asura.features.contains(.branch)
+        let permission: String? = switch session.claudeMetadata?.permissionMode {
+        case .acceptEdits, .plan, .auto, .bypassPermissions, .dontAsk:
+            lang.t("permissionMode.\(session.claudeMetadata?.permissionMode?.rawValue ?? "")")
+        case .default, nil: nil
+        }
         var place = session.spotlightWorkspaceName
-        if let branch = session.spotlightWorktreeBranch { place += " (\(branch))" }
+        if let branch = session.spotlightWorktreeBranch, !(showsPlace && log?.branch != nil) { place += " (\(branch))" }
         if session.isRemote { place += " · SSH" }
         // The agent's name only helps when there is more than one.
         if Set(model.notchListSessions.map(\.tool)).count > 1 { place += " · \(session.completionReplyRecipientName)" }
         let isShort = isIdle && model.notchIdleSessions == .oneLine
         // A request or an open reply is shown in full right below.
-        let detail = showsActionBody || isReplyExpanded ? nil : session.phase == .completed
-            ? session.lastAssistantMessageText : session.activityText(in: lang)
+        let memory = model.asura.features.contains(.memory) ? log?.memory : nil
+        let isShortenedSoon = (memory ?? 0) >= SessionLogs.shortenedSoon && !isIdle
+        let detail: String? = if showsActionBody {
+            nil
+        } else if isShortenedSoon {
+            lang.t("memory.soon")
+        } else if !helpers.isEmpty {
+            lang.t("crew.working", helpers.count { !$0.isDone }, helpers.count)
+        } else if isReplyExpanded {
+            nil
+        } else {
+            session.phase == .completed ? session.lastAssistantMessageText : session.activityText(in: lang)
+        }
         let clash = model.extras.sameFileEdits.clashes[session.id]
         let other = clash.flatMap { clash in model.surfacedSessions.first { $0.id == clash.otherSessionID } }
         return SessionLine(
@@ -1490,11 +1504,14 @@ private struct NotchSessionRow: View {
             project: prompt == nil ? session.completionReplyRecipientName : place,
             // One plain line, without Markdown marks.
             detail: detail?.replacing(#/[`*#]+/#, with: "").split(whereSeparator: \.isWhitespace).joined(separator: " "),
+            detailColor: isShortenedSoon ? NotchDesignPalette.Status.waitingAggregate : nil,
             warning: clash.map {
                 let file = URL(filePath: $0.path).lastPathComponent
                 guard let name = other?.spotlightHeadlinePromptText else { return lang.t("sameFile.warning.unnamed", file) }
                 return lang.t("sameFile.warning", file, name)
             },
+            place: showsPlace ? .init(branch: log?.branch, pullRequest: log?.pullRequest, permission: permission) : nil,
+            memory: memory,
             projectColor: projectColor,
             projectPicture: model.extras.projectPicture(
                 for: model.projectGroupName(for: session), in: session.jumpTarget?.workingDirectory
@@ -1513,13 +1530,15 @@ private struct NotchSessionRow: View {
                     }
                     .foregroundStyle(.white.opacity(0.7))
                 } else {
+                    let working = helpers.count { !$0.isDone }
+                    if working > 0, !isReplyExpanded, !isShort { CrewFaces(count: working) }
                     // How long it has been at work, or else when it last did something.
                     let start = session.phase == .running ? model.extras.runStarts[session.id] : nil
                     Text(AgentSession.shortAge(of: start ?? session.updatedAt, at: referenceDate, in: lang))
                         .foregroundStyle(start == nil ? .white.opacity(0.4) : NotchDesignPalette.Status.running)
                         .monospacedDigit()
                 }
-                if fullReplyText != nil { replyToggle(isQuiet: isShort) }
+                if isExpandable { replyToggle(isQuiet: isShort) }
                 if let onDismiss {
                     Button(action: onDismiss) {
                         Image(systemName: "xmark.circle.fill").font(.system(size: 12)).foregroundStyle(.white)
@@ -1531,10 +1550,40 @@ private struct NotchSessionRow: View {
         }
     }
 
+    private var trail: ClaudeLog? {
+        guard model.asura.features.contains(.trail), let log = model.extras.logs.chats[session.id],
+              !log.steps.isEmpty || log.promptPicture != nil else { return nil }
+        return log
+    }
+
+    private var isExpandable: Bool {
+        onToggleReply != nil && (fullReplyText != nil || trail != nil || !model.extras.logs.helpers(of: session).isEmpty)
+    }
+
+    /// The way so far, who helps, and the last reply.
+    private var openedDetails: some View {
+        let helpers = model.extras.logs.helpers(of: session)
+        return VStack(alignment: .leading, spacing: 16) {
+            if let trail { TrailView(log: trail, session: session, model: model, now: referenceDate) }
+            if !helpers.isEmpty { CrewView(helpers: helpers, model: model, now: referenceDate) }
+            if let fullReplyText { fullReply(fullReplyText) }
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 14)
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { onReplyHeight?(geo.size.height) }
+                    .onChange(of: geo.size.height) { _, height in onReplyHeight?(height) }
+            }
+        )
+    }
+
     private func fullReply(_ text: String) -> some View {
-        AutoHeightScrollView(maxHeight: 320) {
+        AutoHeightScrollView(maxHeight: trail == nil ? 320 : 240) {
             VStack(alignment: .leading, spacing: 8) {
-                if let prompt = session.latestUserPromptText, prompt != session.spotlightHeadlinePromptText {
+                // The trail starts with it.
+                if trail == nil, let prompt = session.latestUserPromptText, prompt != session.spotlightHeadlinePromptText {
                     Text(prompt)
                         .font(.system(size: 12.5))
                         .foregroundStyle(.white.opacity(0.5))
@@ -1551,64 +1600,10 @@ private struct NotchSessionRow: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {} // Reading the reply must not trigger the row's jump.
-        .padding(.bottom, 10)
-        .background(
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear { onReplyHeight?(geo.size.height) }
-                    .onChange(of: geo.size.height) { _, height in onReplyHeight?(height) }
-            }
-        )
     }
 
     @ViewBuilder
     private var agentDetails: some View {
-        if let subagents = session.claudeMetadata?.activeSubagents,
-           !subagents.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 5) {
-                    Image(systemName: "arrow.triangle.branch")
-                        .font(.system(size: 9, weight: .medium))
-                    Text(lang.t("subagents.title", subagents.count))
-                        .font(.system(size: 10.5, weight: .medium))
-                }
-                .foregroundStyle(.cyan.opacity(0.8))
-
-                ForEach(subagents, id: \.agentID) { sub in
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(sub.summary != nil
-                                ? NotchDesignPalette.Status.completed
-                                : NotchDesignPalette.Status.running)
-                            .frame(width: 6, height: 6)
-                        Text(sub.agentType ?? sub.agentID)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.8))
-                            .lineLimit(1)
-                        if let desc = sub.taskDescription {
-                            Text("(\(desc))")
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(.white.opacity(0.5))
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                        if sub.summary != nil {
-                            Text(lang.t("subagents.completed"))
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.4))
-                        } else if let started = sub.startedAt {
-                            TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                                Text(subagentElapsed(since: started, at: timeline.date))
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.4))
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(.bottom, 10)
-        }
-
         if let tasks = session.claudeMetadata?.activeTasks,
            !tasks.isEmpty {
             VStack(alignment: .leading, spacing: 3) {
@@ -1914,14 +1909,6 @@ private struct NotchSessionRow: View {
             return "$ \(preview)"
         }
         return session.permissionRequest?.summary.trimmedForNotificationCard ?? session.summary.trimmedForNotificationCard
-    }
-
-    private func subagentElapsed(since start: Date, at now: Date) -> String {
-        let seconds = Int(now.timeIntervalSince(start))
-        if seconds < 60 { return "\(seconds)s" }
-        let minutes = seconds / 60
-        let secs = seconds % 60
-        return "\(minutes)m \(secs)s"
     }
 
     private func taskSummary(_ tasks: [ClaudeTaskInfo]) -> String {
