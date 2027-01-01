@@ -847,7 +847,7 @@ struct NotchPanelView: View {
 
     private var sessionListSideInset: CGFloat {
         // The notch shape curves in by its top radius; the rest is one even 14pt margin.
-        usesNotchAwareOpenedHeader ? NotchShape.openedTopRadius + 14 : 14
+        (usesNotchAwareOpenedHeader ? NotchShape.openedTopRadius : 0) + NotchShape.contentInset
     }
 
     private var sessionList: some View {
@@ -857,7 +857,8 @@ struct NotchPanelView: View {
             if isNotificationMode {
                 // Notification mode: NO ScrollView — content sizes naturally
                 sessionListContent(referenceDate: referenceDate)
-                    .padding(.vertical, 2)
+                    .padding(.top, 2)
+                    .padding(.bottom, NotchShape.contentInset)
                     .onHover { hovering in
                         if hovering {
                             model.notePointerInsideNotchSurface()
@@ -950,17 +951,24 @@ struct NotchPanelView: View {
                                 .lineLimit(1)
                         }
                     } trailing: {
-                        if let terminal = session.spotlightTerminalBadge {
-                            HStack(spacing: 4) {
-                                Text(terminal)
-                                Image(systemName: "arrow.up.forward").font(.system(size: 9, weight: .semibold))
+                        VStack(alignment: .trailing, spacing: 4) {
+                            if let terminal = session.spotlightTerminalBadge {
+                                HStack(spacing: 4) {
+                                    Text(terminal)
+                                    Image(systemName: "arrow.up.forward").font(.system(size: 9, weight: .semibold))
+                                }
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.5))
                             }
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.5))
+                            showAllButton(for: session)
                         }
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { model.jumpToSession(session) }
+                } else {
+                    showAllButton(for: session)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.horizontal, sessionListSideInset)
                 }
 
                 NotchSessionRow(
@@ -980,21 +988,25 @@ struct NotchPanelView: View {
                 )
                 .id(notificationCardIdentity(for: session))
                 .modifier(Arrival(order: 3, hasArrived: hasArrived))
-
-                if model.allSessions.count > 1 {
-                    Button {
-                        model.expandNotificationToSessionList(clearExpansion: session.phase == .completed)
-                    } label: {
-                        Text(model.lang.t("island.showAll", model.allSessions.count))
-                            .font(.system(size: 12))
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(QuietButtonStyle(rest: 0.42))
-                }
             }
+        }
+    }
+
+    /// Sits at the top, so the box or the buttons are always the last thing in the notch.
+    @ViewBuilder
+    private func showAllButton(for session: AgentSession) -> some View {
+        if model.allSessions.count > 1 {
+            Button {
+                model.expandNotificationToSessionList(clearExpansion: session.phase == .completed)
+            } label: {
+                Text(lang.t("island.showAll", model.allSessions.count))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(QuietButtonStyle(rest: 0.5))
         }
     }
 
@@ -1030,12 +1042,12 @@ struct NotchPanelView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if confirmation.kind != .denied { DoneMark() }
                 }
-                .padding(12)
-                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: NotchShape.contentRadius, style: .circular))
                 .padding(.horizontal, sessionListSideInset)
             }
         }
-        .padding(.bottom, 14)
     }
 
     private func notificationCardIdentity(for session: AgentSession) -> String {
@@ -1096,6 +1108,7 @@ struct NotchPanelView: View {
             },
             onReplyHeight: { model.expandedReplyHeight = $0 },
             cardInset: sessionListSideInset - 8,
+            isLast: session.id == model.notchSessionSections.last?.sessions.last?.id,
             projectColor: model.asura.projectColor(for: model.projectGroupName(for: session))
         )
     }
@@ -1534,6 +1547,8 @@ private struct NotchSessionRow: View {
     var onReplyHeight: ((CGFloat) -> Void)?
     /// Space around the card in the list.
     var cardInset: CGFloat = 0
+    /// The edge of the notch follows, and brings its own margin.
+    var isLast = false
     var projectColor: Color?
 
     @State private var isHighlighted = false
@@ -1556,7 +1571,7 @@ private struct NotchSessionRow: View {
             Group {
                 if isReplyExpanded, isExpandable { openedDetails }
                 if showsActionBody {
-                    actionableBody.padding(.bottom, 12)
+                    actionableBody.padding(.bottom, presentation == .notification || isLast ? 0 : 12)
                 }
                 if !tasks.isEmpty, presentation == .list {
                     BackgroundTasksView(tasks: tasks, extras: model.extras, lang: lang)
@@ -1579,8 +1594,8 @@ private struct NotchSessionRow: View {
         .background {
             if presentation == .list {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    // A waiting row holds its request's own box; it needs no second one around it.
-                    .fill(.white.opacity(isHighlighted && !session.phase.requiresAttention ? 0.08 : 0))
+                    // A waiting row holds its request's own box, and an open row its reply's. Neither needs a second one around it.
+                    .fill(.white.opacity(isHighlighted && !session.phase.requiresAttention && !isReplyExpanded ? 0.08 : 0))
             }
         }
         .contentShape(Rectangle())
@@ -1759,7 +1774,7 @@ private struct NotchSessionRow: View {
             }
         }
         .padding(.top, 4)
-        .padding(.bottom, 14)
+        .padding(.bottom, isLast ? 0 : 14)
         .background(
             GeometryReader { geo in
                 Color.clear
@@ -2528,7 +2543,7 @@ private struct NotchActionButtonStyle: ButtonStyle {
 
     let kind: Kind
     var expands = false
-    var height: CGFloat = 34
+    var height: CGFloat = NotchShape.contentRadius * 2
 
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
@@ -2543,7 +2558,7 @@ private struct NotchActionButtonStyle: ButtonStyle {
             .frame(maxWidth: expands ? .infinity : nil)
             .padding(.horizontal, 14)
             .frame(height: height)
-            .background(.white.opacity(isPrimary ? (isHovered ? 0.86 : 1) : isHovered && isEnabled ? 0.18 : 0.1), in: Capsule())
+            .background(.white.opacity(isPrimary ? (isHovered ? 0.86 : 1) : isHovered && isEnabled ? 0.18 : 0.1), in: Capsule(style: .circular))
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(.easeOut(duration: 0.12), value: isHovered)
