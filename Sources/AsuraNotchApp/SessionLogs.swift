@@ -18,6 +18,8 @@ final class SessionLogs {
     var parents: [String: T3CodeHelpers.Parent?] = [:]
     private(set) var costs = ClaudeCosts()
     private(set) var hasReadCosts = false
+    /// Claude's own files say that its work is paid by use.
+    var accountPaysPerUse = false
     /// The treasure is open in place of the sessions.
     var showsTreasure = false
     @ObservationIgnored private var askedParents: Set<String> = []
@@ -25,12 +27,19 @@ final class SessionLogs {
     @ObservationIgnored private var costsReadAt: Date?
     @ObservationIgnored private var isReadingCosts = false
 
+    /// On a plan the work costs nothing extra, so there is no treasure.
+    var hasTreasure: Bool {
+        features.contains(.treasure)
+            && (accountPaysPerUse || model?.sessions.contains { $0.claudeMetadata?.paysPerUse == true } == true)
+    }
+
     private var features: Set<NotchFeature> { model?.asura.features ?? [] }
 
     func featuresChanged() {
         if !features.contains(.crew) { crews = [:] }
         if features.isDisjoint(with: [.crew, .trail, .branch, .memory]) { chats = [:] }
-        if features.contains(.treasure) { readCosts() } else { showsTreasure = false }
+        readCosts()
+        if !hasTreasure { showsTreasure = false }
         findParents()
         watch()
     }
@@ -140,7 +149,10 @@ final class SessionLogs {
     // MARK: - Cost
 
     func readCosts(now: Date = .now) {
-        guard features.contains(.treasure), !isReadingCosts, costsReadAt.map({ now.timeIntervalSince($0) > 60 }) ?? true else { return }
+        guard features.contains(.treasure) else { return }
+        let paysPerUse = ClaudeBilling.paysPerUse()
+        if accountPaysPerUse != paysPerUse { accountPaysPerUse = paysPerUse }
+        guard hasTreasure, !isReadingCosts, costsReadAt.map({ now.timeIntervalSince($0) > 60 }) ?? true else { return }
         isReadingCosts = true
         let isFirstTime = costsReadAt == nil, old = costs
         Task { [weak self] in

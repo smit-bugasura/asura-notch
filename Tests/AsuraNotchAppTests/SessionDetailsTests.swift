@@ -70,6 +70,21 @@ struct SessionDetailsTests {
         #expect(stops[4].subjects == ["get menu"])
     }
 
+    @Test func treasureIsOnlyForThoseWhoPayByUse() {
+        let model = AppModel(), logs = model.extras.logs
+        logs.accountPaysPerUse = false
+        var session = AgentSession(id: "a", title: "A", tool: .claudeCode, phase: .running, summary: "", updatedAt: now)
+        session.claudeMetadata = ClaudeSessionMetadata(paysPerUse: false)
+        model.state = SessionState(sessions: [session])
+        #expect(!logs.hasTreasure)
+        session.claudeMetadata?.paysPerUse = true
+        model.state = SessionState(sessions: [session])
+        #expect(logs.hasTreasure)
+        model.state = SessionState()
+        logs.accountPaysPerUse = true
+        #expect(logs.hasTreasure)
+    }
+
     @Test func treasureFitsAnyDay() {
         #expect(TreasureView.coinValue(forHighestDay: 0) == 1)
         #expect(TreasureView.coinValue(forHighestDay: 60) == 5)

@@ -195,6 +195,8 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
     public var agentID: String?
     public var agentType: String?
     public var worktreeBranch: String?
+    /// True while this session runs with an API key or a cloud provider instead of a plan.
+    public var paysPerUse: Bool?
     public var activeSubagents: [ClaudeSubagentInfo]
     public var activeTasks: [ClaudeTaskInfo]
 
@@ -214,6 +216,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
         agentID: String? = nil,
         agentType: String? = nil,
         worktreeBranch: String? = nil,
+        paysPerUse: Bool? = nil,
         activeSubagents: [ClaudeSubagentInfo] = [],
         activeTasks: [ClaudeTaskInfo] = []
     ) {
@@ -232,6 +235,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
         self.agentID = agentID
         self.agentType = agentType
         self.worktreeBranch = worktreeBranch
+        self.paysPerUse = paysPerUse
         self.activeSubagents = activeSubagents
         self.activeTasks = activeTasks
     }
@@ -251,6 +255,7 @@ public struct ClaudeSessionMetadata: Equatable, Codable, Sendable {
             && agentID == nil
             && agentType == nil
             && worktreeBranch == nil
+            && paysPerUse == nil
             && activeSubagents.isEmpty
             && activeTasks.isEmpty
     }
@@ -330,6 +335,8 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
 
     /// The short name in Claude's own list of sessions. The hook reads it from the transcript.
     public var conversationName: String?
+    /// Whether the session runs with an API key or a cloud provider. The hook only says yes or no, never the key.
+    public var paysPerUse: Bool?
 
     private enum CodingKeys: String, CodingKey {
         case cwd
@@ -367,6 +374,7 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
         case previousFileContent = "previous_file_content"
         case fileExists = "file_exists"
         case conversationName = "conversation_name"
+        case paysPerUse = "pays_per_use"
     }
 
     public init(
@@ -674,7 +682,8 @@ public extension ClaudeHookPayload {
             permissionMode: permissionMode,
             agentID: agentID,
             agentType: agentType,
-            worktreeBranch: worktreeBranch
+            worktreeBranch: worktreeBranch,
+            paysPerUse: paysPerUse
         )
     }
 

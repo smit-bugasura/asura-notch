@@ -85,6 +85,9 @@ struct AsuraNotchHooksCLI {
                     app: payload.terminalApp, sessionID: payload.terminalSessionID, tty: payload.terminalTTY
                 )
                 payload.hookSource = sourceString
+                if case .claude = source {
+                    payload.paysPerUse = ClaudeBilling.paysPerUse(environment: ProcessInfo.processInfo.environment)
+                }
                 payload.conversationName = payload.transcriptPath.flatMap(ClaudeTranscriptDiscovery.conversationName)
 
                 let isRequest = payload.hookEventName == .permissionRequest

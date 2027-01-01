@@ -43,7 +43,9 @@ struct FeaturesSettingsPane: View {
             featureSection(NotchFeature.limitFeatures) {
                 Text(lang.t("extras.settings.limits"))
             } footer: {
-                if model.asura.features.contains(.treasure) { Text(lang.t("extras.settings.costNote")) }
+                if model.asura.features.contains(.treasure) {
+                    Text(lang.t(model.extras.logs.hasTreasure ? "extras.settings.costNote" : "extras.settings.planNote"))
+                }
             }
 
             let grouped = NotchFeature.sessionFeatures + NotchFeature.requestFeatures + NotchFeature.limitFeatures
