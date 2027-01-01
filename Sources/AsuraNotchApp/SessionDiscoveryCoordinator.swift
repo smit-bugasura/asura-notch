@@ -457,6 +457,7 @@ final class SessionDiscoveryCoordinator {
             agentID: discovered.agentID ?? existing.agentID,
             agentType: discovered.agentType ?? existing.agentType,
             worktreeBranch: discovered.worktreeBranch ?? existing.worktreeBranch,
+            paysPerUse: discovered.paysPerUse ?? existing.paysPerUse,
             activeSubagents: existing.activeSubagents.isEmpty ? discovered.activeSubagents : existing.activeSubagents
         )
         return merged.isEmpty ? nil : merged

@@ -3414,6 +3414,7 @@ public final class BridgeServer: @unchecked Sendable {
                 ? existing?.agentType
                 : update.agentType ?? existing?.agentType,
             worktreeBranch: update.worktreeBranch ?? existing?.worktreeBranch,
+            paysPerUse: update.paysPerUse ?? existing?.paysPerUse,
             activeSubagents: existing?.activeSubagents ?? [],
             activeTasks: existing?.activeTasks ?? []
         )

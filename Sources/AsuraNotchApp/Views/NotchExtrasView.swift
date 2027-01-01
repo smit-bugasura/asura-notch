@@ -17,7 +17,7 @@ struct NotchStats: View {
         HStack(spacing: 18) {
             if features.contains(.meeting) { meeting }
             if features.contains(.recap), !(isNarrow && features.contains(.meeting)) { recap }
-            if features.contains(.treasure) { treasure }
+            if extras.logs.hasTreasure { treasure }
             if features.contains(.focus) { focus }
         }
         .fixedSize()

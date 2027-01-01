@@ -429,7 +429,8 @@
 /* Sessions in detail */
 "extras.settings.sessions" = "Sessions";
 "extras.settings.limits" = "Limits and cost";
-"extras.settings.costNote" = "The cost is an estimate: the tokens in Claude's logs at API prices. With a Claude plan you pay for the plan, not this.";
+"extras.settings.costNote" = "The cost is an estimate: the tokens in Claude's logs at API prices.";
+"extras.settings.planNote" = "You don't pay for Claude by use, so the treasure stays hidden. It appears by itself when Claude runs with an API key.";
 "extras.feature.crew" = "Asura's crew";
 "extras.feature.crew.note" = "Shows a session's helpers in its own row, each as a small Asura. For Claude Code and T3 Code.";
 "extras.feature.trail" = "Trail";
@@ -441,7 +442,7 @@
 "extras.feature.fuse" = "Fuse";
 "extras.feature.fuse.note" = "Burns under Asura when a limit would run out before it resets.";
 "extras.feature.treasure" = "Treasure";
-"extras.feature.treasure.note" = "What Claude would cost at API prices, as a stack of coins for each day.";
+"extras.feature.treasure.note" = "What Claude costs with an API key, as a stack of coins for each day. Hidden on a Claude plan.";
 "extras.feature.film" = "Hide in full screen";
 "extras.feature.film.note" = "The notch stays out of sight, and Asura looks in only when a session needs you.";
 "crew.working" = "%d of %d helpers working";
