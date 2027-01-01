@@ -2,7 +2,9 @@
 
 # Asura Notch
 
-See your AI coding sessions in your Mac's notch, with Asura keeping you company. Approve a request, read a reply, or jump back to the right terminal without hunting for the window.
+See your Claude Code, Codex and Cursor sessions in your Mac's notch, with Asura keeping you company. Approve a request, read a reply, or jump back to the right terminal without hunting for the window.
+
+**[See it and try it on the website](https://smit-bugasura.github.io/asura-notch/)**
 
 A modified version of [Open Island](https://github.com/Octane0411/open-vibe-island). Licensed under GPL v3.
 
