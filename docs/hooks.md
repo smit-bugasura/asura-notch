@@ -30,14 +30,14 @@ Set `ASURA_NOTCH_SKIP_HOOKS=1` on a child agent process when another local contr
 
 This is meant for per-process launches. Do not set it globally unless you want Asura Notch hooks disabled for every agent started from that environment.
 
-**Entry point**: [`Sources/AsuraNotchHooks/main.swift`](../Sources/AsuraNotchHooks/main.swift)
+**Entry point**: [`Sources/AsuraNotchHooks/AsuraNotchHooksCLI.swift`](../Sources/AsuraNotchHooks/AsuraNotchHooksCLI.swift)
 
 ---
 
 ## Codex Hooks (`--source codex`)
 
 **Payload type**: `CodexHookPayload`
-**Source**: [`Sources/AsuraNotchCore/CodexHooks.swift`](../Sources/AsuraNotchCore/CodexHooks.swift)
+**Source**: [`Sources/AsuraNotchCore/Agents/Codex/CodexHooks.swift`](../Sources/AsuraNotchCore/Agents/Codex/CodexHooks.swift)
 
 ### Events
 
@@ -160,7 +160,7 @@ All other Codex events require no stdout response.
 ## Claude Code Hooks (`--source claude`)
 
 **Payload type**: `ClaudeHookPayload`
-**Source**: [`Sources/AsuraNotchCore/ClaudeHooks.swift`](../Sources/AsuraNotchCore/ClaudeHooks.swift)
+**Source**: [`Sources/AsuraNotchCore/Agents/Claude/ClaudeHooks.swift`](../Sources/AsuraNotchCore/Agents/Claude/ClaudeHooks.swift)
 
 ### Events
 
@@ -283,7 +283,7 @@ Setting `interrupt: true` terminates the current agent turn immediately.
 ## Gemini CLI Hooks (`--source gemini`)
 
 **Payload type**: `GeminiHookPayload`
-**Source**: [`Sources/AsuraNotchCore/GeminiHooks.swift`](../Sources/AsuraNotchCore/GeminiHooks.swift)
+**Source**: [`Sources/AsuraNotchCore/Agents/Gemini/GeminiHooks.swift`](../Sources/AsuraNotchCore/Agents/Gemini/GeminiHooks.swift)
 
 ### Events
 
@@ -336,7 +336,7 @@ Setting `interrupt: true` terminates the current agent turn immediately.
 ## Antigravity Hooks (`--source antigravity`)
 
 **Payload type**: `AntigravityHookPayload`
-**Sources**: [`Sources/AsuraNotchCore/AntigravityHooks.swift`](../Sources/AsuraNotchCore/AntigravityHooks.swift), [`Sources/AsuraNotchCore/AntigravityHookInstallationManager.swift`](../Sources/AsuraNotchCore/AntigravityHookInstallationManager.swift), [`Sources/AsuraNotchCore/AntigravityReplyReader.swift`](../Sources/AsuraNotchCore/AntigravityReplyReader.swift)
+**Sources**: [`Sources/AsuraNotchCore/Agents/Antigravity/AntigravityHooks.swift`](../Sources/AsuraNotchCore/Agents/Antigravity/AntigravityHooks.swift), [`Sources/AsuraNotchCore/Agents/Antigravity/AntigravityHookInstallationManager.swift`](../Sources/AsuraNotchCore/Agents/Antigravity/AntigravityHookInstallationManager.swift), [`Sources/AsuraNotchCore/Agents/Antigravity/AntigravityReplyReader.swift`](../Sources/AsuraNotchCore/Agents/Antigravity/AntigravityReplyReader.swift)
 
 Google Antigravity loads global named hook definitions from `~/.gemini/config/hooks.json` across all three runtime surfaces — **Antigravity Desktop App** (`~/.gemini/antigravity`), **Antigravity CLI (`agy`)** (`~/.gemini/antigravity-cli`), and **Antigravity IDE** (`~/.gemini/antigravity-ide`). Asura Notch manages a single top-level key named `"asura-notch-antigravity"`, backs up `hooks.json` before modifying it, preserves all other user hook definitions, and refuses to rewrite HuJSON files that contain comments or trailing commas.
 
@@ -386,7 +386,7 @@ Or use **Settings → Setup → Antigravity** in the app.
 
 **Payload type**: `PiHookPayload`
 
-**Sources**: [`Sources/AsuraNotchCore/PiHooks.swift`](../Sources/AsuraNotchCore/PiHooks.swift), [`Sources/AsuraNotchApp/Resources/asura-notch-pi.ts`](../Sources/AsuraNotchApp/Resources/asura-notch-pi.ts)
+**Sources**: [`Sources/AsuraNotchCore/Agents/Pi/PiHooks.swift`](../Sources/AsuraNotchCore/Agents/Pi/PiHooks.swift), [`Sources/AsuraNotchApp/Resources/asura-notch-pi.ts`](../Sources/AsuraNotchApp/Resources/asura-notch-pi.ts)
 
 Asura Notch installs one bundled extension per runtime:
 
@@ -435,7 +435,7 @@ Jump-back metadata (terminal app, terminal session ID, TTY) is read from the age
 ## Grok Build Hooks (`--source grok`)
 
 **Payload type**: `GrokHookPayload`
-**Source**: [`Sources/AsuraNotchCore/GrokHooks.swift`](../Sources/AsuraNotchCore/GrokHooks.swift)
+**Source**: [`Sources/AsuraNotchCore/Agents/Grok/GrokHooks.swift`](../Sources/AsuraNotchCore/Agents/Grok/GrokHooks.swift)
 
 Grok Build (Grok CLI / Grok TUI) discovers hooks from `~/.grok/hooks/*.json`. Asura Notch writes a dedicated managed file at `~/.grok/hooks/asura-notch.json`.
 
@@ -492,7 +492,7 @@ Or use **Settings → Setup → Grok Build** in the app.
 ## ZCode Hooks (`--source zcode`)
 
 **Payload type**: `ClaudeHookPayload` (shared with Claude Code)
-**Source**: [`Sources/AsuraNotchCore/ZCodeHookInstaller.swift`](../Sources/AsuraNotchCore/ZCodeHookInstaller.swift)
+**Source**: [`Sources/AsuraNotchCore/Agents/ZCode/ZCodeHookInstaller.swift`](../Sources/AsuraNotchCore/Agents/ZCode/ZCodeHookInstaller.swift)
 
 ZCode (ZCode Desktop, `ZCode.app`) reads configuration-file hooks from the top-level `hooks` block of `~/.zcode/cli/config.json`, shaped as `{ enabled?, events: { <Event>: [group] } }`. Configuration-file hooks are **disabled by default**; the managed installer sets `hooks.enabled: true` alongside its event registrations.
 
@@ -518,7 +518,7 @@ ZCode additionally supports blocking events (`PreToolUse`, `PermissionRequest`, 
 ## Hermes Agent Hooks (`--source hermes`)
 
 **Payload type**: `HermesHookPayload`
-**Source**: [`Sources/AsuraNotchCore/HermesHooks.swift`](../Sources/AsuraNotchCore/HermesHooks.swift)
+**Source**: [`Sources/AsuraNotchCore/Agents/Hermes/HermesHooks.swift`](../Sources/AsuraNotchCore/Agents/Hermes/HermesHooks.swift)
 
 Hermes Agent discovers shell hooks from the `hooks:` block in `~/.hermes/config.yaml` and runs each entry via `shlex.split` with `shell=False`, piping a JSON payload to stdin. Asura Notch appends one entry per managed event; user-authored hooks (for example a `post_tool_call` regression script) are preserved verbatim.
 
@@ -600,18 +600,18 @@ For iTerm, Terminal, and Ghostty the process additionally runs an AppleScript qu
 | File | Responsibility |
 |---|---|
 | [`Sources/AsuraNotchHooks/AsuraNotchHooksCLI.swift`](../Sources/AsuraNotchHooks/AsuraNotchHooksCLI.swift) | Hook CLI entry point — routes to Codex, Claude, Gemini, Grok, … |
-| [`Sources/AsuraNotchCore/CodexHooks.swift`](../Sources/AsuraNotchCore/CodexHooks.swift) | Codex payload model, output encoder, terminal detection |
-| [`Sources/AsuraNotchCore/ClaudeHooks.swift`](../Sources/AsuraNotchCore/ClaudeHooks.swift) | Claude Code payload model, directive types, output encoder |
-| [`Sources/AsuraNotchCore/GeminiHooks.swift`](../Sources/AsuraNotchCore/GeminiHooks.swift) | Gemini CLI payload model, terminal detection, metadata helpers |
-| [`Sources/AsuraNotchCore/AntigravityHooks.swift`](../Sources/AsuraNotchCore/AntigravityHooks.swift) | Antigravity payload model (Desktop / CLI / IDE), surface detection, `ask_question` HITL card |
-| [`Sources/AsuraNotchCore/AntigravityHookInstallationManager.swift`](../Sources/AsuraNotchCore/AntigravityHookInstallationManager.swift) | Manages `"asura-notch-antigravity"` inside `~/.gemini/config/hooks.json` |
-| [`Sources/AsuraNotchCore/AntigravityReplyReader.swift`](../Sources/AsuraNotchCore/AntigravityReplyReader.swift) | Bounded, symlink-safe tail reader and turn correlator for Antigravity transcripts |
-| [`Sources/AsuraNotchCore/AntigravitySessionRegistry.swift`](../Sources/AsuraNotchCore/AntigravitySessionRegistry.swift) | Persists recent Antigravity sessions for 24-hour restart recovery |
-| [`Sources/AsuraNotchCore/GrokHooks.swift`](../Sources/AsuraNotchCore/GrokHooks.swift) | Grok Build payload model, terminal detection, lifecycle summaries |
-| [`Sources/AsuraNotchCore/GrokHookInstaller.swift`](../Sources/AsuraNotchCore/GrokHookInstaller.swift) | Writes `~/.grok/hooks/asura-notch.json` |
-| [`Sources/AsuraNotchCore/PiHooks.swift`](../Sources/AsuraNotchCore/PiHooks.swift) | Pi/OMP payload model and session metadata helpers |
-| [`Sources/AsuraNotchCore/PiExtensionInstallationManager.swift`](../Sources/AsuraNotchCore/PiExtensionInstallationManager.swift) | Installs and removes the runtime-specific TypeScript extension |
-| [`Sources/AsuraNotchCore/PiSessionRegistry.swift`](../Sources/AsuraNotchCore/PiSessionRegistry.swift) | Persists recent Pi and OMP sessions |
+| [`Sources/AsuraNotchCore/Agents/Codex/CodexHooks.swift`](../Sources/AsuraNotchCore/Agents/Codex/CodexHooks.swift) | Codex payload model, output encoder, terminal detection |
+| [`Sources/AsuraNotchCore/Agents/Claude/ClaudeHooks.swift`](../Sources/AsuraNotchCore/Agents/Claude/ClaudeHooks.swift) | Claude Code payload model, directive types, output encoder |
+| [`Sources/AsuraNotchCore/Agents/Gemini/GeminiHooks.swift`](../Sources/AsuraNotchCore/Agents/Gemini/GeminiHooks.swift) | Gemini CLI payload model, terminal detection, metadata helpers |
+| [`Sources/AsuraNotchCore/Agents/Antigravity/AntigravityHooks.swift`](../Sources/AsuraNotchCore/Agents/Antigravity/AntigravityHooks.swift) | Antigravity payload model (Desktop / CLI / IDE), surface detection, `ask_question` HITL card |
+| [`Sources/AsuraNotchCore/Agents/Antigravity/AntigravityHookInstallationManager.swift`](../Sources/AsuraNotchCore/Agents/Antigravity/AntigravityHookInstallationManager.swift) | Manages `"asura-notch-antigravity"` inside `~/.gemini/config/hooks.json` |
+| [`Sources/AsuraNotchCore/Agents/Antigravity/AntigravityReplyReader.swift`](../Sources/AsuraNotchCore/Agents/Antigravity/AntigravityReplyReader.swift) | Bounded, symlink-safe tail reader and turn correlator for Antigravity transcripts |
+| [`Sources/AsuraNotchCore/Agents/Antigravity/AntigravitySessionRegistry.swift`](../Sources/AsuraNotchCore/Agents/Antigravity/AntigravitySessionRegistry.swift) | Persists recent Antigravity sessions for 24-hour restart recovery |
+| [`Sources/AsuraNotchCore/Agents/Grok/GrokHooks.swift`](../Sources/AsuraNotchCore/Agents/Grok/GrokHooks.swift) | Grok Build payload model, terminal detection, lifecycle summaries |
+| [`Sources/AsuraNotchCore/Agents/Grok/GrokHookInstaller.swift`](../Sources/AsuraNotchCore/Agents/Grok/GrokHookInstaller.swift) | Writes `~/.grok/hooks/asura-notch.json` |
+| [`Sources/AsuraNotchCore/Agents/Pi/PiHooks.swift`](../Sources/AsuraNotchCore/Agents/Pi/PiHooks.swift) | Pi/OMP payload model and session metadata helpers |
+| [`Sources/AsuraNotchCore/Agents/Pi/PiExtensionInstallationManager.swift`](../Sources/AsuraNotchCore/Agents/Pi/PiExtensionInstallationManager.swift) | Installs and removes the runtime-specific TypeScript extension |
+| [`Sources/AsuraNotchCore/Agents/Pi/PiSessionRegistry.swift`](../Sources/AsuraNotchCore/Agents/Pi/PiSessionRegistry.swift) | Persists recent Pi and OMP sessions |
 | [`Sources/AsuraNotchApp/Resources/asura-notch-pi.ts`](../Sources/AsuraNotchApp/Resources/asura-notch-pi.ts) | Shared Pi/OMP runtime extension |
-| [`Sources/AsuraNotchCore/BridgeServer.swift`](../Sources/AsuraNotchCore/BridgeServer.swift) | Unix socket server — handles incoming hook payloads |
-| [`Sources/AsuraNotchCore/BridgeTransport.swift`](../Sources/AsuraNotchCore/BridgeTransport.swift) | Protocol codec and envelope types |
+| [`Sources/AsuraNotchCore/Bridge/BridgeServer.swift`](../Sources/AsuraNotchCore/Bridge/BridgeServer.swift) | Unix socket server — handles incoming hook payloads |
+| [`Sources/AsuraNotchCore/Bridge/BridgeTransport.swift`](../Sources/AsuraNotchCore/Bridge/BridgeTransport.swift) | Protocol codec and envelope types |
