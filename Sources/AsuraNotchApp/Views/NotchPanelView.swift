@@ -1551,6 +1551,7 @@ private struct NotchSessionRow: View {
             },
             place: showsPlace ? .init(branch: log?.branch, pullRequest: log?.pullRequest, permission: permission) : nil,
             memory: memory,
+            memoryHelp: memory.map { lang.t("memory.help", Int(($0 * 100).rounded())) },
             projectColor: projectColor,
             projectPicture: model.extras.projectPicture(
                 for: model.projectGroupName(for: session), in: session.jumpTarget?.workingDirectory
