@@ -50,10 +50,10 @@
  <button id="stop" aria-label="Pause the film"></button>
  <ol class="steps" id="steps">
   <li><button data-at="0"><b>Give your agent a job</b><span>Then get on with your own things. A ring turns while it works.</span></button></li>
-  <li><button data-at="2.5"><b>It needs a yes</b><span>The notch opens with the exact lines that would change.</span></button></li>
+  <li><button data-at="2.6"><b>It needs a yes</b><span>The notch opens with the exact lines that would change.</span></button></li>
   <li><button data-at="5"><b>Answer right there</b><span>Click Allow or press ⌘Y. You never left your page.</span></button></li>
-  <li><button data-at="9.1"><b>Read the reply</b><span>All of it, without scrolling back through a terminal.</span></button></li>
-  <li><button data-at="12.8"><b>Jump back in</b><span>One click brings the right window to the front.</span></button></li>
+  <li><button data-at="9.2"><b>Read the reply</b><span>All of it, without scrolling back through a terminal.</span></button></li>
+  <li><button data-at="13.4"><b>Jump back in</b><span>One click brings the right window to the front.</span></button></li>
  </ol>
 </div></section>
 
@@ -255,7 +255,7 @@ const mark=()=>{
 const roll=()=>film.play().catch(stopIcon);
 film.onplay=()=>{stopIcon();mark()};film.onpause=stopIcon;film.onseeked=mark;
 $('stop').onclick=()=>{if(film.paused){halted=false;roll()}else{halted=true;film.pause()}};
-steps.forEach(b=>b.onclick=()=>{film.currentTime=+b.dataset.at+.05;if(!still&&film.src){halted=false;roll()}});
+steps.forEach(b=>b.onclick=()=>{film.currentTime=+b.dataset.at+(still?.9:.05);if(!still&&film.src){halted=false;roll()}});
 const near=new IntersectionObserver(([e])=>{if(!e.isIntersecting)return;near.disconnect();
  // As one piece, so that jumping between the steps works on every host.
  fetch(took+'.mp4').then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).then(b=>{film.src=URL.createObjectURL(b);if(still)film.currentTime=4.5;else if(filmSeen&&!halted)roll()}).catch(e=>console.error('The film did not load:',e))},{rootMargin:'700px'});near.observe(film);
