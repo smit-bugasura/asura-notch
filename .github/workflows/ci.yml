@@ -27,14 +27,25 @@ jobs:
         run: |
           swift build --build-tests 2>&1 | tail -3
           set +e
-          B=$(swift build --show-bin-path)/AsuraNotchPackageTests.xctest/Contents/MacOS/AsuraNotchPackageTests
-          H=$(dirname $(dirname $(xcrun -f swift)))/libexec/swift/pm/swiftpm-testing-helper
-          D=$(xcode-select -p)/Platforms/MacOSX.platform/Developer
-          for m in 1 2 3 4 5 6; do
-            lldb --batch -o "settings set target.env-vars DYLD_FRAMEWORK_PATH=$D/Library/Frameworks DYLD_LIBRARY_PATH=$D/usr/lib" -o run -o "thread backtrace" -- $H --test-bundle-path $B $B --testing-library swift-testing > lldb.log 2>&1 & q=$!
-            for i in $(seq 90); do kill -0 $q 2>/dev/null || break; sleep 1; done; kill $q 2>/dev/null; pkill -x nc
-            echo "LLDB $m after ${i}s"; grep -vE "^(◇|✔)" lldb.log | grep -nE "stop reason|frame #|atal error|rror:|Test run with|exited with" | cut -c1-330 | head -60
-            grep -q "stop reason" lldb.log && break
+          sw_vers; mkdir -p probe; cat > probe/main.swift <<'P'
+          import Foundation
+          let url = URL(filePath: "probe/data.txt"), kind = CommandLine.arguments[1]
+          try (0..<400).map { "\($0) " + String(repeating: "x", count: 400) }.joined(separator: "\n").appending("\n").write(to: url, atomically: true, encoding: .utf8)
+          for _ in 0..<2000 { try autoreleasepool {
+              let file = try FileHandle(forReadingFrom: url); let chunk = try file.read(upToCount: 262_144)!; let n = chunk.count
+              let line = kind == "end" ? chunk[n..<n] : kind == "middle" ? chunk[(n - 800)..<(n - 400)] : chunk[0..<400]
+              let sum = kind == "front" ? Data() + line : line + Data()
+              let more = line + Data(repeating: 1, count: 500)
+              precondition(sum.count == line.count && more.count == line.count + 500)
+          } }
+          print(kind, "fine")
+          P
+          swiftc -O probe/main.swift -o probe/run && for k in end middle start front; do probe/run $k; echo "$k exit $?"; done
+          for n in 1 2 3 4 5 6; do
+            swift test --skip-build > test.log 2>&1 & p=$!
+            for i in $(seq 60); do kill -0 $p 2>/dev/null || break; sleep 1; done
+            if kill -0 $p 2>/dev/null; then echo "RUN $n STILL RUNNING"; pkill -f swiftpm-testing-helper; kill $p; fi
+            wait $p; c=$?; echo "RUN $n exit $c after ${i}s"; grep -E "Test run with|✘|unexpected signal" test.log | cut -c1-300 | tail -8
           done
           exit 1
 
