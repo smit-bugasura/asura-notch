@@ -116,7 +116,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             }
             let message = record["message"] as? [String: Any]
             if initialUserPrompt == nil, message?["role"] as? String == "user" {
-                initialUserPrompt = promptText(from: record)
+                initialUserPrompt = Self.promptText(from: record)
             }
             return entrypoint == nil || (initialUserPrompt == nil && recordCount < maxRecords)
         }
@@ -155,7 +155,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
                     hasNewerText = true
                 }
                 if lastUserPrompt == nil {
-                    lastUserPrompt = promptText(from: record)
+                    lastUserPrompt = Self.promptText(from: record)
                 }
             case "assistant":
                 if lastAssistantMessage == nil {
@@ -196,7 +196,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             currentToolInputPreview: currentToolInputPreview,
             model: model
         )
-        let summary = lastAssistantMessage.flatMap(normalizedText)
+        let summary = lastAssistantMessage.flatMap(Self.normalizedText)
             ?? lastUserPrompt
             ?? "Recovered Claude session in \(workspaceName)."
 
@@ -263,7 +263,8 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
         }
     }
 
-    private func promptText(from record: [String: Any]) -> String? {
+    /// What the user typed in a record, or nil for everything else.
+    static func promptText(from record: [String: Any]) -> String? {
         guard record["isMeta"] as? Bool != true, record["isCompactSummary"] as? Bool != true else { return nil }
         let content = (record["message"] as? [String: Any])?["content"]
         let blocks = content as? [[String: Any]] ?? [["type": "text", "text": content as? String ?? ""]]
@@ -337,7 +338,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
 
     private func previewText(for value: Any) -> String? {
         if let text = value as? String {
-            return normalizedText(text)
+            return Self.normalizedText(text)
         }
 
         guard JSONSerialization.isValidJSONObject(value),
@@ -346,10 +347,10 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             return nil
         }
 
-        return normalizedText(text)
+        return Self.normalizedText(text)
     }
 
-    private func normalizedText(_ value: String) -> String? {
+    private static func normalizedText(_ value: String) -> String? {
         let collapsed = value
             .replacingOccurrences(of: "\n", with: " ")
             .replacingOccurrences(of: "\t", with: " ")
