@@ -248,7 +248,10 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
                         start = end + 1
                     }
                     if fromEnd { lines.reverse() }
-                    lines[0] = fromEnd ? lines[0] + cutLine : cutLine + lines[0]
+                    // Joined in new memory: on macOS 26, growing a slice of a chunk with `+` can crash.
+                    var whole = Data(capacity: lines[0].count + cutLine.count)
+                    for part in fromEnd ? [lines[0], cutLine] : [cutLine, lines[0]] { whole.append(part) }
+                    lines[0] = whole
                     cutLine = lines.removeLast()
                 }
 

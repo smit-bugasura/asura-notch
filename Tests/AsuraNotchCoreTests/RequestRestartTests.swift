@@ -20,7 +20,7 @@ struct RequestRestartTests {
         try first.start()
 
         let command = BridgeCommand.processClaudeHook(payload())
-        let answer = Task.detached {
+        let answer = runBlocking {
             try BridgeCommandClient(socketURL: socket).sendSurvivingRestart(command, timeout: 20)
         }
         try await Task.sleep(for: .milliseconds(400))
@@ -82,12 +82,18 @@ struct RequestRestartTests {
         let client = BridgeCommandClient(socketURL: socket)
         for id in ["asked", "other"] { _ = try client.send(.processClaudeHook(payload(.preToolUse, id)), timeout: 5) }
         let request = BridgeCommand.processClaudeHook(payload(.permissionRequest, "asked"))
-        let answer = Task.detached { try? BridgeCommandClient(socketURL: socket).send(request, timeout: 2) }
-        try await Task.sleep(for: .milliseconds(300))
+        let observer = LocalBridgeClient(socketURL: socket)
+        let events = try observer.connect()
+        defer { observer.disconnect() }
+        try await observer.send(.registerClient(role: .observer))
+        let answer = runBlocking { try? BridgeCommandClient(socketURL: socket).send(request, timeout: 20) }
+        for try await event in events {
+            if case .permissionRequested = event { break }
+        }
         _ = try client.send(.processClaudeHook(payload(.postToolUse, finished)), timeout: 5)
         _ = try client.send(.resolvePermission(sessionID: "parallel", resolution: .allowOnce()), timeout: 5)
 
-        let isAnswered = if case .claudeHookDirective(.permissionRequest(.allow)) = await answer.value { true } else { false }
+        let isAnswered = if case .claudeHookDirective(.permissionRequest(.allow)) = try await answer.value { true } else { false }
         #expect(isAnswered == staysOpen)
     }
 }

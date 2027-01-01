@@ -56,12 +56,15 @@ struct SubprocessRunnerTests {
         // loop at ~15 Hz and costs about 67ms per call, so six trivial runs
         // through it take 400ms or more. A spawn path that does not poll the
         // run loop finishes them in tens of milliseconds.
-        let start = Date()
-        for _ in 0..<6 {
-            let result = SubprocessRunner.run(executablePath: "/usr/bin/true", arguments: [])
-            #expect(result?.exitStatus == 0)
+        // The fastest of three rounds, because other tests keep the computer busy.
+        let rounds = (0..<3).map { _ in
+            let start = Date()
+            for _ in 0..<6 {
+                let result = SubprocessRunner.run(executablePath: "/usr/bin/true", arguments: [])
+                #expect(result?.exitStatus == 0)
+            }
+            return Date().timeIntervalSince(start)
         }
-        let elapsed = Date().timeIntervalSince(start)
-        #expect(elapsed < 0.3)
+        #expect(rounds.min()! < 0.3)
     }
 }
