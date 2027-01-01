@@ -13,7 +13,7 @@ img{max-width:100%;height:auto;display:block}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
 a,button,summary{transition:background-color .18s,color .18s,transform .18s,opacity .18s}
 :focus-visible{outline:3px solid var(--red);outline-offset:3px}
-.hang :focus-visible,.notch :focus-visible,.todo:focus-visible,.round:focus-visible,.works :focus-visible,.safe :focus-visible,.mac :focus-visible{outline-color:#fff}.menu a:focus-visible{outline-offset:-3px}
+.hang :focus-visible,.notch :focus-visible,.todo:focus-visible,.round:focus-visible,.works :focus-visible,.safe :focus-visible{outline-color:#fff}.menu a:focus-visible{outline-offset:-3px}
 .menu a,.todo,summary,footer a,.asks a{border-radius:12px}
 .wrap{width:min(1180px,100% - 40px);margin-inline:auto}
 .band{padding-block:clamp(76px,10vw,144px)}
@@ -105,9 +105,13 @@ a,button,summary{transition:background-color .18s,color .18s,transform .18s,opac
 
 /* One session, filmed in the real app */
 .story{background:var(--paper);padding-bottom:clamp(40px,5vw,72px)}
-.mac{position:relative;background:#0c0a09;border-radius:26px;padding:12px;box-shadow:0 40px 70px -40px #5a300080;width:min(100%,960px);margin-inline:auto}
-.mac video{display:block;width:100%;height:auto;aspect-ratio:1920/1108;border-radius:14px;background:#ffd08c;object-fit:cover}
-.mac button{position:absolute;right:26px;bottom:26px;width:44px;height:44px;border-radius:50%;background:#1c1108cc;display:grid;place-items:center}.mac button svg{width:15px;fill:#fff}
+/* The film plays on a MacBook Pro. Its picture is 450 mm wide and 267 mm high, the base in it 381 mm; .mac is as wide as the base, so the screen's place follows from the real sizes. */
+.story{overflow-x:clip}.story .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px}.story .head{grid-area:1/1}.mac,.steps{grid-column:1/-1}
+.mac{position:relative;width:min(100%,max(620px,126svh));margin-inline:auto}
+.mac img{display:block;width:118.11%;max-width:none;height:auto;margin-inline:-9.055%}
+.screen{position:absolute;left:10.315%;top:2.772%;width:79.37%;height:73.56%;overflow:hidden;border-radius:1.1% 1.1% 0 0/1.7% 1.7% 0 0;background:linear-gradient(#000 2px,#ff9160 0)}
+.mac video{display:block;width:100%;height:100%;object-fit:cover}
+#stop{grid-area:1/2;align-self:end;margin-bottom:clamp(32px,5vw,64px);width:44px;height:44px;border-radius:50%;background:#f4e3c6;display:grid;place-items:center}#stop svg{width:15px;fill:var(--ink)}
 .steps{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px}
 .steps button{text-align:left;width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-start;border-radius:3px;padding-top:16px;position:relative;transition:color .3s;color:#8a7259}
 .steps button::before,.steps button::after{content:"";position:absolute;left:0;top:0;height:3px;width:100%;border-radius:2px;background:#efe3cf}
@@ -308,7 +312,7 @@ footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
  .pitch{gap:26px}.words{padding-bottom:0}.asura{width:min(82%,360px)}
 .works .wrap{grid-template-columns:minmax(0,1fr);gap:0}.words2{padding-block:48px 72px}.jump{order:-1}.pile{min-height:334px}.pile>div{bottom:0;border-radius:18px}
  .steps{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:28px}.steps button{padding:0 0 0 18px}.steps button::before,.steps button::after{width:3px;height:100%}.steps button::after{transform:scaleY(var(--done,0))}.steps b{margin-bottom:2px}
- .mac{border-radius:20px;padding:8px}.mac video{border-radius:12px}
+ .story .head{grid-column:1/-1}#stop{grid-area:3/2;align-self:start;z-index:1;margin:28px 0 0}.steps{grid-row:3}.steps li:first-child{padding-right:60px}
  .ways{gap:36px}
 }
 @media(max-width:600px){
@@ -320,12 +324,11 @@ footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
  .day{width:100%;padding:22px 20px 26px;border-radius:0 0 36px 36px}.cols{grid-template-columns:minmax(0,1fr)}.cols>div,.cols>div:first-child{padding:22px 0 0}.cols>div+div{border-left:0;border-top:1px solid #2a2725;margin-top:22px}
  .pick{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.safe .wrap,.safe dl,.ways li{grid-template-columns:minmax(0,1fr)}.guard{width:min(70%,280px)}
  .crowd img{margin-inline:-14px}
- .mac video{aspect-ratio:1008/900}.mac button{right:18px;bottom:18px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 /* Hover and press for the small controls */
-@media(hover:hover){.mac button:hover{background:#000}.lidbar button:hover{background:#3a2614}.todo:hover::before{border-color:currentColor}.file:hover{background:#0000000d;transform:translateY(-3px)}footer a:hover,.asks a:hover{text-decoration-thickness:2px}.try [aria-pressed=true]:hover,.try [aria-selected=true]:hover{background:#fff}}
-.acts button:active,.round:active,.mac button:active,.lidbar button:active,.pick button:active,.try button:active{transform:scale(.95)}
+@media(hover:hover){#stop:hover{background:#ffe39b}.lidbar button:hover{background:#3a2614}.todo:hover::before{border-color:currentColor}.file:hover{background:#0000000d;transform:translateY(-3px)}footer a:hover,.asks a:hover{text-decoration-thickness:2px}.try [aria-pressed=true]:hover,.try [aria-selected=true]:hover{background:#fff}}
+.acts button:active,.round:active,#stop:active,.lidbar button:active,.pick button:active,.try button:active{transform:scale(.95)}
 
 /* The features page */
 .all{background:linear-gradient(#fff5da,#ffe19a);padding:clamp(104px,11vw,150px) 0 clamp(40px,5vw,64px)}.all .lead{margin-top:18px}
