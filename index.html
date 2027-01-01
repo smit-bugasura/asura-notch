@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Asura Notch for Mac</title>
+<title>Asura Notch: see your Claude Code and Codex sessions in the Mac notch</title>
 <meta name="claude:search" content="Landing page for Asura Notch, a free Mac app that shows AI coding sessions in the notch. A clickable notch hangs from the top of the page. Asura, a small red character, follows the pointer, cheers when a request is allowed, sulks when it is denied and dozes off. Visitors watch a short film of the real app, open a session to see its steps and helpers, click one to see its window come to the front, try each feature, meet Asura in 12 moods, read common questions and download the app. On a phone the button sends the link to a Mac. Mango yellow, black and red.">
 <meta name="description" content="A free Mac app that shows your AI coding sessions in the notch. See who is working, answer requests and jump back to the right window.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#fff1cc">
+<link rel="canonical" href="https://smit-bugasura.github.io/asura-notch/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Asura keeps an eye on your AI agents">
 <meta property="og:description" content="A free Mac app that shows your Claude Code, Codex and Cursor sessions in the notch.">
@@ -311,7 +312,9 @@ footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
  .mac{border-radius:20px;padding:8px}
  .ways{gap:36px}
 }
+#rest{display:none}
 @media(max-width:600px){
+ .few>.tile:nth-child(n+4){display:none}.few+#rest{display:flex;width:100%;margin-top:20px;background:#f4e3c6}
  .stage{height:290px}.notch{max-width:calc(100% - 28px)}.in{padding:18px 14px 14px}.try{padding-inline:6px;gap:2px}.try span{display:none}.try button{padding:0 10px;font-size:14px}
  .top img{width:62px;height:56px}.top b{font-size:18px}.acts kbd{display:none}.acts button,.acts span{font-size:13px}
  .code{font-size:12px}.go .btn{width:100%}.go{width:100%}
@@ -342,7 +345,7 @@ footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
    <h1>Asura keeps an eye on your AI agents</h1>
    <p class="lead">Your Claude Code, Codex and Cursor sessions, in your Mac's notch. See who is working, answer when they ask, and jump back to the right window.</p>
    <div class="go"><a class="btn" data-get href="https://github.com/smit-bugasura/asura-notch/releases/latest/download/Asura-Notch.dmg"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9M5 8l4 4 4-4M3 16h12"/></svg><b>Download for Mac</b></a><button class="btn quiet" data-copy="in"><b>Copy install prompt</b></button></div>
-   <p class="fine">Free and open source. Apple silicon, macOS 14 or later.</p>
+   <p class="fine">Free and open source. Apple silicon, macOS 14 or later.<br>Version 1.4.2, 14 MB. <a href="https://github.com/smit-bugasura/asura-notch/releases">See what's new</a></p>
   </div>
   <div class="asura" id="eyes"><span class="body"><img src="img/asura.webp" width="742" height="693" fetchpriority="high" alt="Asura, a small red character with horns and gold earrings, holding both thumbs up"><img class="p" src="img/pupil.webp" alt="" style="left:31.4%;top:38.4%"><img class="p" src="img/pupil.webp" alt="" style="left:60.2%;top:38.4%"><i style="left:26.4%"></i><i style="left:57%"></i><span class="lids"></span></span><s aria-hidden="true">z</s><s aria-hidden="true">z</s><s aria-hidden="true">z</s></div>
  </div>
@@ -398,8 +401,8 @@ footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
 </section>
 
 <section class="more band" data-sign="run"><div class="wrap">
- <div class="head"><h2>Small things you'll use every day</h2><p class="lead">Go on, close the lid, play the film, move a file. It works right here.</p></div>
- <div class="tiles">
+ <div class="head"><h2>Small things you'll use every day</h2><p class="lead">Go on, try them. They work right here.</p></div>
+ <div class="tiles few" id="tiles">
   <div class="tile" style="--g:var(--butter)" id="lid"><div class="show"><div class="lap"><div class="lidtop"><div><span><img src="img/face-1.webp" alt="" loading="lazy"><b class="sign run"></b></span><pre>&gt; Write the missing tests
 ● 14 of 20 written
 ● Running npm test</pre></div></div><img class="sit" src="img/s/item-18.webp" width="264" height="240" alt="" loading="lazy"><div class="base"></div></div></div>
@@ -429,6 +432,7 @@ footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
    <div class="show"><div class="notes"><div class="line"><svg viewBox="0 0 18 18" fill="#5fd07c" aria-hidden="true"><path d="M10.500.500 3 10h5l-1 7.500L15 8h-5.200z"/></svg><span>Charging</span><span>68%</span></div><div class="line"><svg viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2.500 12V9a6.500 6.5 0 0 1 13 0v3"/><path d="M3.500 11.500v3M14.500 11.500v3" stroke-width="4"/></svg><span>Connected</span><span>Headphones</span></div></div></div>
    <div class="text"><h3>Short and to the point</h3><p>Know before you hit a limit, run low on battery or start talking to the wrong headphones.</p></div></div>
  </div>
+ <button class="btn quiet" id="rest"><b>Show 6 more</b></button>
  <p class="lead" style="margin-top:32px;font-size:16px">Film time, the file warning, shelf, copied texts, battery and headphones start switched off. Turn on what you like in the app's settings.</p>
 </div></section>
 
@@ -453,6 +457,8 @@ footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
  <h2>Good questions</h2><div>
  <details name="q" open><summary>Is it really free?</summary><p>Yes. There is no account, no trial and no paid version. The code is open source under GPL v3.</p></details>
  <details name="q"><summary>Do I need a Mac with a notch?</summary><p>No. On other Macs it sits at the top of the screen in the same way. You do need Apple silicon (M1 or later) and macOS 14 or later.</p></details>
+ <details name="q"><summary>Does it use my tokens?</summary><p>No. It only listens to what your agent is doing and adds nothing to the chat. The one thing your agent gets from it is what you answer in the notch, the same as if you had typed it there.</p></details>
+ <details name="q"><summary>Does it slow my agent down?</summary><p>Hardly. A small helper tells the notch about each step, which takes about 0.2 seconds before and after it. If the app is closed, your agent carries on without it.</p></details>
  <details name="q"><summary>What does it change on my Mac?</summary><p>When you turn on an agent, Asura Notch adds its hooks to that agent's settings file, so the agent can tell the notch what it is doing. You can remove them on the same page.</p></details>
  <details name="q"><summary>Why does macOS warn me when I open it?</summary><p>Because the app isn't signed with a paid Apple Developer account. You allow it once per version in System Settings. The code is public, so you can also check it or build it yourself.</p></details>
  <details name="q"><summary>Will it update by itself?</summary><p>No. The app never goes online, so you get a new version by downloading it from <a href="https://github.com/smit-bugasura/asura-notch/releases">the releases page</a>.</p></details>
@@ -483,7 +489,7 @@ Do not use sudo.</pre></details>
   <li><div class="pic"><div class="ask"><b>Privacy &amp; Security</b><p>"Asura Notch" was blocked to protect your Mac.</p><span>Open Anyway</span></div></div><div><h3>Allow it once</h3><p>Open the app and click Done when macOS says it can't check it. Then scroll down in System Settings, Privacy &amp; Security, and click Open Anyway.</p></div></li>
   <li><div class="pic"><div class="sw"><div>Claude Code<i></i></div><div>Codex<i></i></div><div>Cursor<i class="no"></i></div></div></div><div><h3>Turn on your agents</h3><p>In the app's settings, open Setup and switch on the ones you use.</p></div></li>
  </ol>
- <div class="end"><a class="btn" data-get href="https://github.com/smit-bugasura/asura-notch/releases/latest/download/Asura-Notch.dmg"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9M5 8l4 4 4-4M3 16h12"/></svg><b>Download for Mac</b></a><p class="fine">Free. For M1 Macs or later, with macOS 14 or later.</p></div>
+ <div class="end"><a class="btn" data-get href="https://github.com/smit-bugasura/asura-notch/releases/latest/download/Asura-Notch.dmg"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9M5 8l4 4 4-4M3 16h12"/></svg><b>Download for Mac</b></a><p class="fine">Version 1.4.2, 14 MB. For M1 Macs or later, with macOS 14 or later.</p></div>
  <div class="agent" id="agent"><div><h3>Or let your agent do it</h3><p>Paste this into Claude Code, Codex or Cursor. It asks before it connects anything, and it never turns off your Mac's protection.</p>
    <button class="btn" data-copy="in"><b>Copy the prompt</b></button></div>
   <pre id="p-in" tabindex="0" aria-label="Install prompt">Install Asura Notch on this Mac for me. It is a free, open source app that shows my AI coding sessions in the notch: https://github.com/smit-bugasura/asura-notch
@@ -625,6 +631,9 @@ if(touch)all('[data-get]').forEach(b=>{
   }
  };
 });
+
+/* On a phone the first three tiles are open, the rest come on a tap */
+$('rest').onclick=()=>{$('tiles').classList.remove('few');const t=$('tiles').children[3];t.tabIndex=-1;t.focus({preventScroll:true})};
 
 /* Asura's moods */
 const moods=[['Writing code','item-12','Laptop open, fingers flying.'],['Reading','item-14','Nose deep in your files.'],['Searching','item-6','It has to be here somewhere.'],['Running','item-10','Hammer in hand, on it.'],['Planning','item-13','Drawing it before building it.'],['Testing','item-15','Mixing things to see what breaks.'],['Needs you','pose-9','Quick, there is a question!'],['Done','thumbs','Two thumbs up.'],['Low limit','pose-5','Nearly out, and he shows it.'],['Music','item-5','Headphones on, world off.'],['On a break','item-16','Popcorn time.'],['Resting','item-18','Nothing to do but coffee.']];
