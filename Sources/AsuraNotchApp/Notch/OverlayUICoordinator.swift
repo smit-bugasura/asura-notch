@@ -373,7 +373,11 @@ final class OverlayUICoordinator {
             return false
         }
 
-        return isPointerInsideCurrentNotificationCard
+        if isPointerInsideCurrentNotificationCard { return true }
+
+        // News can wait; a request on show must not disappear behind it.
+        let candidateSession = appModel?.state.session(id: candidate.sessionID ?? "")
+        return activeNotchCardSession?.phase.requiresAttention == true && candidateSession?.phase.requiresAttention != true
     }
 
     func reconcileNotchSurfaceAfterStateChange() {

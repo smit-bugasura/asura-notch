@@ -647,6 +647,11 @@ struct CodexSessionTrackingTests {
         #expect(!CodexRolloutReducer.isTerminalFailureMessage(
             "I'll inspect the Grafana panel next."
         ))
+        #expect(CodexRolloutReducer.isTerminalFailureMessage("You’ve hit your usage limit. Upgrade to Pro."))
+        // A reply about limits is not an error.
+        for reply in ["I'll add a rate limit to the API.", "The server returns 429 when the quota exceeded error occurs.", "You've reached your goal of 90% coverage."] {
+            #expect(!CodexRolloutReducer.isTerminalFailureMessage(reply))
+        }
     }
 
     @Test

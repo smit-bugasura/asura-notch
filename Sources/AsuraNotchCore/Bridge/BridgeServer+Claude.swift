@@ -88,12 +88,9 @@ extension BridgeServer {
                         timestamp: .now
                     )
                 )
-                emit(event)
-
-                pendingClaudeInteractions[payload.sessionID] = PendingClaudeInteraction(
-                    clientID: clientID,
-                    kind: .question(payload, prompt),
-                    event: event
+                ask(
+                    PendingClaudeInteraction(clientID: clientID, kind: .question(payload, prompt), event: event),
+                    for: payload.sessionID, in: \.pendingClaudeInteractions
                 )
             } else {
                 let suggestions = payload.permissionSuggestions ?? []
@@ -122,12 +119,9 @@ extension BridgeServer {
                         timestamp: .now
                     )
                 )
-                emit(event)
-
-                pendingClaudeInteractions[payload.sessionID] = PendingClaudeInteraction(
-                    clientID: clientID,
-                    kind: .permission(payload),
-                    event: event
+                ask(
+                    PendingClaudeInteraction(clientID: clientID, kind: .permission(payload), event: event),
+                    for: payload.sessionID, in: \.pendingClaudeInteractions
                 )
             }
 
@@ -337,18 +331,20 @@ extension BridgeServer {
     /// settles the request that asked for it. A request answered elsewhere in another way
     /// goes when Claude ends its hook.
     private func clearClaudeInteraction(settledBy payload: ClaudeHookPayload) {
-        let asked: ClaudeHookPayload
-        switch pendingClaudeInteractions[payload.sessionID]?.kind {
-        case let .permission(request): asked = request
-        case let .question(request, _): asked = request
-        case nil: return
+        let settled = pendingClaudeInteractions[payload.sessionID]?.first { interaction in
+            let asked = switch interaction.kind {
+            case let .permission(request), let .question(request, _): request
+            }
+            if let askedID = claudeToolUseID(for: asked), let finishedID = payload.toolUseID {
+                return askedID == finishedID
+            }
+            return asked.permissionCorrelationKey == payload.permissionCorrelationKey
         }
-        if let askedID = claudeToolUseID(for: asked), let finishedID = payload.toolUseID {
-            guard askedID == finishedID else { return }
-        } else {
-            guard asked.permissionCorrelationKey == payload.permissionCorrelationKey else { return }
+        guard let settled else { return }
+
+        if settle(settled.clientID, for: payload.sessionID, in: \.pendingClaudeInteractions) {
+            emitResolved(payload.sessionID, summary: "Approval was handled outside Asura Notch.")
         }
-        clearStaleClaudeInteractionIfNeeded(for: payload.sessionID)
     }
 
     private func clearStaleClaudeInteractionIfNeeded(for sessionID: String) {
@@ -469,9 +465,10 @@ extension BridgeServer {
         sessionID: String,
         resolution: PermissionResolution
     ) {
-        guard let pendingInteraction = pendingClaudeInteractions.removeValue(forKey: sessionID) else {
+        guard let pendingInteraction = pendingClaudeInteractions[sessionID]?.first else {
             return
         }
+        settle(pendingInteraction.clientID, for: sessionID, in: \.pendingClaudeInteractions)
 
         let directive: ClaudeHookDirective
         let summary: String
@@ -528,13 +525,11 @@ extension BridgeServer {
         sessionID: String,
         response: QuestionPromptResponse
     ) {
-        guard let pendingInteraction = pendingClaudeInteractions.removeValue(forKey: sessionID) else {
+        guard let pendingInteraction = pendingClaudeInteractions[sessionID]?.first,
+              case let .question(payload, prompt) = pendingInteraction.kind else {
             return
         }
-
-        guard case let .question(payload, prompt) = pendingInteraction.kind else {
-            return
-        }
+        settle(pendingInteraction.clientID, for: sessionID, in: \.pendingClaudeInteractions)
 
         let updatedInput = mergedClaudeQuestionInput(
             payload: payload,

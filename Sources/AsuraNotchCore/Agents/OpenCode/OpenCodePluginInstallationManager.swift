@@ -112,11 +112,11 @@ public final class OpenCodePluginInstallationManager: @unchecked Sendable {
     public func install(pluginSourceData: Data) throws -> OpenCodePluginInstallationStatus {
         try fileManager.createDirectory(at: pluginsDirectory, withIntermediateDirectories: true)
 
+        // Register in config.json first: when it cannot be read, nothing is changed.
+        try registerPluginInConfig()
+
         // Write the JS plugin file
         try pluginSourceData.write(to: pluginFileURL, options: .atomic)
-
-        // Register in config.json
-        try registerPluginInConfig()
 
         // Write manifest
         let manifest = OpenCodePluginInstallerManifest(pluginPath: pluginFileURL.path)
@@ -127,13 +127,13 @@ public final class OpenCodePluginInstallationManager: @unchecked Sendable {
 
     @discardableResult
     public func uninstall() throws -> OpenCodePluginInstallationStatus {
+        // Remove from config.json
+        try unregisterPluginFromConfig()
+
         // Remove plugin file
         if fileManager.fileExists(atPath: pluginFileURL.path) {
             try fileManager.removeItem(at: pluginFileURL)
         }
-
-        // Remove from config.json
-        try unregisterPluginFromConfig()
 
         // Remove manifest
         if fileManager.fileExists(atPath: manifestURL.path) {
@@ -149,33 +149,39 @@ public final class OpenCodePluginInstallationManager: @unchecked Sendable {
         "file://\(pluginFileURL.path)"
     }
 
+    /// OpenCode allows comments and trailing commas in this file. A file that cannot be
+    /// read throws, so that it is never replaced by one without the user's settings.
+    private func readConfig() throws -> [String: Any] {
+        guard fileManager.fileExists(atPath: configURL.path) else { return [:] }
+        let data = try Data(contentsOf: configURL)
+        guard !data.isEmpty else { return [:] }
+        guard let config = try JSONSerialization.jsonObject(with: data, options: .json5Allowed) as? [String: Any] else {
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: configURL.path])
+        }
+        return config
+    }
+
+    /// Entries can also be a plugin with options, which are never ours.
+    private func isOurs(_ plugin: Any) -> Bool {
+        (plugin as? String)?.hasSuffix("/\(Self.pluginFileName)") == true
+    }
+
     private func isPluginRegistered() -> Bool {
-        guard let data = try? Data(contentsOf: configURL),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let plugins = json["plugin"] as? [String] else {
+        guard let json = try? readConfig(),
+              let plugins = json["plugin"] as? [Any] else {
             return false
         }
 
-        let ref = pluginFileReference()
-        return plugins.contains { $0 == ref || $0.hasSuffix("/\(Self.pluginFileName)") }
+        return plugins.contains(where: isOurs)
     }
 
     private func registerPluginInConfig() throws {
-        let ref = pluginFileReference()
-
-        var json: [String: Any]
-        if let data = try? Data(contentsOf: configURL),
-           let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            json = existing
-        } else {
-            json = [:]
-        }
-
-        var plugins = (json["plugin"] as? [String]) ?? []
+        var json = try readConfig()
+        var plugins = (json["plugin"] as? [Any]) ?? []
 
         // Remove any existing Asura Notch plugin references
-        plugins.removeAll { $0 == ref || $0.hasSuffix("/\(Self.pluginFileName)") }
-        plugins.append(ref)
+        plugins.removeAll(where: isOurs)
+        plugins.append(pluginFileReference())
 
         json["plugin"] = plugins
 
@@ -187,15 +193,13 @@ public final class OpenCodePluginInstallationManager: @unchecked Sendable {
     }
 
     private func unregisterPluginFromConfig() throws {
-        guard let data = try? Data(contentsOf: configURL),
-              var json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              var plugins = json["plugin"] as? [String] else {
+        var json = try readConfig()
+        guard var plugins = json["plugin"] as? [Any] else {
             return
         }
 
-        let ref = pluginFileReference()
         let before = plugins.count
-        plugins.removeAll { $0 == ref || $0.hasSuffix("/\(Self.pluginFileName)") }
+        plugins.removeAll(where: isOurs)
 
         guard plugins.count != before else {
             return

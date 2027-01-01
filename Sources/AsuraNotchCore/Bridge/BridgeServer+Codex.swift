@@ -63,11 +63,9 @@ extension BridgeServer {
                 )
             )
 
-            emit(approvalEvent)
-
-            pendingApprovals[payload.sessionID] = PendingApproval(
-                clientID: clientID,
-                hookEventName: .preToolUse
+            ask(
+                PendingApproval(clientID: clientID, hookEventName: .preToolUse, event: approvalEvent),
+                for: payload.sessionID, in: \.pendingApprovals
             )
 
         case .permissionRequest:
@@ -75,27 +73,25 @@ extension BridgeServer {
             synchronizeJumpTarget(payload.defaultJumpTarget, for: payload.sessionID)
             synchronizeCodexMetadata(for: payload)
 
-            emit(
-                .permissionRequested(
-                    PermissionRequested(
-                        sessionID: payload.sessionID,
-                        request: PermissionRequest(
-                            title: payload.permissionRequestTitle,
-                            summary: payload.permissionRequestSummary,
-                            affectedPath: payload.permissionRequestAffectedPath,
-                            primaryActionTitle: "Allow",
-                            secondaryActionTitle: "Deny",
-                            toolName: payload.toolName,
-                            toolUseID: payload.toolUseID
-                        ),
-                        timestamp: .now
-                    )
+            let approvalEvent = AgentEvent.permissionRequested(
+                PermissionRequested(
+                    sessionID: payload.sessionID,
+                    request: PermissionRequest(
+                        title: payload.permissionRequestTitle,
+                        summary: payload.permissionRequestSummary,
+                        affectedPath: payload.permissionRequestAffectedPath,
+                        primaryActionTitle: "Allow",
+                        secondaryActionTitle: "Deny",
+                        toolName: payload.toolName,
+                        toolUseID: payload.toolUseID
+                    ),
+                    timestamp: .now
                 )
             )
 
-            pendingApprovals[payload.sessionID] = PendingApproval(
-                clientID: clientID,
-                hookEventName: .permissionRequest
+            ask(
+                PendingApproval(clientID: clientID, hookEventName: .permissionRequest, event: approvalEvent),
+                for: payload.sessionID, in: \.pendingApprovals
             )
 
         case .postToolUse:
@@ -110,6 +106,10 @@ extension BridgeServer {
             send(.response(.acknowledged), to: clientID)
 
         case .stop:
+            // The turn is over. A hook that still waits would hold up the next turn's requests.
+            for approval in pendingApprovals.removeValue(forKey: payload.sessionID) ?? [] {
+                send(.response(.acknowledged), to: approval.clientID)
+            }
             ensureSessionExists(for: payload)
             synchronizeJumpTarget(payload.defaultJumpTarget, for: payload.sessionID)
             synchronizeCodexMetadata(for: payload)
@@ -212,9 +212,10 @@ extension BridgeServer {
     }
 
     func resolvePendingApproval(sessionID: String, resolution: PermissionResolution) {
-        guard let pendingApproval = pendingApprovals.removeValue(forKey: sessionID) else {
+        guard let pendingApproval = pendingApprovals[sessionID]?.first else {
             return
         }
+        settle(pendingApproval.clientID, for: sessionID, in: \.pendingApprovals)
 
         let response: BridgeResponse
         switch (pendingApproval.hookEventName, resolution) {

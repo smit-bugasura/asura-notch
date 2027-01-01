@@ -532,19 +532,23 @@ public enum CodexRolloutReducer {
             return false
         }
 
-        if trimmed.contains("你已达到使用上限") || trimmed.contains("使用上限") {
-            return true
-        }
-
-        let normalized = trimmed.lowercased()
-        let englishPatterns = [
-            "usage limit",
-            "rate limit",
+        // Only how the error itself starts: a normal reply may also be about limits.
+        let normalized = trimmed.lowercased().replacingOccurrences(of: "’", with: "'")
+        let errorStarts = [
+            "你已达到使用上限",
+            "you've hit your usage limit",
+            "you have hit your usage limit",
+            "you've reached your usage limit",
+            "you have reached your usage limit",
+            "you've reached your rate limit",
+            "you have reached your rate limit",
+            "usage limit reached",
+            "usage limit exceeded",
+            "rate limit reached",
+            "rate limit exceeded",
             "quota exceeded",
-            "you've reached your",
-            "you have reached your",
         ]
-        return englishPatterns.contains { normalized.contains($0) }
+        return errorStarts.contains { normalized.hasPrefix($0) }
     }
 
     private static func displayName(for toolName: String) -> String {

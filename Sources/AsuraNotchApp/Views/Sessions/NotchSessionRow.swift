@@ -70,6 +70,8 @@ struct NotchSessionRow: View {
             .padding(.leading, detailInset)
             .padding(.trailing, sideInset)
         }
+        // What was typed about one plan must not go out with the next request.
+        .onChange(of: session.permissionRequest?.id) { replyText = "" }
         .onChange(of: model.shortcuts.lastPress) { _, press in
             guard session.phase == .waitingForApproval, let press, press.requestID == session.permissionRequest?.id else { return }
             switch press.key {

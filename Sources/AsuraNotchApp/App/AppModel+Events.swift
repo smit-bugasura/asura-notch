@@ -112,15 +112,16 @@ extension AppModel {
             return
         }
 
-        notificationPresentationTask?.cancel()
-        notificationPresentationTask = Task { @MainActor [weak self] in
+        notificationPresentationTasks[sessionID]?.cancel()
+        notificationPresentationTasks[sessionID] = Task { @MainActor [weak self] in
             guard let self else {
                 return
             }
 
             let shouldSuppress = await self.isNotificationSessionAlreadyFrontmost(session)
-            guard !Task.isCancelled,
-                  !shouldSuppress,
+            guard !Task.isCancelled else { return }
+            self.notificationPresentationTasks[sessionID] = nil
+            guard !shouldSuppress,
                   self.notificationSurfaceIsEligibleForPresentation(surface, ingress: ingress) else {
                 return
             }

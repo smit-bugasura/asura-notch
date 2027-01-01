@@ -20,9 +20,10 @@ public final class BridgeServer: @unchecked Sendable {
         }
     }
 
-    struct PendingApproval {
+    struct PendingApproval: PendingRequest {
         let clientID: UUID
         let hookEventName: CodexHookEventName
+        let event: AgentEvent
     }
 
     struct PendingClaudeToolContext {
@@ -41,7 +42,7 @@ public final class BridgeServer: @unchecked Sendable {
         var pendingData = Data()
     }
 
-    struct PendingClaudeInteraction {
+    struct PendingClaudeInteraction: PendingRequest {
         enum Kind {
             case permission(ClaudeHookPayload)
             case question(ClaudeHookPayload, QuestionPrompt)
@@ -78,9 +79,10 @@ public final class BridgeServer: @unchecked Sendable {
 
     private var listeners: [Listener] = []
     private var clients: [UUID: ClientConnection] = [:]
-    var pendingApprovals: [String: PendingApproval] = [:]
+    /// By session, in the order they came in. The app shows the first.
+    var pendingApprovals: [String: [PendingApproval]] = [:]
     var pendingClaudeToolContexts: [String: PendingClaudeToolContext] = [:]
-    var pendingClaudeInteractions: [String: PendingClaudeInteraction] = [:]
+    var pendingClaudeInteractions: [String: [PendingClaudeInteraction]] = [:]
     var pendingOpenCodeInteractions: [String: PendingOpenCodeInteraction] = [:]
     /// Caches Agent tool description from preToolUse for use by the next subagentStart.
     var pendingAgentDescriptions: [String: String] = [:]
@@ -193,7 +195,7 @@ public final class BridgeServer: @unchecked Sendable {
     /// Without this a hook waits for the app to come back.
     public func releasePendingClaudeInteractions() {
         queue.sync {
-            for interaction in pendingClaudeInteractions.values {
+            for interaction in pendingClaudeInteractions.values.joined() {
                 send(.response(.acknowledged), to: interaction.clientID)
             }
             pendingClaudeInteractions.removeAll()
@@ -328,7 +330,8 @@ public final class BridgeServer: @unchecked Sendable {
             send(.response(.acknowledged), to: clientID)
 
             // A waiting hook can reach a restarted app before this observer does.
-            for (sessionID, interaction) in pendingClaudeInteractions {
+            for (sessionID, waiting) in pendingClaudeInteractions {
+                guard let interaction = waiting.first else { continue }
                 let payload = switch interaction.kind {
                 case let .permission(payload), let .question(payload, _): payload
                 }
@@ -368,7 +371,7 @@ public final class BridgeServer: @unchecked Sendable {
                 return
             }
 
-            guard let pendingApproval = pendingApprovals[sessionID] else {
+            guard let pendingApproval = pendingApprovals[sessionID]?.first else {
                 emitResolved(sessionID, summary: "Permission request is no longer active.")
                 send(.response(.acknowledged), to: clientID)
                 return
@@ -583,11 +586,9 @@ public final class BridgeServer: @unchecked Sendable {
             return
         }
 
-        let hookSessionIDs = pendingApprovals.filter { $0.value.clientID == clientID }.map(\.key)
-            + pendingClaudeInteractions.filter { $0.value.clientID == clientID }.map(\.key)
+        let hookSessionIDs = pendingApprovals.keys.filter { settle(clientID, for: $0, in: \.pendingApprovals) }
+            + pendingClaudeInteractions.keys.filter { settle(clientID, for: $0, in: \.pendingClaudeInteractions) }
         let pluginSessionIDs = pendingOpenCodeInteractions.filter { $0.value.clientID == clientID }.map(\.key)
-        pendingApprovals = pendingApprovals.filter { $0.value.clientID != clientID }
-        pendingClaudeInteractions = pendingClaudeInteractions.filter { $0.value.clientID != clientID }
         pendingOpenCodeInteractions = pendingOpenCodeInteractions.filter { $0.value.clientID != clientID }
 
         for sessionID in hookSessionIDs {

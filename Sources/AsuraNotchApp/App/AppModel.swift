@@ -244,7 +244,8 @@ final class AppModel {
     var jumpTask: Task<Void, Never>?
 
     @ObservationIgnored
-    var notificationPresentationTask: Task<Void, Never>?
+    /// By session, so news from one never drops the card of another.
+    var notificationPresentationTasks: [String: Task<Void, Never>] = [:]
 
     init(
         terminalJumpAction: @escaping @Sendable (JumpTarget) throws -> String = { target in
