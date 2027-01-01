@@ -187,17 +187,13 @@ a,button,summary{transition:background-color .18s,color .18s,transform .18s,opac
 .line{display:flex;align-items:center;gap:10px;height:48px;padding:0 18px;white-space:nowrap}.line span:last-child{margin-left:auto;color:#a0a0a0;font-weight:500}
 .show{flex:1;position:relative;display:grid;place-items:center;padding:24px 22px}
 /* lid */
-.lap{position:relative;width:min(330px,86%);perspective:1100px}
-.lidtop{height:196px;background:#0c0a09;border-radius:16px 16px 0 0;padding:9px 9px 0;transform-origin:50% 100%;transition:transform .8s cubic-bezier(.5,0,.2,1),visibility 0s}
-.lidtop div{height:100%;border-radius:8px 8px 0 0;background:linear-gradient(#ffd9a0,#ff9c63);position:relative;overflow:hidden}
-.lidtop div>span{position:absolute;top:0;left:50%;translate:-50% 0;width:128px;height:27px;background:#000;border-radius:0 0 11px 11px;display:flex;align-items:center;justify-content:space-between;padding:0 8px}
-.lidtop img{width:22px}.lidtop .sign{zoom:.75}
-.lidtop pre{position:absolute;inset:58px 26px auto;margin:0;height:96px;background:#1b1715;border-radius:8px;color:#e8ddd2;font:10px/1.8 ui-monospace,Menlo,monospace;padding:10px 12px;overflow:hidden}
-.base{height:15px;margin:0 -28px;border-radius:3px 3px 14px 14px;background:linear-gradient(#e9e2da,#b9aea3);position:relative}
-.base::before{content:"";position:absolute;inset:auto 0 100%;height:8px;border-radius:8px 8px 0 0;background:#3b332d;opacity:0;transition:opacity .15s}
-.off .lidtop{transform:rotateX(-88deg);visibility:hidden;transition-delay:0s,.75s}.off .base::before{opacity:1;transition-delay:.7s}
-.sit{position:absolute;left:50%;bottom:20px;width:168px;margin-left:-84px;transform-origin:50% 100%;transform:translateY(14px) scale(.4);opacity:0;transition:transform .25s,opacity .15s}
-.off .sit{transform:none;opacity:1;transition:transform .5s .8s var(--spring),opacity .15s .8s}
+.lap{position:relative;width:min(372px,92%);margin-top:-6px}
+/* 22 pictures of a MacBook whose lid comes down, one under the other; .hinge steps through them */
+.hinge{width:118.11%;margin-inline:-9.055%;aspect-ratio:760/451;overflow:hidden}.hinge img{display:block;width:100%;height:auto;transition:transform .84s steps(21)}
+.off .hinge img{transform:translateY(-95.4545%)}
+.lap>.sign{position:absolute;left:59.2%;top:4.3%;width:3.7%;height:auto;aspect-ratio:1;border-width:2px;transition:opacity .1s .84s}.off .lap>.sign{opacity:0;transition-delay:0s}
+.sit{position:absolute;left:50%;bottom:16.5%;width:46%;margin-left:-23%;transform-origin:50% 100%;transform:translateY(14px) scale(.4);opacity:0;transition:transform .25s,opacity .12s}
+.off .sit{transform:none;opacity:1;transition:transform .5s .84s var(--spring),opacity .12s .84s}
 .lidbar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;margin-top:8px}
 .lidbar button{min-height:46px;padding:0 20px;border-radius:23px;background:var(--ink);color:#fff;font-weight:600;font-size:15px}
 .lidbar output{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}.lidbar .sign{border-color:#2d63d040;border-top-color:#2d63d0}
@@ -333,7 +329,7 @@ footer nav{display:flex;gap:20px}footer nav a{padding-block:4px}
 /* The features page */
 .all{background:linear-gradient(#fff5da,#ffe19a);padding:clamp(104px,11vw,150px) 0 clamp(40px,5vw,64px)}.all .lead{margin-top:18px}
 .all .menu{z-index:5;display:flex}.menu [aria-current]{font-weight:600}.group{background:var(--paper);padding-block:clamp(48px,6vw,84px) 0}.group:has(+.last){padding-bottom:clamp(64px,8vw,110px)}
-.group h2{font-size:clamp(28px,3.4vw,44px);margin-bottom:clamp(22px,3vw,36px)}.group .off{margin-top:32px;font-size:16px}
+.group h2{font-size:clamp(28px,3.4vw,44px);margin-bottom:clamp(22px,3vw,36px)}.group p.off{margin-top:32px;font-size:16px}
 .last{background:var(--mango);padding-block:clamp(64px,8vw,110px)}.last .lead{margin-top:14px}.last .go{margin-top:26px}
 .rest{display:flex;align-items:center;gap:16px 28px;flex-wrap:wrap;margin-top:28px}.rest p{flex:1 1 420px}.rest .btn{background:#f4e3c6}@media(hover:hover){.rest .btn.quiet:not(:active):hover{background:#ffe39b}}
 @media(max-width:600px){.rest .btn{width:100%}.rest p{flex-basis:100%}.all{padding-top:92px}.all .menu{padding-inline:14px}.all .menu nav a:nth-child(2){display:none}}
