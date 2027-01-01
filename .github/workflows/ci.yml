@@ -15,6 +15,8 @@ on:
 jobs:
   test:
     runs-on: macos-26
+    # A healthy run takes about 4 minutes; a hanging one would block for 6 hours.
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
