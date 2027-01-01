@@ -20,6 +20,15 @@ Data flow: `agent hook → AsuraNotchHooks (stdin) → Unix socket → BridgeSer
 
 Requires macOS 14+, Swift 6.2.
 
+### Folders
+
+Files are grouped by topic, and tests mirror the sources. Big types are split into `Type+Topic.swift` extensions; put new code in the matching one.
+
+- **App**: `App` (state), `Sessions`, `Terminal` (jump and probes), `Setup` (hook installs), `Notch` (panel and shapes), `Features`, `Views/{Notch,Sessions,Extras,Settings}`
+- **Core**: `Agents/<Agent>` and `Agents/Shared`, `Bridge`, `Hooks` (shared installer code), `Sessions`, `Terminal`, `System`
+
+Hooks run on every agent action, so keep them fast: start helper programs with `SubprocessRunner`, never Foundation's `Process` (about 67 ms per call).
+
 ## Build & run
 
 ```bash
@@ -74,10 +83,10 @@ The project is past MVP and welcomes new ideas and creative directions, but the 
 
 ## Key files
 
-- `Sources/AsuraNotchApp/AppModel.swift` — central state, session management, bridge lifecycle
-- `Sources/AsuraNotchCore/SessionState.swift` — pure reducer
-- `Sources/AsuraNotchCore/AgentEvent.swift` — event enum driving all transitions
-- `Sources/AsuraNotchCore/BridgeTransport.swift` + `BridgeServer.swift` — socket protocol & dispatch
-- `Sources/AsuraNotchCore/{Claude,Codex,Gemini,Kimi,Cursor}Hooks.swift` etc. — per-agent hook payload models
+- `Sources/AsuraNotchApp/App/AppModel.swift` — central state, session management, bridge lifecycle
+- `Sources/AsuraNotchCore/Sessions/SessionState.swift` — pure reducer
+- `Sources/AsuraNotchCore/Sessions/AgentEvent.swift` — event enum driving all transitions
+- `Sources/AsuraNotchCore/Bridge/BridgeTransport.swift` + `BridgeServer.swift` — socket protocol & dispatch; each agent's handlers are in `BridgeServer+<Agent>.swift`
+- `Sources/AsuraNotchCore/Agents/<Agent>/` — everything for one agent: hook payloads, installer, transcripts, usage
 - `Sources/AsuraNotchHooks/AsuraNotchHooksCLI.swift` — hook CLI entry
 - `docs/architecture.md`, `docs/hooks.md` — design and hook reference
