@@ -83,6 +83,11 @@ public enum T3CodeHelpers {
         /// The thread that started the helper.
         public let threadID: String
         public let helperName: String
+
+        public init(threadID: String, helperName: String) {
+            self.threadID = threadID
+            self.helperName = helperName
+        }
     }
 
     public struct ReadError: LocalizedError {

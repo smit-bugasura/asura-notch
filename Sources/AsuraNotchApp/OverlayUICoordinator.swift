@@ -371,6 +371,14 @@ final class OverlayUICoordinator {
             return
         }
 
+        // During a film only a request may show, and not as a whole card.
+        if let film = appModel?.extras.film, film.isOn {
+            if let session = appModel?.sessions.first(where: { $0.id == surface.sessionID }), session.phase.requiresAttention {
+                film.call(for: session.id)
+            }
+            return
+        }
+
         appModel?.measuredNotificationContentHeight = 0
         NotificationSoundService.playNotification(isMuted: isSoundMuted)
         notchOpen(reason: .notification, surface: surface)

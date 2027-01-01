@@ -82,7 +82,9 @@ struct AlertsAndTasksTests {
 
     @Test func newFeaturesStartOnButStayOffOnceSwitchedOff() throws {
         let old = try JSONDecoder().decode(AsuraPreferences.self, from: Data(#"{"features":["focus"]}"#.utf8))
-        #expect(old.features == [.focus, .icons, .diff, .plans, .shortcuts, .restart, .usageAlerts])
+        #expect(old.features == [
+            .focus, .icons, .diff, .plans, .shortcuts, .restart, .usageAlerts, .crew, .trail, .branch, .memory, .fuse, .treasure,
+        ])
         var changed = old
         changed.features.remove(.shortcuts)
         let saved = try JSONDecoder().decode(AsuraPreferences.self, from: JSONEncoder().encode(changed))

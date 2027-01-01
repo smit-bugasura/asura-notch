@@ -224,10 +224,14 @@ final class OverlayPanelController {
         }
     }
 
+    /// The display the notch is on.
+    var screen: NSScreen? { panel?.screen }
+
     private func handleMouseMoved(_ screenLocation: NSPoint) {
         guard let model else { return }
 
-        let inClosedSurfaceArea = isPointInClosedSurfaceArea(screenLocation)
+        // During a film only a click opens the notch.
+        let inClosedSurfaceArea = !model.extras.film.isOn && isPointInClosedSurfaceArea(screenLocation)
 
         if model.notchStatus == .closed && inClosedSurfaceArea {
             scheduleHoverOpen()
@@ -260,7 +264,11 @@ final class OverlayPanelController {
 
         if model.notchStatus == .closed && inClosedSurfaceArea {
             cancelHoverOpenImmediately()
-            model.notchOpen(reason: .click)
+            if let caller = model.extras.film.caller {
+                model.notchOpen(reason: .notification, surface: .sessionList(actionableSessionID: caller.id))
+            } else {
+                model.notchOpen(reason: .click)
+            }
         } else if model.notchStatus == .opened {
             if !isPointInExpandedArea(screenLocation) {
                 // Keep the island open while a permission/question is pending
@@ -351,6 +359,15 @@ final class OverlayPanelController {
 
     func isPointInClosedSurfaceArea(_ screenPoint: NSPoint) -> Bool {
         guard let model else { return false }
+
+        if model.extras.film.isOn {
+            // Nothing else is there to be clicked.
+            guard model.extras.film.caller != nil, !model.extras.film.saysGoodbye, let screen else { return false }
+            let size = FilmTime.callSize, top = max(screen.safeAreaInsets.top, 0) + size.height
+            return Self.rectContainsIncludingEdges(
+                NSRect(x: screen.frame.midX - 65, y: screen.frame.maxY - top, width: size.width - 65, height: top), point: screenPoint
+            )
+        }
 
         if let closedSurfaceRect = closedSurfaceRect(for: model) {
             return Self.rectContainsIncludingEdges(closedSurfaceRect, point: screenPoint)
@@ -505,6 +522,11 @@ final class OverlayPanelController {
 
     private func openedContentHeight(for model: AppModel, width: CGFloat) -> CGFloat {
         let now = Date.now
+        if model.extras.logs.showsTreasure, !(model.notchOpenReason == .notification && model.notchSurface.sessionID != nil) {
+            return TreasureView.height + Self.openedContentVerticalInsets
+                + (model.asura.showsStage ? NotchPanelView.asuraStageHeight - NotchPanelView.sessionHeaderHeight : 0)
+                + (model.hasAnyInstalledAgent ? 0 : 39)
+        }
         let sections = model.notchSessionSections
         let allSessions = sections.flatMap(\.sessions)
         let visibleSessions = allSessions.prefix(Self.maxVisibleSessionRows)
@@ -545,7 +567,8 @@ final class OverlayPanelController {
         let listHeight = rowHeights.reduce(CGFloat.zero, +) + replyHeight + titles + peek
         // Cap to match AutoHeightScrollView's maxHeight in NotchPanelView.
         // The extras take their room from the list's cap, so a full panel still fits the screen.
-        let extrasHeight = NotchExtrasView.height(for: model.asura.features) + FileShelfRow.height(for: model) + ClipboardRow.height(for: model)
+        let extrasHeight = NotchExtrasView.height(for: model.asura.features) + FileShelfRow.height(for: model)
+            + ClipboardRow.height(for: model) + FuseView.height(for: model)
         let cappedListHeight = min(listHeight, Self.maxSessionListHeight - extrasHeight)
         // The Asura stage takes the place of the plain text header.
         let stageHeight = model.asura.showsStage

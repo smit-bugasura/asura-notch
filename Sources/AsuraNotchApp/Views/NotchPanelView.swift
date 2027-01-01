@@ -300,13 +300,15 @@ struct NotchPanelView: View {
     }
 
     private var visibleAlert: UsageAlert? {
-        model.notchStatus == .closed ? model.extras.alerts.first : nil
+        model.notchStatus == .closed && !model.extras.film.isOn ? model.extras.alerts.first : nil
     }
 
     /// Limit alerts say more, so they go first.
     private var visibleNotice: QuickNotice? {
-        model.notchStatus == .closed && visibleAlert == nil ? model.extras.quickNotice : nil
+        model.notchStatus == .closed && !model.extras.film.isOn && visibleAlert == nil ? model.extras.quickNotice : nil
     }
+
+    private var isHiddenForFilm: Bool { model.extras.film.isOn && !usesOpenedVisualState }
 
     private var asuraMood: AsuraMood {
         let mood = AsuraMood(sessions: model.surfacedSessions, at: max(asuraClock, .now))
@@ -386,6 +388,7 @@ struct NotchPanelView: View {
                     openedHeight: openedHeight,
                     closedPill: resolvedClosedPill
                 )
+                .opacity(isHiddenForFilm ? 0 : 1)
 
                 // The cut-out is always there, so it grows and shrinks with the surface
                 // and nothing ever shows outside of it.
@@ -414,9 +417,13 @@ struct NotchPanelView: View {
                 // The face and the sign make room at once, and return when the notch has nearly closed.
                 v6ClosedSurface(resolvedClosedPill)
                     .animation(usesOpenedVisualState ? .easeOut(duration: 0.1) : .easeOut(duration: 0.18).delay(0.14)) {
-                        $0.opacity(usesOpenedVisualState ? 0 : 1)
+                        $0.opacity(usesOpenedVisualState || isHiddenForFilm ? 0 : 1)
                     }
                     .allowsHitTesting(!usesOpenedVisualState)
+
+                if model.extras.film.isOn {
+                    FilmTimeView(model: model, cameraHeight: targetOverlayScreen?.safeAreaInsets.top ?? 0)
+                }
 
                 if let notice = visibleNotice {
                     QuickNoticePill(
@@ -436,6 +443,7 @@ struct NotchPanelView: View {
         .animation(notchTransitionAnimation, value: model.notchStatus)
         .animation(openAnimation, value: visibleAlert?.id)
         .animation(openAnimation, value: visibleNotice?.id)
+        .animation(.easeOut(duration: 0.25), value: model.extras.film.isOn)
         .contentShape(Rectangle())
         .onHover { hovering in
             withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
@@ -452,7 +460,8 @@ struct NotchPanelView: View {
             model.extras.shelf.add(urls)
             return true
         } isTargeted: { isDropTargeted = $0 }
-        .onChange(of: FileShelfRow.height(for: model) + ClipboardRow.height(for: model)) { model.refreshOverlayPlacement() }
+        .onChange(of: FileShelfRow.height(for: model) + ClipboardRow.height(for: model) + FuseView.height(for: model)) { model.refreshOverlayPlacement() }
+        .onChange(of: model.extras.logs.showsTreasure) { model.refreshOverlayPlacement() }
     }
 
     private func syncOpenedSurfaceMount(with status: NotchStatus, immediate: Bool = false) {
@@ -700,7 +709,9 @@ struct NotchPanelView: View {
                     .padding(.top, 8)
             }
 
-            if model.shouldShowSessionBootstrapPlaceholder {
+            if model.extras.logs.showsTreasure, !isNotificationMode {
+                treasure
+            } else if model.shouldShowSessionBootstrapPlaceholder {
                 sessionBootstrapPlaceholder
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
@@ -768,6 +779,25 @@ struct NotchPanelView: View {
         .buttonStyle(.plain)
     }
 
+    private var treasure: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            VStack(spacing: 0) {
+                stage(mood: .done, headline: lang.t("treasure.title"), project: nil) {
+                    Text(lang.t("treasure.note"))
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                } trailing: {
+                    TreasureStats(model: model, now: context.date)
+                }
+                hairline
+                TreasureView(model: model, now: context.date).padding(.horizontal, sessionListSideInset)
+            }
+            .padding(.top, 2)
+        }
+        .transition(.opacity)
+    }
+
     private var sessionBootstrapPlaceholder: some View {
         VStack(spacing: 12) {
             Spacer()
@@ -828,7 +858,14 @@ struct NotchPanelView: View {
                     ClipboardRow(model: model, sideInset: sessionListSideInset)
                         .modifier(Arrival(order: 3, hasArrived: hasArrived))
                     if !model.notchListSessions.isEmpty {
-                        hairline.modifier(Arrival(order: 3, hasArrived: hasArrived))
+                        Group {
+                            if let fuse = model.extras.fuse(at: referenceDate) {
+                                FuseView(fuse: fuse, now: referenceDate, lang: lang).padding(.horizontal, sessionListSideInset)
+                            } else {
+                                hairline
+                            }
+                        }
+                        .modifier(Arrival(order: 3, hasArrived: hasArrived))
                     }
 
                     // Rows dissolve at the edge of the notch, most of all when there are more below.
@@ -1491,7 +1528,9 @@ private struct NotchSessionRow: View {
         } else if isShortenedSoon {
             lang.t("memory.soon")
         } else if !helpers.isEmpty {
-            lang.t("crew.working", helpers.count { !$0.isDone }, helpers.count)
+            helpers.contains(where: \.isDone)
+                ? lang.t("crew.working", helpers.count { !$0.isDone }, helpers.count)
+                : lang.t(helpers.count == 1 ? "crew.one" : "crew.all", helpers.count)
         } else if isReplyExpanded {
             nil
         } else {

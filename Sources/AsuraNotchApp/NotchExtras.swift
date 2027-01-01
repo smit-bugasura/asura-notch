@@ -12,6 +12,8 @@ enum NotchFeature: String, CaseIterable, Codable {
 
     /// Shown as their own group in Settings.
     static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .restart]
+    static let sessionFeatures: [NotchFeature] = [.crew, .trail, .branch, .memory, .icons, .outfits, .sameFile, .tasks]
+    static let limitFeatures: [NotchFeature] = [.fuse, .treasure, .usageAlerts, .usage]
 
     /// A Mac without a battery has nothing to tell about it.
     @MainActor
@@ -151,6 +153,7 @@ final class NotchExtras {
     let shelf = FileShelf()
     let clipboard = ClipboardHistory()
     let logs = SessionLogs()
+    let film = FilmTime()
     private(set) var sameFileEdits = SameFileEdits()
     var quickNotice: QuickNotice?
     @ObservationIgnored private var batteryWatch: BatteryWatch?
@@ -174,6 +177,7 @@ final class NotchExtras {
     func start(with model: AppModel) {
         self.model = model
         logs.model = model
+        film.model = model
         if let data = UserDefaults.standard.data(forKey: DailyRecap.defaultsKey) {
             do {
                 recap = try JSONDecoder().decode(DailyRecap.self, from: data)
@@ -194,6 +198,7 @@ final class NotchExtras {
     /// `added` holds what the user just switched on; only that may ask macOS for permission.
     func featuresChanged(added: Set<NotchFeature>) {
         logs.featuresChanged()
+        film.featuresChanged()
         if features.contains(.todo) || features.contains(.meeting) {
             if storeObserver == nil {
                 storeObserver = NotificationCenter.default.addObserver(
@@ -304,6 +309,7 @@ final class NotchExtras {
         refreshMeeting()
         if nowPlaying == nil { readCurrentTrack() }
         watchTasks()
+        logs.showsTreasure = false
         logs.watch()
         logs.readCosts()
     }
@@ -411,7 +417,7 @@ final class NotchExtras {
     func checkLimits(now: Date = .now) {
         guard features.contains(.usageAlerts), let model else { return }
         var log = alertLog
-        let new = log.check(model.usageLimits, levels: model.asura.alertLevels, now: now)
+        let new = log.check(model.usageLimits, levels: model.asura.alertLevels, warnsEarly: features.contains(.fuse), now: now)
         guard log != alertLog else { return }
         alertLog = log
         do {
@@ -422,10 +428,16 @@ final class NotchExtras {
         show(new)
     }
 
+    /// The limit that ends first, if it ends too early.
+    func fuse(at now: Date = .now) -> LimitFuse? {
+        guard features.contains(.fuse), let model else { return nil }
+        return model.usageLimits.compactMap { LimitFuse($0, now: now) }.min { $0.runsOutAt < $1.runsOutAt }
+    }
+
     func show(_ new: [UsageAlert]) {
         guard !new.isEmpty, let model else { return }
         alerts += new
-        NotificationSoundService.playNotification(isMuted: model.isSoundMuted)
+        NotificationSoundService.playNotification(isMuted: model.isSoundMuted || film.isOn)
     }
 
     // MARK: - Reminders and Calendar

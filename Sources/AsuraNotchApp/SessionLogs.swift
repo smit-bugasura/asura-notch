@@ -15,8 +15,11 @@ final class SessionLogs {
     private(set) var chats: [String: ClaudeLog] = [:]
     private(set) var crews: [String: [AgentHelper]] = [:]
     /// Who started each T3 Code thread; nil for the user.
-    private(set) var parents: [String: T3CodeHelpers.Parent?] = [:]
+    var parents: [String: T3CodeHelpers.Parent?] = [:]
     private(set) var costs = ClaudeCosts()
+    private(set) var hasReadCosts = false
+    /// The treasure is open in place of the sessions.
+    var showsTreasure = false
     @ObservationIgnored private var askedParents: Set<String> = []
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var costsReadAt: Date?
@@ -27,7 +30,7 @@ final class SessionLogs {
     func featuresChanged() {
         if !features.contains(.crew) { crews = [:] }
         if features.isDisjoint(with: [.crew, .trail, .branch, .memory]) { chats = [:] }
-        if features.contains(.treasure) { readCosts() }
+        if features.contains(.treasure) { readCosts() } else { showsTreasure = false }
         findParents()
         watch()
     }
@@ -158,6 +161,7 @@ final class SessionLogs {
             switch result {
             case let .success(costs):
                 costsReadAt = now
+                if !hasReadCosts { hasReadCosts = true }
                 if self.costs != costs { self.costs = costs }
             case let .failure(error):
                 model?.lastActionMessage = "Could not count the cost: \(error.localizedDescription)"

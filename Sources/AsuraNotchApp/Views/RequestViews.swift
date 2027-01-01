@@ -192,7 +192,7 @@ struct UsageAlertBanner: View {
 
     private var tint: Color {
         switch alert.kind {
-        case .level: .orange
+        case .level, .runsOut: .orange
         case .usedUp: .red
         case .reset: .green
         }
@@ -204,7 +204,7 @@ struct UsageAlertBanner: View {
         let limit = ["5h", "7d"].contains(alert.label) ? lang.t("usage.limit.\(alert.label)") : alert.label
         HStack(spacing: 14) {
             if model.asura.isEnabled {
-                let mood: AsuraMood = alert.kind == .level ? .tired : (alert.kind == .usedUp ? .fail : .done)
+                let mood: AsuraMood = alert.kind == .usedUp ? .fail : (alert.kind == .reset ? .done : .tired)
                 AsuraView(mood: mood, style: .body, size: 60, art: model.asura.art(for: mood), animated: model.asura.isAnimated)
             } else {
                 ColorIcon(systemName: alert.kind == .reset ? "checkmark" : "gauge.with.dots.needle.67percent", color: tint, size: 38)
@@ -214,27 +214,37 @@ struct UsageAlertBanner: View {
                 case .level: Text(lang.t("usage.alert.level", alert.agent, Int(alert.percent.rounded())))
                 case .usedUp: Text(lang.t("usage.alert.usedUp", alert.agent))
                 case .reset: Text(lang.t("usage.alert.reset", alert.agent))
+                case .runsOut: Text(lang.t("usage.alert.runsOut", alert.agent, FuseView.time(alert.fuse?.runsOutAt ?? .now)))
                 }
-                Capsule()
-                    .fill(.white.opacity(0.14))
-                    .frame(height: 5)
-                    .overlay(alignment: .leading) {
-                        GeometryReader { geometry in
-                            Capsule().fill(tint)
-                                .frame(width: geometry.size.width * (alert.kind == .reset ? 1 : min(1, alert.percent / 100)))
+                if let fuse = alert.fuse {
+                    FuseLine(fuse: fuse, now: .now, sparkScale: 0.7)
+                    Text(lang.t("usage.alert.beforeReset", Duration.seconds(fuse.resetsAt.timeIntervalSince(fuse.runsOutAt)).formatted(
+                        .units(allowed: [.days, .hours, .minutes], width: .narrow, maximumUnitCount: 2)
+                    )))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.55))
+                } else {
+                    Capsule()
+                        .fill(.white.opacity(0.14))
+                        .frame(height: 5)
+                        .overlay(alignment: .leading) {
+                            GeometryReader { geometry in
+                                Capsule().fill(tint)
+                                    .frame(width: geometry.size.width * (alert.kind == .reset ? 1 : min(1, alert.percent / 100)))
+                            }
+                        }
+                    HStack(spacing: 4) {
+                        Text(limit)
+                        if let resetsAt = alert.resetsAt, resetsAt > .now {
+                            Text("·")
+                            Text(lang.t("usage.alert.resetsIn", Duration.seconds(resetsAt.timeIntervalSinceNow).formatted(
+                                .units(allowed: [.days, .hours, .minutes], width: .narrow, maximumUnitCount: 2)
+                            )))
                         }
                     }
-                HStack(spacing: 4) {
-                    Text(limit)
-                    if let resetsAt = alert.resetsAt, resetsAt > .now {
-                        Text("·")
-                        Text(lang.t("usage.alert.resetsIn", Duration.seconds(resetsAt.timeIntervalSinceNow).formatted(
-                            .units(allowed: [.days, .hours, .minutes], width: .narrow, maximumUnitCount: 2)
-                        )))
-                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.55))
                 }
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.55))
             }
             .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(.white)
