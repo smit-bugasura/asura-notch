@@ -22,10 +22,26 @@ jobs:
       - name: Show Swift Version
         run: swift --version
 
-      - name: Run CI checks
+      - name: Find the crash
+        timeout-minutes: 15
         run: |
-          zsh scripts/lint-strings.sh
-          zsh scripts/test-clt.sh
+          swift build --build-tests 2>&1 | tail -3
+          swift test --skip-build > test.log 2>&1 & p=$!
+          for i in $(seq 120); do kill -0 $p 2>/dev/null || break; sleep 1; done
+          if kill -0 $p 2>/dev/null; then
+            echo "STILL RUNNING"; h=$(pgrep -x swiftpm-testing-helper | head -1); sample $h 2 -file hang.txt >/dev/null 2>&1; grep -E "Thread_|AsuraNotch" hang.txt | head -80; pkill -x swiftpm-testing-helper
+          fi
+          grep -vE "^◇|^✔" test.log | tail -40
+          sleep 15
+          for f in ~/Library/Logs/DiagnosticReports/*.ips; do echo "REPORT $f"; python3 - "$f" <<'P'
+          import json,sys
+          t=open(sys.argv[1]).read(); d=json.loads(t[t.index('\n'):])
+          print(d.get('exception'),d.get('termination'),d.get('asi'))
+          im=d['usedImages']; th=d['threads'][d['faultingThread']]; print(th.get('queue'),th.get('name'))
+          for x in th['frames'][:45]: print(im[x['imageIndex']].get('name'),x.get('symbol'),x.get('sourceFile'),x.get('sourceLine'),x['imageOffset'])
+          P
+          done
+          exit 1
 
   package-verify:
     runs-on: macos-26
