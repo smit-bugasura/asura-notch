@@ -438,7 +438,7 @@
 "extras.feature.branch" = "Branch and pull request";
 "extras.feature.branch.note" = "Shown in an open session, with a link to the pull request.";
 "extras.feature.memory" = "Chat memory";
-"extras.feature.memory.note" = "A line around the project icon that fills up until Claude shortens the chat.";
+"extras.feature.memory.note" = "A small ring that fills up until Claude shortens the chat.";
 "extras.feature.fuse" = "Fuse";
 "extras.feature.fuse.note" = "Burns under Asura when a limit would run out before it resets.";
 "extras.feature.treasure" = "Treasure";
@@ -482,6 +482,7 @@
 "permissionMode.dontAsk" = "Never asks";
 "permissionMode.bypassPermissions" = "Never asks";
 "memory.soon" = "Claude shortens this chat soon";
+"memory.help" = "Chat memory: %d%% full";
 "fuse.period.5h" = "5 hours";
 "fuse.period.7d" = "7 days";
 "fuse.runsOut" = "Runs out %@";

@@ -227,7 +227,7 @@ struct NotchExtrasView: View {
                                 HStack(spacing: 7) {
                                     Image(systemName: todo.isDone ? "checkmark.circle.fill" : "circle")
                                         .font(.system(size: 15))
-                                        .foregroundStyle(.white.opacity(todo.isDone ? 0.35 : 0.6))
+                                        .foregroundStyle(todo.isDone ? NotchDesignPalette.Status.completed : .white.opacity(0.6))
                                     Text(todo.title)
                                         .font(.system(size: 13))
                                         .strikethrough(todo.isDone)

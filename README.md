@@ -30,7 +30,7 @@ Then open Settings → Setup and turn on the coding agents you use. Asura Notch 
 - **Sessions:** see which are running, waiting or done, under the same name as in Claude, with what each one is doing in plain words, how long it has worked, its project's icon and the full reply. Older ones shrink to one line.
 - **Asura's crew:** the helpers a session started stay in its own row, each as a small Asura doing its job. For Claude Code and T3 Code.
 - **Trail:** open a session to see the steps Claude took, a failed one in red, with its branch and a link to its pull request. For Claude Code.
-- **Chat memory:** a line around the project's icon fills up until Claude shortens the chat.
+- **Chat memory:** a small ring in the session's row fills up until Claude shortens the chat.
 - **Asura:** reacts to what is happening. He reads while your agent works, looks around while it searches, and follows your pointer. Choose a look for each moment.
 - **Check before you allow:** the added and removed lines of an edit, and Claude's whole plan, right in the notch. ⌘Y allows, ⌘N denies and ⌘1–4 picks an answer. Waiting requests come back if the app restarts within 2 minutes.
 - **Your limits:** a short alert when a limit is nearly used, used up or reset, and an optional percentage on the closed notch.

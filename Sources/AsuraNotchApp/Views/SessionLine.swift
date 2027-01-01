@@ -15,6 +15,7 @@ struct SessionLine<Trailing: View>: View {
     var place: Place?
     /// How full the chat's memory is, from 0 to 1.
     var memory: Double?
+    var memoryHelp: String?
     let projectColor: Color?
     var projectPicture: ProjectPicture?
     let phase: SessionPhase
@@ -89,6 +90,27 @@ struct SessionLine<Trailing: View>: View {
             }
             .lineLimit(1)
             Spacer(minLength: 12)
+            if let memory, !isShort {
+                let isNearlyFull = memory >= SessionLogs.nearlyFull
+                ZStack {
+                    Circle().stroke(.white.opacity(0.2), lineWidth: 2.5)
+                    Circle()
+                        .trim(from: 0, to: memory)
+                        .stroke(
+                            isNearlyFull ? NotchDesignPalette.Status.waitingAggregate : NotchDesignPalette.Status.running,
+                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .animation(.smooth, value: memory)
+                }
+                .frame(width: 12, height: 12)
+                .padding(1.5)
+                .opacity(isIdle ? 0.5 : 1)
+                .contentShape(Rectangle())
+                .help(memoryHelp ?? "")
+                .accessibilityElement()
+                .accessibilityLabel(memoryHelp ?? "")
+            }
             trailing
         }
         .frame(height: isShort ? Self.shortHeight : Self.height)
@@ -111,24 +133,6 @@ struct SessionLine<Trailing: View>: View {
                 }
             }
             .compositingGroup()
-            .overlay {
-                if let memory, !isShort {
-                    let isNearlyFull = memory >= SessionLogs.nearlyFull
-                    let ring = RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    ZStack {
-                        ring.stroke(.white.opacity(0.15), lineWidth: 2)
-                        AroundTile(radius: 12)
-                            .trim(from: 0, to: memory)
-                            .stroke(
-                                isNearlyFull ? NotchDesignPalette.Status.waitingAggregate : .white.opacity(0.62),
-                                style: StrokeStyle(lineWidth: 2, lineCap: .round)
-                            )
-                            .animation(.smooth, value: memory)
-                    }
-                    .frame(width: 39, height: 39)
-                    .opacity(isIdle ? 0.5 : 1)
-                }
-            }
             .overlay(alignment: .bottomTrailing) {
                 if hasBadge { badge.frame(width: badgeSize, height: badgeSize).offset(x: 3, y: 3) }
             }
@@ -147,26 +151,6 @@ struct SessionLine<Trailing: View>: View {
             PulsingTile(color: tint, radius: 4.5)
         } else {
             Circle().fill(tint)
-        }
-    }
-}
-
-/// A rounded square whose line starts at the top in the middle, like a clock.
-private struct AroundTile: Shape {
-    let radius: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        let corners = [
-            CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY),
-            CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.minY),
-        ]
-        let top = CGPoint(x: rect.midX, y: rect.minY)
-        return Path { path in
-            path.move(to: top)
-            for index in corners.indices {
-                path.addArc(tangent1End: corners[index], tangent2End: index < 3 ? corners[index + 1] : top, radius: radius)
-            }
-            path.addLine(to: top)
         }
     }
 }
