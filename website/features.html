@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>All features of Asura Notch, the Mac notch app for AI agents</title>
+<meta name="claude:search" content="Features page of Asura Notch, a free Mac app that shows AI coding sessions in the notch. Eleven small examples in three groups, for agents, for limits and costs, and for the rest of the day. Each one can be tried on the page.">
+<meta name="description" content="Every feature of Asura Notch, with examples you can try: work with the lid closed, a fuse for your limit, quiet focus, film time, a shelf for files and more.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fff1cc">
+<link rel="canonical" href="https://smit-bugasura.github.io/asura-notch/features.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Everything Asura does in your notch">
+<meta property="og:description" content="Every feature of Asura Notch, with examples you can try: work with the lid closed, a fuse for your limit, quiet focus, film time, a shelf for files and more.">
+<meta property="og:url" content="https://smit-bugasura.github.io/asura-notch/features.html">
+<meta property="og:image" content="https://smit-bugasura.github.io/asura-notch/img/share.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="all" id="story" data-sign="run">
+ <div class="menu">
+  <a class="me" href="./"><img src="img/icon.webp" alt="">Asura Notch</a>
+  <nav><a href="./#story">How it works</a><a href="features.html" aria-current="page">Features</a><a href="./#questions">FAQ</a><a href="https://github.com/smit-bugasura/asura-notch">GitHub</a></nav>
+ </div>
+ <div class="wrap"><h1>Everything he does</h1><p class="lead">Go on, try them. They work right here.</p></div>
+</header>
+
+<main>
+<section class="group" data-sign="wait"><div class="wrap"><h2>While your agents work</h2>
+ <div class="tiles">
+  <div class="tile" style="--g:var(--butter)" id="lid"><div class="show"><div class="lap"><div class="lidtop"><div><span><img src="img/face-1.webp" alt="" loading="lazy"><b class="sign run"></b></span><pre>&gt; Write the missing tests
+● 14 of 20 written
+● Running npm test</pre></div></div><img class="sit" src="img/s/item-18.webp" width="264" height="240" alt="" loading="lazy"><div class="base"></div></div></div>
+   <div class="text"><h3>Close the lid, the work goes on</h3><p>Click the cup in the notch and shut your MacBook. It sleeps 3 minutes after the work ends. Just don't put it in a bag while this is on.</p><div class="lidbar"><button id="lidbtn">Close the lid</button><output id="lidout"></output></div></div></div>
+  <div class="tile" style="--g:var(--blush)"><div class="hang"><div class="line"><svg viewBox="0 0 20 18" width="19" aria-hidden="true"><path fill="#ffa23f" d="M8.300 1.500a2 2 0 0 1 3.4 0l7.600 13a2 2 0 0 1-1.7 3H2.400a2 2 0 0 1-1.7-3z"/><path stroke="#000" stroke-width="2" stroke-linecap="round" d="M10 6.500v4M10 13.800v.1"/></svg><span>2 agents editing</span><span>LoginView.swift</span></div></div>
+   <div class="show" style="align-content:end"><div class="sheet">LoginView.swift<i style="width:70%"></i><i style="width:88%"></i><i class="hot" style="width:94%"></i><i class="hot" style="width:62%"></i><i style="width:80%"></i><i style="width:46%"></i>
+    <b class="tag" style="left:38%;top:96px;background:#2f6fd6">Add password rules</b><b class="tag" style="left:12%;top:138px;background:#7a3fd0;animation-delay:-2.3s">Fix the login</b></div></div>
+   <div class="text" style="background:var(--blush);padding-top:24px;z-index:1"><h3>Two agents, one file</h3><p>You hear about it at once, before one undoes the other's work. For Claude Code and Cursor.</p></div></div>
+  <div class="tile" style="--g:var(--blue)"><div class="hang again" id="calm" aria-live="polite"></div>
+   <div class="text" style="padding-top:32px"><h3>Focus without the noise</h3><p>During the focus timer only requests open the notch. What finished waits for you until the time is over.</p><button class="go2" id="skip"></button></div></div>
+  <div class="tile" style="--g:var(--blush)"><div class="hang again" id="twice" aria-live="polite"></div>
+   <div class="text" style="padding-top:32px"><h3>Missed it? He asks again</h3><p>A request that is still open after 2 minutes comes back once. Once you answer, you see that it got through.</p></div></div>
+ </div>
+</div></section>
+
+<section class="group" data-sign="run"><div class="wrap"><h2>Before you run out</h2>
+ <div class="tiles">
+  <div class="tile two" style="--g:var(--mango)"><div class="hang"><div class="fuse"><b class="big" id="ends" aria-live="polite"></b><div class="cord" id="cord"><i></i><svg viewBox="0 0 38 38" stroke-width="2.600" stroke-linecap="round" aria-hidden="true"><path stroke="#fff" d="M19 5v6M19 27v6M5 19h6M27 19h6"/><path stroke="#ffc24a" d="m9 9 4 4M25 25l4 4M29 9l-4 4M13 25l-4 4"/><circle cx="19" cy="19" r="4" fill="#fff"/></svg></div><div class="ends"><span>Claude, 5 hours</span><span>Resets 4:00</span></div></div></div>
+   <div class="show"><label class="pace">How hard are you working?<input type="range" id="pace" min="0" max="100" value="70"><div><span>Easy</span><span>Flat out</span></div></label></div>
+   <div class="text"><h3>A fuse for your limit</h3><p>It burns when Claude's limit would run out before it resets, and tells you the time. In the app, click it to see the whole curve.</p></div></div>
+  <div class="tile two" style="--g:var(--blue)"><div class="hang"><div class="gold"><div class="sum"><b>$4</b><span>Today</span></div><div class="coins up" id="coins" role="img" aria-label="A stack of coins for each day"></div><div class="ends"><span>2 weeks ago</span><span>1 coin = $1</span></div></div></div>
+   <div class="text" style="padding-top:24px"><h3>Asura's treasure</h3><p>Pay for Claude with an API key? See about what it costs, a stack for each day. On a Claude plan, the coins stay hidden.</p></div></div>
+  <div class="tile two" style="--g:var(--mango)"><div class="hang"><div class="lim"><img src="img/s/pose-5.webp" width="264" height="240" alt="" loading="lazy"><div>5-hour limit: 92% used<br><small>resets in 40 min</small><i></i></div></div></div>
+   <div class="show"><div class="notes"><div class="line"><svg viewBox="0 0 18 18" fill="#5fd07c" aria-hidden="true"><path d="M10.500.500 3 10h5l-1 7.500L15 8h-5.200z"/></svg><span>Charging</span><span>68%</span></div><div class="line"><svg viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2.500 12V9a6.500 6.5 0 0 1 13 0v3"/><path d="M3.500 11.500v3M14.500 11.500v3" stroke-width="4"/></svg><span>Connected</span><span>Headphones</span></div></div></div>
+   <div class="text"><h3>Short and to the point</h3><p>Know before you hit a limit, run low on battery or start talking to the wrong headphones.</p></div></div>
+ </div>
+</div></section>
+
+<section class="group" data-sign="ok"><div class="wrap"><h2>For the rest of your day</h2>
+ <div class="tiles">
+  <div class="day tile"><div class="hi"><img src="img/s/item-5.webp" width="264" height="240" alt="" loading="lazy"><div><h3>Your day, next to your sessions</h3><p>To-dos from Reminders, your music, the next meeting and a focus timer.</p></div></div>
+   <div class="cols"><div><small>To do</small><ul id="todo"></ul></div>
+    <div id="player"><small>Playing</small><div class="song"><div class="disc"><i></i><i></i><i></i><i></i></div><div><b>A quiet song</b><small>Some artist</small><button class="round" id="play" aria-label="Play" style="margin-top:6px"></button></div></div></div>
+    <div><small>Design review</small><b class="big">In 27 min</b></div>
+    <div><small>Focus</small><b class="big" id="clock">25:00</b><button class="round" id="focus" aria-label="Start the focus timer"></button></div></div></div>
+  <div class="tile two cin" style="--g:#f4e3c6"><div class="cine" id="cine" data-film=""><svg viewBox="0 0 360 270" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="252" cy="150" r="34" fill="#ffe3a8"/><path fill="#4a2f63" d="M0 196c60-40 96-34 142-4s92 20 128-6 64-18 90-4v88H0z"/><path fill="#26183d" d="M0 226c70-26 130-14 190 2s110 8 170-10v52H0z"/></svg>
+    <div class="bye"><img src="img/s/item-16.webp" width="264" height="240" alt="" loading="lazy"><div>Enjoy the film!<small>I'll call if you're needed</small></div></div><div class="cry"><img src="img/s/pose-9.webp" width="264" height="240" alt="" loading="lazy"><span>Claude needs you</span></div><div class="reel"></div></div>
+   <div class="text" style="padding-top:24px"><h3>Film time</h3><p>Asura hides while something is full screen, and only drops in when an agent needs you.</p><button class="go2" id="watch"></button></div></div>
+  <div class="tile two" style="--g:var(--blue)"><div class="hang"><div class="dock" id="dock"></div></div><div class="show"><div class="tray" id="tray"></div></div>
+   <div class="text"><h3>A shelf for files</h3><p>Drag a file onto the notch, take it out again where you need it. The original never moves.</p></div></div>
+  <div class="tile two" style="--g:#f4e3c6"><div class="hang"><div class="clips" id="clips"></div></div>
+   <div class="text" style="padding-top:24px"><h3>The last 10 things you copied</h3><p>Kept in memory only. Anything your password manager hides is skipped.</p></div></div>
+ </div>
+ <p class="lead off">Changed lines, film time, the file warning, shelf, copied texts, battery and headphones start switched off. Turn on what you like in the app's settings.</p>
+</div></section>
+
+<section class="last" id="install" data-sign="ok"><div class="wrap"><h2>Let him move in</h2><p class="lead">Free and open source. For M1 Macs or later, with macOS 14 or later.</p>
+ <div class="go"><a class="btn" data-get href="https://github.com/smit-bugasura/asura-notch/releases/latest/download/Asura-Notch.dmg"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9M5 8l4 4 4-4M3 16h12"/></svg><b>Download for Mac</b></a><a class="btn quiet" href="./#install"><b>How to install it</b></a></div>
+</div></section>
+</main>
+<footer><div class="wrap"><p>A modified version of <a href="https://github.com/Octane0411/open-vibe-island">Open Island</a>, under GPL v3. The Asura artwork belongs to Bugasura and is not covered by that licence. The sessions, files and songs on this page are examples.</p><nav><a href="https://github.com/smit-bugasura/asura-notch/releases">Releases</a><a href="https://github.com/smit-bugasura/asura-notch/issues">Report a problem</a></nav></div></footer>
+<a class="pill" id="pill" href="#install"><img id="pface" src="img/face-1.webp" alt="">Download<span id="psign" class="sign run"></span></a>
+
+<script src="site.js"></script>
+<script>{
+/* Quiet focus, and a request that comes back */
+let over=false;
+const quiet=()=>{$('calm').innerHTML=over?head('thumbs','Well done, 25 minutes','',"Here's what you missed")+row('W','#c4551f','ok','Make the start page faster','website','It now loads in half the time.','4m')+row('M','#2c8a5b','ok','Check the sign-up form','mails','All fields work.','9m'):head('item-14','2 things can wait','','12:40 left to focus');$('skip').textContent=over?'Start again':'Skip to the end'};
+$('skip').onclick=()=>{over=!over;quiet()};quiet();
+const twice=a=>{$('twice').dataset.glow=a==='Denied'||!a?'wait':'ok';$('twice').innerHTML=a?head(a==='Allowed'?'thumbs':'pose-4',a,'shop',a==='Allowed'?'Claude carries on':'Claude looks for another way')+told('npm run db:migrate'):head('pose-9','Still waiting','shop','Claude asked 2 minutes ago')+'<div class="told"><span>npm run db:migrate</span></div><div class="acts"><button data-say="Denied">Deny</button><button class="yes" data-say="Allowed">Allow</button></div>'};
+let back;$('twice').onclick=e=>{const a=e.target.closest('[data-say]')?.dataset.say;if(a){clearTimeout(back);twice(a);back=setTimeout(twice,3200)}};twice();
+
+/* Fuse: the harder you work, the sooner it ends. The reset is at 4:00, and it is 1:12 now. */
+const pace=$('pace'),burn=()=>{const min=Math.round(280-pace.value*2.3),at=72+min,far=at>=240;$('ends').textContent=far?'Lasts until the reset':`Runs out ${Math.floor(at/60)}:${String(at%60).padStart(2,'0')}`;$('cord').classList.toggle('far',far);$('cord').style.setProperty('--w',Math.min(70,min/168*70)+'%');pace.setAttribute('aria-valuetext',$('ends').textContent)};
+pace.oninput=burn;burn();
+
+/* Treasure: the coins drop in when it comes into view */
+$('coins').innerHTML=[3,5,0,6,8,4,0,0,7,10,5,9,6,4].map((n,i)=>`<div>${Array.from({length:n},(_,j)=>`<u style="transition-delay:${i*35+j*45}ms"></u>`).join('')}</div>`).join('');
+const rich=new IntersectionObserver(([e])=>{if(e.isIntersecting){rich.disconnect();$('coins').classList.remove('up')}},{threshold:.6});if(still)$('coins').classList.remove('up');else rich.observe($('coins'));
+
+/* Film time */
+let reel=[];
+const cine=m=>{$('cine').dataset.film=m;$('watch').textContent=m?'Stop the film':'Play the film'};
+$('watch').onclick=()=>{reel.forEach(clearTimeout);reel=[];if($('cine').dataset.film)return cine('');cine('bye');reel=[setTimeout(cine,2400,'on'),setTimeout(cine,4300,'cry'),setTimeout(cine,9000,'')]};cine('');
+
+/* Your day */
+$('todo').innerHTML=['Send the invoice','Review the release notes','Book flights'].map((t,i)=>`<li><button class="todo" aria-pressed="${i===2}">${t}</button></li>`).join('');
+$('todo').onclick=e=>{const b=e.target.closest('button');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')};
+const song=on=>{$('player').classList.toggle('on',on);$('play').innerHTML=icon(on);$('play').setAttribute('aria-label',on?'Pause':'Play')};
+$('play').onclick=()=>song(!$('player').classList.contains('on'));song(false);
+let left=1500,run;
+const clock=()=>{$('clock').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;$('focus').innerHTML=run?'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v10H3z"/></svg>':icon(false);$('focus').setAttribute('aria-label',run?'Stop the timer':'Start the focus timer')};
+$('focus').onclick=()=>{if(run){clearInterval(run);run=0;left=1500}else run=setInterval(()=>{if(left)left--;clock()},1000);clock()};clock();
+
+/* Shelf: drag a file up, or click it */
+const page='M4 3a3 3 0 0 1 3-3h20l13 13v36a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z',files=[['Notes.md','#8a97ad','<path stroke="#c3ccd9" stroke-width="3" stroke-linecap="round" d="M12 22h20M12 30h20M12 38h12"/>'],['Photo.png','#e98b4a','<path fill="#ffb27d" d="m10 42 9-13 6 7 4-5 6 11z"/><circle cx="29" cy="24" r="3.5" fill="#ffcb52"/>'],['Bill.pdf','#d8301c','<path stroke="#d8301c" stroke-width="3" stroke-linecap="round" d="M12 24h9M12 32h20M12 40h20"/>']];
+$('tray').innerHTML=files.map(f=>`<button class="file" aria-label="Move ${f[0]}"><svg viewBox="0 0 44 52" aria-hidden="true"><path fill="#fff" d="${page}"/><path fill="${f[1]}" d="m27 0 13 13H30a3 3 0 0 1-3-3z"/>${f[2]}</svg>${f[0]}</button>`).join('');
+const move=(f,to,from)=>{const a=from||f.getBoundingClientRect();to.append(f);const b=f.getBoundingClientRect();if(!still)f.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.3,1.35,.5,1)'})};
+all('.file').forEach(f=>{let s;
+ f.onpointerdown=e=>{s=[e.clientX,e.clientY,false];f.setPointerCapture(e.pointerId)};
+ f.onpointermove=e=>{if(!s)return;const x=e.clientX-s[0],y=e.clientY-s[1];if(Math.hypot(x,y)>6)s[2]=true;if(s[2]){f.style.transform=`translate(${x}px,${y}px) rotate(-4deg)`;f.style.zIndex=5}};
+ f.onpointerup=f.onpointercancel=e=>{if(!s?.[2]){s=null;return}const a=f.getBoundingClientRect(),d=$('dock').getBoundingClientRect(),up=a.top<d.bottom;f.style.transform=f.style.zIndex='';f.dataset.drag=1;s=null;move(f,up?$('dock'):$('tray'),a)};
+ f.onclick=()=>{if(f.dataset.drag){delete f.dataset.drag;return}move(f,f.parentNode===$('dock')?$('tray'):$('dock'));f.focus({preventScroll:true})};
+});
+
+/* Copied texts. Your real clipboard is left alone. */
+$('clips').innerHTML=['git rebase --onto main','Thanks, see you at three!','https://example.com/docs','#FF5A36','14 Hill Road, second floor'].map(t=>`<button><span>${t}</span><small>Copied</small></button>`).join('');
+$('clips').onclick=e=>{const b=e.target.closest('button');if(!b)return;all('#clips .got').forEach(x=>x.classList.remove('got'));b.classList.add('got');const a=b.getBoundingClientRect();$('clips').prepend(b);const c=b.getBoundingClientRect();if(!still)b.animate([{transform:`translateY(${a.top-c.top}px)`},{transform:'none'}],{duration:300,easing:'ease-out'})};
+}</script>
+</body>
+</html>
