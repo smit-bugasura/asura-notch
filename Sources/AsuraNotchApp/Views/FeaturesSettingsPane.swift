@@ -226,6 +226,10 @@ struct FeaturesSettingsPane: View {
             header()
         } footer: {
             footer()
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

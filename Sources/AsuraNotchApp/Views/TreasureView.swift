@@ -23,7 +23,7 @@ struct TreasureView: View {
 
     /// What one coin is worth, so that the highest stack still fits.
     static func coinValue(forHighestDay cost: Double) -> Double {
-        [1, 2, 5, 10, 25, 50, 100, 250, 500].first { cost / $0 <= Double(maxCoins) } ?? (cost / Double(maxCoins)).rounded(.up)
+        [1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500].first { cost / $0 <= Double(maxCoins) } ?? (cost / Double(maxCoins)).rounded(.up)
     }
 
     /// The last 30 days, oldest first.

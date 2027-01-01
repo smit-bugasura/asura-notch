@@ -73,7 +73,7 @@ struct SessionDetailsTests {
     @Test func treasureFitsAnyDay() {
         #expect(TreasureView.coinValue(forHighestDay: 0) == 1)
         #expect(TreasureView.coinValue(forHighestDay: 60) == 5)
-        #expect(TreasureView.coinValue(forHighestDay: 351) == 50)
+        #expect(TreasureView.coinValue(forHighestDay: 351) == 30)
         #expect(TreasureView.coinValue(forHighestDay: 13_000) == 1_000)
         #expect(TreasureView.name(of: "claude-opus-5-6") == "Opus 5.6")
         #expect(TreasureView.name(of: "claude-haiku-4-5-20251001") == "Haiku 4.5")
