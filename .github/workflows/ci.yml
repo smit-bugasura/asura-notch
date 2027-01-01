@@ -26,12 +26,14 @@ jobs:
         timeout-minutes: 15
         run: |
           swift build --build-tests 2>&1 | tail -3
-          swift test --skip-build > test.log 2>&1 & p=$!
-          for i in $(seq 120); do kill -0 $p 2>/dev/null || break; sleep 1; done
-          if kill -0 $p 2>/dev/null; then
-            echo "STILL RUNNING"; h=$(pgrep -x swiftpm-testing-helper | head -1); sample $h 2 -file hang.txt >/dev/null 2>&1; grep -E "Thread_|AsuraNotch" hang.txt | head -80; pkill -x swiftpm-testing-helper
-          fi
-          grep -vE "^◇|^✔" test.log | tail -40
+          bad=0
+          for n in 1 2 3 4 5 6; do
+            swift test --skip-build > test.log 2>&1 & p=$!
+            for i in $(seq 90); do kill -0 $p 2>/dev/null || break; sleep 1; done
+            if kill -0 $p 2>/dev/null; then echo "RUN $n STILL RUNNING"; pkill -x swiftpm-testing-helper; fi
+            if wait $p; then echo "RUN $n passed"; else echo "RUN $n FAILED"; bad=1; grep -E "✘|unexpected|Fatal|Test run with" test.log | cut -c1-300 | head -20; grep -q "unexpected signal" test.log && break; fi
+          done
+          [ $bad = 0 ] && exit 0
           sleep 15
           for f in ~/Library/Logs/DiagnosticReports/*.ips; do echo "REPORT $f"; python3 - "$f" <<'P'
           import json,sys
