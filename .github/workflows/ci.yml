@@ -27,30 +27,14 @@ jobs:
         run: |
           swift build --build-tests 2>&1 | tail -3
           set +e
-          for n in 1 2 3 4 5; do
-            swift test --skip-build > test.log 2>&1 & p=$!
-            for i in $(seq 60); do kill -0 $p 2>/dev/null || break; sleep 1; done
-            if kill -0 $p 2>/dev/null; then echo "RUN $n STILL RUNNING"; ps -Ao pid,ppid,etime,command | grep -E "testing-helper|swift-test|[ /]nc " | grep -v grep | cut -c1-140; pkill -f swiftpm-testing-helper; pkill -x nc; kill $p; fi
-            wait $p; c=$?; echo "RUN $n exit $c after ${i}s"
-            grep -vE "^◇|^✔|^\[" test.log | cut -c1-400 | tail -12
-            [ $c = 0 ] || { echo "LAST STARTED"; grep -E "^◇" test.log | tail -25; break; }
-          done
-          [ $c = 0 ] && exit 0
-          sleep 20; ls -la ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports
-          for f in ~/Library/Logs/DiagnosticReports/*.ips; do echo "REPORT $f"; python3 - "$f" <<'P'
-          import json,sys
-          t=open(sys.argv[1]).read(); d=json.loads(t[t.index('\n'):])
-          print(d.get('exception'),d.get('termination'),d.get('asi'))
-          im=d['usedImages']; th=d['threads'][d['faultingThread']]; print(th.get('queue'),th.get('name'))
-          for x in th['frames'][:45]: print(im[x['imageIndex']].get('name'),x.get('symbol'),x.get('sourceFile'),x.get('sourceLine'),x['imageOffset'])
-          P
-          done
-          B=$PWD/.build/debug/AsuraNotchPackageTests.xctest/Contents/MacOS/AsuraNotchPackageTests
+          B=$(swift build --show-bin-path)/AsuraNotchPackageTests.xctest/Contents/MacOS/AsuraNotchPackageTests
           H=$(dirname $(dirname $(xcrun -f swift)))/libexec/swift/pm/swiftpm-testing-helper
-          for m in 1 2 3; do
-            lldb --batch -o run -o "thread backtrace" -- $H --test-bundle-path $B $B --testing-library swift-testing > lldb.log 2>&1 & q=$!
-            for i in $(seq 60); do kill -0 $q 2>/dev/null || break; sleep 1; done; kill $q 2>/dev/null
-            echo "LLDB $m"; grep -nE "stop reason|frame #|error:" lldb.log | cut -c1-260 | head -50; grep -q "stop reason" lldb.log && break
+          D=$(xcode-select -p)/Platforms/MacOSX.platform/Developer
+          for m in 1 2 3 4 5 6; do
+            lldb --batch -o "settings set target.env-vars DYLD_FRAMEWORK_PATH=$D/Library/Frameworks DYLD_LIBRARY_PATH=$D/usr/lib" -o run -o "thread backtrace" -- $H --test-bundle-path $B $B --testing-library swift-testing > lldb.log 2>&1 & q=$!
+            for i in $(seq 90); do kill -0 $q 2>/dev/null || break; sleep 1; done; kill $q 2>/dev/null; pkill -x nc
+            echo "LLDB $m after ${i}s"; grep -vE "^(◇|✔)" lldb.log | grep -nE "stop reason|frame #|atal error|rror:|Test run with|exited with" | cut -c1-330 | head -60
+            grep -q "stop reason" lldb.log && break
           done
           exit 1
 
