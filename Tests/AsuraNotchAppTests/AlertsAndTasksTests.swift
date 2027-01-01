@@ -86,6 +86,7 @@ struct AlertsAndTasksTests {
         let old = try JSONDecoder().decode(AsuraPreferences.self, from: Data(#"{"features":["focus"]}"#.utf8))
         #expect(old.features == [
             .focus, .icons, .diff, .plans, .shortcuts, .restart, .usageAlerts, .crew, .trail, .branch, .memory, .fuse, .treasure,
+            .messages, .goals, .callAgain, .confirm, .glow, .quiet,
         ])
         var changed = old
         changed.features.remove(.shortcuts)

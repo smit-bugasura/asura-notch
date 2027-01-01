@@ -4,7 +4,7 @@ import SwiftUI
 /// From left to right it is the limit's whole period.
 struct FuseView: View {
     static func height(for model: AppModel) -> CGFloat {
-        model.extras.fuse() == nil ? 0 : 40
+        model.extras.fuse() == nil ? 0 : model.extras.showsCurve ? LimitCurve.height : 40
     }
 
     /// When something happens, with the day if that is not today.

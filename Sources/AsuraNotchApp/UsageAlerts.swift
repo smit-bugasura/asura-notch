@@ -52,6 +52,44 @@ struct LimitFuse: Equatable {
     }
 }
 
+/// How each limit was used in its current period, for the curve behind the fuse.
+struct UsageHistory: Codable, Equatable {
+    static let defaultsKey = "usage.history"
+
+    struct Point: Codable, Equatable {
+        let date: Date
+        let percent: Double
+    }
+
+    struct Period: Codable, Equatable {
+        var resetsAt: Date
+        var points: [Point] = []
+    }
+
+    private(set) var periods: [String: Period] = [:]
+
+    /// Returns whether there was something new. Only changes are kept, so a week stays small.
+    mutating func add(_ limits: [UsageLimit], now: Date) -> Bool {
+        let before = self
+        for limit in limits {
+            guard let resetsAt = limit.resetsAt, resetsAt > now else { continue }
+            var period = periods[limit.id] ?? Period(resetsAt: resetsAt)
+            // The reported time moves by a few seconds within one period.
+            if abs(resetsAt.timeIntervalSince(period.resetsAt)) > 30 * 60 { period = Period(resetsAt: resetsAt) }
+            if (period.points.last?.percent ?? 0) + 1 <= limit.percent {
+                period.points.append(Point(date: now, percent: limit.percent))
+            }
+            periods[limit.id] = period
+        }
+        return self != before
+    }
+
+    func points(for fuse: LimitFuse) -> [Point] {
+        guard let period = periods[fuse.limit.id], abs(period.resetsAt.timeIntervalSince(fuse.resetsAt)) < 30 * 60 else { return [] }
+        return period.points
+    }
+}
+
 struct UsageAlert: Equatable, Identifiable {
     enum Kind: Equatable {
         case level, usedUp, reset, runsOut

@@ -27,7 +27,6 @@ struct AppModelSessionListTests {
             "appearance.island.v8.topBar.completedStaleThreshold",
             "appearance.island.v8.topBar.idleSessions",
             "app.suppressFrontmostNotifications",
-            "feature.completionReply.enabled",
             "overlay.sound.muted",
         ].forEach(UserDefaults.standard.removeObject(forKey:))
     }
@@ -396,6 +395,27 @@ struct AppModelSessionListTests {
         #expect(model.notchListSessions.map(\.id) == ["done"])
         #expect(model.surfacedSessions.count == 2) // The header still counts it.
         #expect(AppModel().appearancePreferences(for: .topBar).idleSessions == .hidden)
+    }
+
+    @Test
+    func whatNeedsTheUserComesFirst() {
+        let now = Date()
+        let model = AppModel()
+        var sessions = [
+            listSession(id: "working", phase: .running, updatedAt: now),
+            listSession(id: "done", phase: .completed, updatedAt: now.addingTimeInterval(-10)),
+            listSession(id: "stopped", phase: .completed, updatedAt: now.addingTimeInterval(-60)),
+            listSession(id: "waiting", phase: .waitingForApproval, updatedAt: now.addingTimeInterval(-90)),
+        ]
+        for index in sessions.indices { sessions[index].isProcessAlive = true }
+        sessions[2].lastTurnFailed = true
+        model.state = SessionState(sessions: sessions)
+        model.overlayPlacementDiagnostics = placementDiagnostics(mode: .topBar)
+        #expect(model.notchListSessions.map(\.id) == ["waiting", "stopped", "done", "working"])
+        #expect(model.lastSessionNeedingUser == "stopped")
+
+        model.state = SessionState(sessions: [sessions[3]])
+        #expect(model.lastSessionNeedingUser == nil) // Nothing to part it from.
     }
 
     @Test

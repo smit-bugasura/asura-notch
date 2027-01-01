@@ -15,6 +15,21 @@ public struct ClaudeLog: Equatable, Sendable {
         public internal(set) var hasFailed = false
     }
 
+    /// One step of Claude's own to-do list.
+    public struct Goal: Equatable, Sendable, Identifiable {
+        public enum Status: Equatable, Sendable { case open, current, done }
+
+        public internal(set) var id: String
+        public let title: String
+        public internal(set) var status: Status
+
+        public init(id: String, title: String, status: Status) {
+            self.id = id
+            self.title = title
+            self.status = status
+        }
+    }
+
     public struct PullRequest: Equatable, Sendable {
         public let number: Int
         public let url: URL
@@ -23,6 +38,13 @@ public struct ClaudeLog: Equatable, Sendable {
     public let path: String
     /// The newest ones, oldest first.
     public private(set) var steps: [Step] = []
+    /// Claude's list, once it worked on it since the user's last message.
+    public var goals: [Goal] { hasTouchedGoals ? allGoals : [] }
+    private var allGoals: [Goal] = []
+    private var hasTouchedGoals = false
+    /// Lines that Claude's edits added and removed since the user's last message.
+    public private(set) var addedLines = 0
+    public private(set) var removedLines = 0
     public private(set) var promptedAt: Date?
     /// The first picture in the user's message, made small.
     public private(set) var promptPicture: Data?
@@ -87,6 +109,40 @@ public struct ClaudeLog: Equatable, Sendable {
         }
     }
 
+    /// Claude keeps its list with one of three tools, depending on its version and app.
+    private mutating func updateGoals(_ call: [String: Any]) {
+        guard let tool = call["name"] as? String, let input = call["input"] as? [String: Any] else { return }
+        let statuses: [String: Goal.Status] = ["pending": .open, "in_progress": .current, "completed": .done]
+        if tool == "TodoWrite" || tool.hasSuffix("__update_plan") {
+            if let items = (input["todos"] ?? input["items"]) as? [[String: Any]] {
+                allGoals = items.enumerated().compactMap { index, item in
+                    (item["content"] as? String).map {
+                        Goal(id: "\(index + 1)", title: $0, status: statuses[item["status"] as? String ?? ""] ?? .open)
+                    }
+                }
+            }
+            if input["advance"] as? Bool == true {
+                for index in allGoals.indices where allGoals[index].status == .current { allGoals[index].status = .done }
+                if let next = allGoals.firstIndex(where: { $0.status == .open }) { allGoals[next].status = .current }
+            }
+            for number in input["done"] as? [Int] ?? [] where allGoals.indices.contains(number - 1) {
+                allGoals[number - 1].status = .done
+            }
+            if let number = input["start"] as? Int, allGoals.indices.contains(number - 1) { allGoals[number - 1].status = .current }
+        } else if tool == "TaskCreate", let id = call["id"] as? String, let title = input["subject"] as? String {
+            allGoals.append(Goal(id: id, title: title, status: .open))
+        } else if tool == "TaskUpdate", let id = input["taskId"].map({ "\($0)" }), let index = allGoals.firstIndex(where: { $0.id == id }) {
+            if input["status"] as? String == "deleted" {
+                allGoals.remove(at: index)
+            } else if let status = statuses[input["status"] as? String ?? ""] {
+                allGoals[index].status = status
+            }
+        } else {
+            return
+        }
+        hasTouchedGoals = true
+    }
+
     private mutating func add(_ record: [String: Any]) {
         guard record["isSidechain"] as? Bool != true else { return }
         if let value = record["gitBranch"] as? String, !value.isEmpty { branch = value == "HEAD" ? nil : value }
@@ -114,6 +170,7 @@ public struct ClaudeLog: Equatable, Sendable {
                 if tokens > Self.smallLimit + 30_000 { shortensAt = Self.largeLimit }
             }
             for block in blocks where block["type"] as? String == "tool_use" {
+                updateGoals(block)
                 guard let id = block["id"] as? String, let tool = block["name"] as? String,
                       !Self.quietTools.contains(tool), !tool.hasPrefix("mcp__ccd_"),
                       !steps.contains(where: { $0.id == id }) else { continue }
@@ -127,6 +184,21 @@ public struct ClaudeLog: Equatable, Sendable {
                 if steps.count > Self.maxSteps { steps.removeFirst() }
             }
         case "user":
+            if let result = record["toolUseResult"] as? [String: Any] {
+                if let number = (result["task"] as? [String: Any])?["id"],
+                   let call = blocks.first(where: { $0["type"] as? String == "tool_result" })?["tool_use_id"] as? String,
+                   let index = allGoals.firstIndex(where: { $0.id == call }) {
+                    allGoals[index].id = "\(number)"
+                }
+                let hunks = result["structuredPatch"] as? [[String: Any]] ?? []
+                for line in hunks.flatMap({ $0["lines"] as? [String] ?? [] }) {
+                    if line.hasPrefix("+") { addedLines += 1 } else if line.hasPrefix("-") { removedLines += 1 }
+                }
+                // A new file comes without a patch.
+                if hunks.isEmpty, result["type"] as? String == "create", let content = result["content"] as? String {
+                    addedLines += content.split(separator: "\n", omittingEmptySubsequences: false).count - (content.hasSuffix("\n") ? 1 : 0)
+                }
+            }
             for block in blocks where block["type"] as? String == "tool_result" {
                 guard let index = steps.lastIndex(where: { $0.id == block["tool_use_id"] as? String }) else { continue }
                 steps[index].isRunning = false
@@ -136,6 +208,10 @@ public struct ClaudeLog: Equatable, Sendable {
             guard ClaudeTranscriptDiscovery.promptText(from: record) != nil
                     || (!pictures.isEmpty && record["isMeta"] as? Bool != true) else { return }
             steps = []
+            addedLines = 0
+            removedLines = 0
+            hasTouchedGoals = false
+            if allGoals.allSatisfy({ $0.status == .done }) { allGoals = [] }
             promptedAt = (record["timestamp"] as? String).flatMap { try? Date($0, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true)) }
             promptPicture = nil
             guard let text = (pictures.first?["source"] as? [String: Any])?["data"] as? String,

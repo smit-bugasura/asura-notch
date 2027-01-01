@@ -21,8 +21,6 @@
 "settings.general.hapticFeedback.note" = "A light tap when the notch opens under your pointer.";
 "settings.general.suppressFrontmostNotifications" = "No cards for the session in front";
 "settings.general.suppressFrontmostNotifications.note" = "You are already looking at it.";
-"settings.general.completionReply" = "Answer on reply cards";
-"settings.general.completionReply.note" = "Adds a text field. Works in Ghostty and tmux.";
 "settings.general.showCodexUsage" = "Show Codex usage";
 "settings.general.activated" = "Activated";
 "settings.general.updateAvailable" = "Update available";
@@ -184,7 +182,6 @@
 
 
 /* Island Panel - Subagents & Tasks */
-"tasks.summary" = "Tasks (%lld completed, %lld in progress, %lld pending)";
 
 /* Island Panel - Question */
 "question.submit" = "Submit Answers";
@@ -440,7 +437,7 @@
 "extras.feature.memory" = "Chat memory";
 "extras.feature.memory.note" = "A small ring that fills up until Claude shortens the chat.";
 "extras.feature.fuse" = "Fuse";
-"extras.feature.fuse.note" = "Burns under Asura when a limit would run out before it resets.";
+"extras.feature.fuse.note" = "Burns under Asura when a limit would run out before it resets. Click it to see the curve.";
 "extras.feature.treasure" = "Treasure";
 "extras.feature.treasure.note" = "What Claude costs with an API key, as a stack of coins for each day. Hidden on a Claude plan.";
 "extras.feature.film" = "Hide in full screen";
@@ -502,3 +499,58 @@
 "film.goodbye" = "Enjoy the film!";
 "film.goodbye.note" = "I'll call if you're needed";
 "film.call" = "%@ needs you";
+
+"extras.feature.messages" = "Write to a session";
+"extras.feature.messages.note" = "Send the next message from the notch. When a limit is used up, it waits and goes out once the limit is back.";
+"extras.feature.goals" = "Claude's checklist";
+"extras.feature.goals.note" = "How far Claude is in its own list, like 3 of 5. Open a session to see the steps.";
+"extras.feature.changes" = "Changed lines";
+"extras.feature.changes.note" = "How many lines Claude added and removed since your last message.";
+"extras.feature.callAgain" = "A second call";
+"extras.feature.callAgain.note" = "Asura calls once more when a request still waits after 2 minutes.";
+"extras.feature.confirm" = "Show that a click worked";
+"extras.feature.confirm.note" = "“Allowed” stays for a moment before the notch closes.";
+"extras.feature.glow" = "Glow";
+"extras.feature.glow.note" = "The edge of the notch glows amber when a session needs you, and green when it is done.";
+"extras.feature.quiet" = "Quiet while you focus";
+"extras.feature.quiet.note" = "While the focus timer runs, finished sessions wait for one summary at the end. Requests still come through.";
+
+"message.placeholder.waits" = "Write now, it goes out at %@";
+"message.sending" = "Sending…";
+"message.waits" = "Goes out at %@";
+"message.edit" = "Edit";
+"message.cancel" = "Cancel";
+"message.again" = "Send now";
+"message.late" = "Your Mac was off when the limit came back.";
+"message.send" = "Send";
+"message.failed" = "Not sent";
+"message.failed.note" = "Open the notch";
+"message.copied" = "Message copied";
+"message.paste" = "Press ⌘V in the chat";
+"confirm.allowed" = "Allowed";
+"confirm.denied" = "Denied";
+"confirm.answered" = "Answered";
+"confirm.sent" = "Sent";
+"confirm.queued" = "Saved for later";
+"confirm.carriesOn" = "%@ carries on";
+"confirm.denied.note" = "%@ looks for another way";
+"confirm.queued.note" = "Goes out at %@";
+"request.still" = "Still waiting";
+"request.since" = "%@ asked %d minutes ago";
+"row.needsYes" = "Needs a yes";
+"row.stopped" = "Stopped";
+"row.open" = "Open";
+"row.answer" = "Has a question";
+"row.deny" = "Deny";
+"row.allow" = "Allow";
+"row.changed" = "%d lines added and %d removed since your last message";
+"goals.progress" = "%d of %d";
+"focus.summary" = "Well done, %d minutes";
+"focus.summary.note" = "Here's what you missed";
+"focus.held.one" = "1 thing can wait";
+"focus.held" = "%d things can wait";
+"fuse.limit" = "Limit";
+"fuse.now" = "Now";
+"fuse.early" = "%@ before it resets";
+"fuse.used" = "%d%% used";
+"fuse.help" = "Show how the limit was used";

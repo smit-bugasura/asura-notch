@@ -9,10 +9,11 @@ enum NotchFeature: String, CaseIterable, Codable {
     case todo, music, meeting, focus, usage, recap, outfits, icons
     case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones, shelf, clipboard, sameFile
     case crew, trail, branch, memory, fuse, treasure, film
+    case messages, goals, changes, callAgain, confirm, glow, quiet
 
     /// Shown as their own group in Settings.
-    static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .restart]
-    static let sessionFeatures: [NotchFeature] = [.crew, .trail, .branch, .memory, .icons, .outfits, .sameFile, .tasks]
+    static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .callAgain, .confirm, .glow, .restart]
+    static let sessionFeatures: [NotchFeature] = [.messages, .goals, .changes, .crew, .trail, .branch, .memory, .icons, .outfits, .sameFile, .tasks]
     static let limitFeatures: [NotchFeature] = [.fuse, .treasure, .usageAlerts, .usage]
 
     /// A Mac without a battery has nothing to tell about it.
@@ -47,6 +48,13 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .fuse: .orange
         case .treasure: .yellow
         case .film: .indigo
+        case .messages: .blue
+        case .goals: .teal
+        case .changes: .green
+        case .callAgain: .orange
+        case .confirm: .green
+        case .glow: .yellow
+        case .quiet: .purple
         }
     }
 
@@ -78,6 +86,13 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .fuse: "flame.fill"
         case .treasure: "dollarsign.circle.fill"
         case .film: "film.fill"
+        case .messages: "arrow.up.message.fill"
+        case .goals: "checklist.checked"
+        case .changes: "plus.forwardslash.minus"
+        case .callAgain: "bell.and.waves.left.and.right.fill"
+        case .confirm: "checkmark.circle.fill"
+        case .glow: "light.max"
+        case .quiet: "moon.fill"
         }
     }
 }
@@ -105,6 +120,25 @@ struct FocusTimer: Equatable {
     var isBreak: Bool
     var start: Date
     var end: Date
+}
+
+/// What the user just did, shown in the card for a moment before it closes.
+struct Confirmation: Equatable {
+    enum Kind: String {
+        case allowed, denied, answered, sent, queued
+    }
+
+    let id = UUID()
+    let kind: Kind
+    let sessionID: String
+    /// The command or the words it was about.
+    let detail: String?
+}
+
+/// What finished while the user was focused.
+struct FocusSummary: Equatable {
+    let minutes: Int
+    let sessionIDs: [String]
 }
 
 struct DailyRecap: Codable, Equatable {
@@ -154,6 +188,17 @@ final class NotchExtras {
     let clipboard = ClipboardHistory()
     let logs = SessionLogs()
     let film = FilmTime()
+    let messages = NotchMessages()
+    private(set) var usageHistory = UsageHistory()
+    /// The fuse is open and shows how the limit was used.
+    var showsCurve = false
+    private(set) var confirmation: Confirmation?
+    /// Sessions that finished during the focus time, oldest first.
+    private(set) var missed: [String] = []
+    var focusSummary: FocusSummary?
+    /// Since when each session waits for the user, and for which request.
+    @ObservationIgnored private(set) var waits: [String: (request: UUID, since: Date)] = [:]
+    @ObservationIgnored private var calls: [String: Task<Void, Never>] = [:]
     private(set) var sameFileEdits = SameFileEdits()
     var quickNotice: QuickNotice?
     @ObservationIgnored private var batteryWatch: BatteryWatch?
@@ -178,6 +223,15 @@ final class NotchExtras {
         self.model = model
         logs.model = model
         film.model = model
+        messages.model = model
+        messages.start()
+        if let data = UserDefaults.standard.data(forKey: UsageHistory.defaultsKey) {
+            do {
+                usageHistory = try JSONDecoder().decode(UsageHistory.self, from: data)
+            } catch {
+                model.lastActionMessage = "Could not read how the limits were used: \(error.localizedDescription)"
+            }
+        }
         if let data = UserDefaults.standard.data(forKey: DailyRecap.defaultsKey) {
             do {
                 recap = try JSONDecoder().decode(DailyRecap.self, from: data)
@@ -310,6 +364,7 @@ final class NotchExtras {
         if nowPlaying == nil { readCurrentTrack() }
         watchTasks()
         logs.showsTreasure = false
+        showsCurve = false
         logs.watch()
         logs.readCosts()
     }
@@ -415,6 +470,13 @@ final class NotchExtras {
 
     /// Runs after every usage reading, about twice a minute.
     func checkLimits(now: Date = .now) {
+        if features.contains(.fuse), let limits = model?.usageLimits, usageHistory.add(limits, now: now) {
+            do {
+                UserDefaults.standard.set(try JSONEncoder().encode(usageHistory), forKey: UsageHistory.defaultsKey)
+            } catch {
+                model?.lastActionMessage = "Could not save how the limits were used: \(error.localizedDescription)"
+            }
+        }
         guard features.contains(.usageAlerts), let model else { return }
         var log = alertLog
         let new = log.check(model.usageLimits, levels: model.asura.alertLevels, warnsEarly: features.contains(.fuse), now: now)
@@ -693,16 +755,40 @@ final class NotchExtras {
         let minutes = isBreak ? model.asura.breakMinutes : model.asura.focusMinutes
         let timer = FocusTimer(isBreak: isBreak, start: .now, end: .now.addingTimeInterval(Double(minutes) * 60))
         focus = timer
+        if !isBreak { missed = [] }
         focusTask?.cancel()
         focusTask = Task { [weak self] in
             guard (try? await Task.sleep(until: .now + .seconds(minutes * 60), clock: .continuous)) != nil,
                   let self, let model = self.model else { return }
             NotificationSoundService.playNotification(isMuted: model.isSoundMuted)
-            if isBreak { self.stopFocus() } else { self.startFocus(isBreak: true) }
+            if isBreak {
+                self.stopFocus()
+            } else {
+                let ids = self.missed
+                self.startFocus(isBreak: true)
+                self.showSummary(FocusSummary(minutes: minutes, sessionIDs: ids))
+            }
         }
     }
 
+    /// Keeps the news that a session is done until the focus time ends. Requests still come
+    /// through, because an agent stands still until they are answered.
+    func holdsBack(_ session: AgentSession) -> Bool {
+        guard features.contains(.quiet), let focus, !focus.isBreak, session.phase == .completed else { return false }
+        missed.removeAll { $0 == session.id }
+        missed.append(session.id)
+        return true
+    }
+
+    private func showSummary(_ summary: FocusSummary) {
+        guard let model, !film.isOn, model.notchStatus == .closed, !summary.sessionIDs.isEmpty else { return }
+        focusSummary = summary
+        // Unlike a click, this leaves the keyboard with the app the user works in.
+        model.notchOpen(reason: .boot)
+    }
+
     func stopFocus() {
+        missed = []
         focusTask?.cancel()
         focusTask = nil
         focus = nil
@@ -734,8 +820,62 @@ final class NotchExtras {
             starts[session.id] = runStarts[session.id] ?? now
         }
         runStarts = starts
+        trackWaits(sessions, now: now)
+        messages.sessionsChanged()
         if features.contains(.sameFile) { trackEdits(event, sessions: sessions) }
         logs.findParents()
+    }
+
+    // MARK: - Requests
+
+    /// Asks once more when a request still waits after this time.
+    static let callAgainDelay: TimeInterval = 120
+
+    private func trackWaits(_ sessions: [AgentSession], now: Date) {
+        var next: [String: (request: UUID, since: Date)] = [:]
+        for session in sessions where session.phase.requiresAttention {
+            guard let request = session.permissionRequest?.id ?? session.questionPrompt?.id else { continue }
+            if let known = waits[session.id], known.request == request {
+                next[session.id] = known
+                continue
+            }
+            next[session.id] = (request, now)
+            calls[session.id]?.cancel()
+            calls[session.id] = Task { [weak self] in
+                guard (try? await Task.sleep(for: .seconds(Self.callAgainDelay))) != nil else { return }
+                self?.callAgain(for: session.id, request: request)
+            }
+        }
+        for id in calls.keys where next[id] == nil { calls.removeValue(forKey: id)?.cancel() }
+        waits = next
+    }
+
+    func callAgain(for sessionID: String, request: UUID) {
+        guard features.contains(.callAgain), waits[sessionID]?.request == request, let model, model.notchStatus == .closed,
+              model.surfacedSessions.contains(where: { $0.id == sessionID }) else { return }
+        model.overlay.presentNotificationSurface(.sessionList(actionableSessionID: sessionID))
+    }
+
+    /// Shows that a click worked, then closes the card. Without a card on screen there is nothing to show.
+    func confirm(_ kind: Confirmation.Kind, for sessionID: String, detail: String? = nil) {
+        guard let model, model.notchSurface.sessionID == sessionID, model.notchOpenReason == .notification else { return }
+        guard features.contains(.confirm) else {
+            model.notchClose()
+            return
+        }
+        let new = Confirmation(kind: kind, sessionID: sessionID, detail: detail)
+        confirmation = new
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.2))
+            guard let self, self.confirmation?.id == new.id else { return }
+            self.model?.notchClose()
+        }
+    }
+
+    /// Call when the notch closes or shows something else.
+    func surfaceChanged(isClosed: Bool) {
+        if confirmation != nil { confirmation = nil }
+        if isClosed, focusSummary != nil { focusSummary = nil }
     }
 
     private func trackEdits(_ event: AgentEvent, sessions: [AgentSession]) {

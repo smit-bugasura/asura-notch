@@ -213,6 +213,7 @@ final class OverlayUICoordinator {
             appModel?.measuredNotificationContentHeight = 0
         }
 
+        appModel?.extras.surfaceChanged(isClosed: status == .closed)
         notchSurface = surface
         notchOpenReason = reason
         notchStatus = status
@@ -302,7 +303,7 @@ final class OverlayUICoordinator {
     // MARK: - Pointer tracking
 
     var shouldAutoCollapseOnMouseLeave: Bool {
-        guard notchStatus == .opened else {
+        guard notchStatus == .opened, !isWritingMessage else {
             return false
         }
 
@@ -312,6 +313,12 @@ final class OverlayUICoordinator {
 
         return notchOpenReason == .notification
             && notchSurface.autoDismissesWhenPresentedAsNotification(session: activeNotchCardSession)
+    }
+
+    /// A message that is not finished keeps the notch open.
+    private var isWritingMessage: Bool {
+        guard let appModel, let id = notchSurface.sessionID ?? appModel.expandedReplySessionID else { return false }
+        return appModel.extras.messages.drafts[id]?.isEmpty == false
     }
 
     var autoCollapseOnMouseLeaveRequiresPriorSurfaceEntry: Bool {
@@ -397,7 +404,8 @@ final class OverlayUICoordinator {
     }
 
     func reconcileNotchSurfaceAfterStateChange() {
-        guard notchSurface.isNotificationCard else {
+        // The card already tells what the user did, and then closes by itself.
+        guard notchSurface.isNotificationCard, appModel?.extras.confirmation == nil else {
             return
         }
 
@@ -472,7 +480,7 @@ final class OverlayUICoordinator {
     }
 
     var shouldDeferTimedNotificationAutoCollapse: Bool {
-        isPointerInsideNotchSurface
+        isPointerInsideNotchSurface || isWritingMessage
             || overlayPanelController.isPointInExpandedArea(currentPointerLocation)
     }
 
