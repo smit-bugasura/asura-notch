@@ -26,27 +26,17 @@ jobs:
         timeout-minutes: 15
         run: |
           swift build --build-tests 2>&1 | tail -3
-          set +e; bad=0; sysctl -n hw.ncpu
-          for n in 1 2 3 4; do
+          set +e
+          for n in 1 2 3 4 5; do
             swift test --skip-build > test.log 2>&1 & p=$!
-            for i in $(seq 75); do kill -0 $p 2>/dev/null || break; sleep 1; done
-            if kill -0 $p 2>/dev/null; then
-              echo "RUN $n STILL RUNNING"
-              for h in $(pgrep -x swiftpm-testing-helper); do ps -o pid,pcpu,etime,args -p $h | cut -c1-90; pgrep -lP $h; sample $h 1 -file hang$h.txt >/dev/null 2>&1; echo "SAMPLE $h"; grep -vE "^ *$" hang$h.txt | sed -n '/Call graph/,/Total number/p' | cut -c1-210 | head -150; done
-              pkill -x swiftpm-testing-helper
-            fi
+            for i in $(seq 60); do kill -0 $p 2>/dev/null || break; sleep 1; done
+            if kill -0 $p 2>/dev/null; then echo "RUN $n STILL RUNNING"; ps -Ao pid,ppid,etime,command | grep -E "testing-helper|swift-test|[ /]nc " | grep -v grep | cut -c1-140; pkill -f swiftpm-testing-helper; pkill -x nc; kill $p; fi
             wait $p; c=$?; echo "RUN $n exit $c after ${i}s"
-            python3 - <<'P'
-          import re
-          t=open('test.log',errors='replace').read(); st=re.findall(r'◇ Test (.+?) started\.',t); dn=set(re.findall(r'[✔✘] Test (.+?) (?:passed|failed|with \d+ test cases? (?:passed|failed))',t))
-          print('UNFINISHED',[x for x in st if x not in dn and not x.startswith('run')][:60])
-          P
-            grep -E "✘|unexpected|Fatal|Test run with" test.log | cut -c1-300 | head -20
-            [ $c = 0 ] || bad=1
-            grep -q "unexpected signal" test.log && break
+            grep -vE "^◇|^✔|^\[" test.log | cut -c1-400 | tail -12
+            [ $c = 0 ] || { echo "LAST STARTED"; grep -E "^◇" test.log | tail -25; break; }
           done
-          [ $bad = 0 ] && exit 0
-          sleep 15
+          [ $c = 0 ] && exit 0
+          sleep 20; ls -la ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports
           for f in ~/Library/Logs/DiagnosticReports/*.ips; do echo "REPORT $f"; python3 - "$f" <<'P'
           import json,sys
           t=open(sys.argv[1]).read(); d=json.loads(t[t.index('\n'):])
@@ -54,6 +44,13 @@ jobs:
           im=d['usedImages']; th=d['threads'][d['faultingThread']]; print(th.get('queue'),th.get('name'))
           for x in th['frames'][:45]: print(im[x['imageIndex']].get('name'),x.get('symbol'),x.get('sourceFile'),x.get('sourceLine'),x['imageOffset'])
           P
+          done
+          B=$PWD/.build/debug/AsuraNotchPackageTests.xctest/Contents/MacOS/AsuraNotchPackageTests
+          H=$(dirname $(dirname $(xcrun -f swift)))/libexec/swift/pm/swiftpm-testing-helper
+          for m in 1 2 3; do
+            lldb --batch -o run -o "thread backtrace" -- $H --test-bundle-path $B $B --testing-library swift-testing > lldb.log 2>&1 & q=$!
+            for i in $(seq 60); do kill -0 $q 2>/dev/null || break; sleep 1; done; kill $q 2>/dev/null
+            echo "LLDB $m"; grep -nE "stop reason|frame #|error:" lldb.log | cut -c1-260 | head -50; grep -q "stop reason" lldb.log && break
           done
           exit 1
 
