@@ -62,6 +62,8 @@ struct AlertsAndTasksTests {
         process.arguments = ["-e", "setpgrp(0,0); exec @ARGV", "/bin/zsh", "-c",
             ": /shell-snapshots/snapshot-x && eval 'nc -l 127.0.0.1 48733' < /dev/null && pwd -P >| /dev/null"]
         process.standardOutput = try FileHandle(forWritingTo: log)
+        // Left behind by a crash, it would otherwise hold the test run's output open and `swift test` would never end.
+        process.standardError = FileHandle.nullDevice
         try process.run()
         try await Task.sleep(for: .seconds(1))
 
