@@ -112,7 +112,7 @@ struct MessageBox: View {
                     Image(systemName: "arrow.up")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(draft.isEmpty ? .white.opacity(0.4) : .black)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 28, height: 28)
                         .background(.white.opacity(draft.isEmpty ? 0.12 : 1), in: Circle())
                 }
                 .buttonStyle(.plain)
@@ -120,9 +120,9 @@ struct MessageBox: View {
                 .accessibilityLabel(model.lang.t("message.send"))
             }
             .padding(.leading, 16)
-            .padding(.trailing, 5)
-            .padding(.vertical, 5)
-            .background(.white.opacity(0.1), in: Capsule())
+            .padding(.trailing, 4)
+            .frame(height: NotchShape.contentRadius * 2)
+            .background(.white.opacity(0.1), in: Capsule(style: .circular))
         }
     }
 }

@@ -31,18 +31,20 @@ struct NotchShape: Shape {
         path.addLine(to: CGPoint(x: rect.minX + topR, y: rect.maxY - botR))
 
         // Bottom-left rounded corner
-        path.addQuadCurve(
-            to: CGPoint(x: rect.minX + topR + botR, y: rect.maxY),
-            control: CGPoint(x: rect.minX + topR, y: rect.maxY)
+        path.addArc(
+            tangent1End: CGPoint(x: rect.minX + topR, y: rect.maxY),
+            tangent2End: CGPoint(x: rect.minX + topR + botR, y: rect.maxY),
+            radius: botR
         )
 
         // Bottom edge
         path.addLine(to: CGPoint(x: rect.maxX - topR - botR, y: rect.maxY))
 
         // Bottom-right rounded corner
-        path.addQuadCurve(
-            to: CGPoint(x: rect.maxX - topR, y: rect.maxY - botR),
-            control: CGPoint(x: rect.maxX - topR, y: rect.maxY)
+        path.addArc(
+            tangent1End: CGPoint(x: rect.maxX - topR, y: rect.maxY),
+            tangent2End: CGPoint(x: rect.maxX - topR, y: rect.maxY - botR),
+            radius: botR
         )
 
         // Right edge up to top-right inward curve
@@ -69,6 +71,11 @@ extension NotchShape {
     /// instead.
     static let openedTopRadius: CGFloat = 16
     static let openedBottomRadius: CGFloat = 32
+    /// The same margin left, right and below the last thing in the notch.
+    static let contentInset: CGFloat = 14
+    /// Runs parallel to the notch's own corner: the outer radius less the margin.
+    /// A box or button in the last line is twice as high, so its ends are round.
+    static let contentRadius = openedBottomRadius - contentInset
 
     static var opened: NotchShape {
         NotchShape(topCornerRadius: openedTopRadius, bottomCornerRadius: openedBottomRadius)

@@ -15,7 +15,6 @@ final class OverlayPanelController {
     static let maxVisibleSessionRows: Int = 10
     // Header 56, its line, the gap above the rows, the footer and the outer padding.
     private static let openedContentVerticalInsets: CGFloat = 78
-    private static let notificationMeasuredContentPadding: CGFloat = 8
     private static let openedEmptyStateHeight: CGFloat = 108
 
     private var panel: NotchPanel?
@@ -542,10 +541,9 @@ final class OverlayPanelController {
         if isNotificationMode {
             // Before its first render the card is measured off screen. A guess that is
             // too short cuts the buttons off, and the notch jumps when it is corrected.
-            let height = model.measuredNotificationContentHeight > 0
+            return model.measuredNotificationContentHeight > 0
                 ? model.measuredNotificationContentHeight
                 : NotchPanelView.cardHeight(model: model, width: width)
-            return height + Self.notificationMeasuredContentPadding
         }
 
         let rowHeights = visibleSessions.map { session -> CGFloat in

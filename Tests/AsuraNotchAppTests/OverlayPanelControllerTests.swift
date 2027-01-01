@@ -231,8 +231,9 @@ struct OverlayPanelControllerTests {
 
         let short = height(command: "npm test", others: 0)
         #expect(short > 150)
-        // Four more lines, then the "Show all" button.
+        // Four more lines.
         #expect(height(command: "a\nb\nc\nd\ne", others: 0) >= short + 4 * 13)
-        #expect(height(command: "npm test", others: 1) >= short + 20)
+        // "Show all" sits at the top, so the buttons stay the last thing in the notch.
+        #expect(height(command: "npm test", others: 1) == short)
     }
 }
