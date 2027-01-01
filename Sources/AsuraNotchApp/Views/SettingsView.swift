@@ -158,10 +158,6 @@ struct GeneralSettingsPane: View {
                     Text(lang.t("settings.general.suppressFrontmostNotifications"))
                     Text(lang.t("settings.general.suppressFrontmostNotifications.note"))
                 }
-                Toggle(isOn: $model.completionReplyEnabled) {
-                    Text(lang.t("settings.general.completionReply"))
-                    Text(lang.t("settings.general.completionReply.note"))
-                }
                 Toggle(isOn: $model.hapticFeedbackEnabled) {
                     Text(lang.t("settings.general.hapticFeedback"))
                     Text(lang.t("settings.general.hapticFeedback.note"))

@@ -16,7 +16,6 @@ final class AppModel {
     private static let notchRightSlotDefaultsKey = "appearance.island.v6.rightSlot"
     private static let notchCenterLabelDefaultsKey = "appearance.island.v6.centerLabel"
     private static let showCodexUsageDefaultsKey = "app.showCodexUsage"
-    private static let completionReplyEnabledDefaultsKey = "feature.completionReply.enabled"
     private static let suppressFrontmostNotificationsDefaultsKey = "app.suppressFrontmostNotifications"
     private static let legacyNotchSessionStateIndicatorDefaultsKey = "appearance.island.v8.stateIndicator"
     private static let legacyNotchSessionGroupDefaultsKey = "appearance.island.v8.sessionGroup"
@@ -315,13 +314,6 @@ final class AppModel {
             UserDefaults.standard.set(showCodexUsage, forKey: Self.showCodexUsageDefaultsKey)
         }
     }
-    var completionReplyEnabled: Bool = false {
-        didSet {
-            guard hasFinishedInit, completionReplyEnabled != oldValue else { return }
-            UserDefaults.standard.set(completionReplyEnabled, forKey: Self.completionReplyEnabledDefaultsKey)
-            refreshOverlayPlacementIfVisible()
-        }
-    }
     var suppressFrontmostNotifications: Bool = true {
         didSet {
             guard hasFinishedInit, suppressFrontmostNotifications != oldValue else { return }
@@ -598,7 +590,6 @@ final class AppModel {
             Self.showDockIconDefaultsKey: false,
             Self.hapticFeedbackEnabledDefaultsKey: false,
             Self.keepNotchOpenUntilDecisionDefaultsKey: false,
-            Self.completionReplyEnabledDefaultsKey: false,
             Self.suppressFrontmostNotificationsDefaultsKey: true,
         ])
         isSoundMuted = UserDefaults.standard.bool(forKey: Self.soundMutedDefaultsKey)
@@ -621,7 +612,6 @@ final class AppModel {
                 atPath: CodexRolloutDiscovery.defaultRootURL.path
             )
         }
-        completionReplyEnabled = UserDefaults.standard.bool(forKey: Self.completionReplyEnabledDefaultsKey)
         launchAtLoginEnabled = LaunchAtLoginService.shared.isEnabled
         appearanceSettingsProfile = NotchAppearanceDisplayProfile(
             rawValue: UserDefaults.standard.string(forKey: Self.appearanceProfileSettingsDefaultsKey) ?? ""
@@ -769,8 +759,11 @@ final class AppModel {
 
     var notchSessionSections: [NotchSessionSection] {
         let threshold = completedStaleThreshold.seconds
+        let missed = extras.focusSummary?.sessionIDs
         let sessions = sortNotchSessions(surfacedSessions).filter {
-            notchIdleSessions != .hidden || !$0.isIdleInNotch(at: .now, threshold: threshold)
+            // After the focus time only what is new.
+            if let missed { return missed.contains($0.id) || $0.phase.requiresAttention }
+            return notchIdleSessions != .hidden || !$0.isIdleInNotch(at: .now, threshold: threshold)
         }
         switch notchSessionGroup {
         case .none:
@@ -816,7 +809,14 @@ final class AppModel {
     private func sortNotchSessions(_ sessions: [AgentSession]) -> [AgentSession] {
         switch notchSessionSort {
         case .attention:
-            return sessions
+            // Who waits for the user, who stopped, what is done, what is at work, and the rest.
+            let now = Date.now
+            let groups = Dictionary(grouping: sessions) { session in
+                if needsUser(session, at: now) { return session.phase.requiresAttention ? 0 : 1 }
+                if session.phase == .running { return 3 }
+                return session.isIdleInNotch(at: now, threshold: completedStaleThreshold.seconds) ? 4 : 2
+            }
+            return (0...4).flatMap { groups[$0] ?? [] }
         case .lastUpdate:
             return sessions.sorted { lhs, rhs in
                 if lhs.notchActivityDate == rhs.notchActivityDate {
@@ -825,6 +825,20 @@ final class AppModel {
                 return lhs.notchActivityDate > rhs.notchActivityDate
             }
         }
+    }
+
+    /// Waits for an answer, or stopped before it was done.
+    func needsUser(_ session: AgentSession, at date: Date) -> Bool {
+        session.phase.requiresAttention || (session.phase == .completed && session.lastTurnFailed
+            && !session.isIdleInNotch(at: date, threshold: completedStaleThreshold.seconds))
+    }
+
+    /// The last session above the line that parts who needs the user from the others.
+    var lastSessionNeedingUser: String? {
+        guard notchSessionSort == .attention, notchSessionGroup == .none else { return nil }
+        let sessions = notchListSessions, now = Date.now
+        let count = sessions.prefix { needsUser($0, at: now) }.count
+        return count > 0 && count < sessions.count ? sessions[count - 1].id : nil
     }
 
     private func stateGroupedSections(for sessions: [AgentSession]) -> [NotchSessionSection] {
@@ -1307,7 +1321,7 @@ final class AppModel {
         }
 
         let resolution = permissionResolution(for: approved)
-        dismissNotificationSurfaceIfPresent(for: sessionID)
+        extras.confirm(approved ? .allowed : .denied, for: sessionID, detail: session.currentCommandPreviewText)
         state.resolvePermission(sessionID: session.id, resolution: resolution)
         synchronizeSelection()
         refreshOverlayPlacementIfVisible()
@@ -1343,7 +1357,12 @@ final class AppModel {
             message = "Sending your feedback to \(session.title)."
         }
 
-        dismissNotificationSurfaceIfPresent(for: sessionID)
+        switch action {
+        case .allowOnce, .allowWithUpdates:
+            extras.confirm(.allowed, for: sessionID, detail: session.permissionRequest?.plan == nil ? session.currentCommandPreviewText : nil)
+        case .deny: extras.confirm(.denied, for: sessionID, detail: session.currentCommandPreviewText)
+        case let .feedback(text): extras.confirm(.sent, for: sessionID, detail: text)
+        }
         state.resolvePermission(sessionID: session.id, resolution: resolution)
         synchronizeSelection()
         refreshOverlayPlacementIfVisible()
@@ -1374,7 +1393,7 @@ final class AppModel {
             return
         }
 
-        dismissNotificationSurfaceIfPresent(for: sessionID)
+        extras.confirm(.answered, for: sessionID)
         state.answerQuestion(sessionID: session.id, response: answer)
         synchronizeSelection()
         refreshOverlayPlacementIfVisible()
@@ -1385,24 +1404,12 @@ final class AppModel {
         )
     }
 
+    /// Goes out at once, or when the limit is back.
     func replyToSession(_ session: AgentSession, text: String) {
-        dismissNotificationSurfaceIfPresent(for: session.id)
-        synchronizeSelection()
-        refreshOverlayPlacementIfVisible()
-
-        lastActionMessage = "Sending reply to \(session.title)…"
-
-        Task { [weak self] in
-            let success = await Task.detached(priority: .userInitiated) {
-                TerminalTextSender.send(text, to: session)
-            }.value
-
-            self?.lastActionMessage = success
-                ? "Sent reply to \(session.title)."
-                : "Failed to send reply to \(session.title)."
-        }
+        let waits = extras.messages.blockedUntil(session) != nil
+        extras.messages.submit(text, to: session)
+        extras.confirm(waits ? .queued : .sent, for: session.id, detail: text)
     }
-
 
     private func send(_ command: BridgeCommand, userMessage: String) {
         lastActionMessage = userMessage
@@ -1507,7 +1514,8 @@ final class AppModel {
               let sessionID = surface.sessionID,
               let session = state.session(id: sessionID),
               // The session that started a helper tells when all the work is done.
-              session.phase != .completed || extras.logs.parentSession(of: session) == nil else {
+              session.phase != .completed || extras.logs.parentSession(of: session) == nil,
+              !extras.holdsBack(session) else {
             return
         }
 

@@ -63,14 +63,8 @@ extension AgentSession {
     /// Row height matching the `NotchSessionRow` layout, plus 2pt between rows.
     @MainActor
     func estimatedNotchRowHeight(at date: Date, in model: AppModel) -> CGFloat {
-        let isIdle = isIdleInNotch(at: date, threshold: model.completedStaleThreshold.seconds)
-        var height = (isIdle && model.notchIdleSessions == .oneLine ? SessionLine<EmptyView>.shortHeight : SessionLine<EmptyView>.height) + 2
-        guard !isIdle else { return height }
-        if let tasks = claudeMetadata?.activeTasks, !tasks.isEmpty {
-            height += 17
-            height += CGFloat(tasks.count) * 16  // each task row (spacing 3 + text 13)
-        }
-        return height
+        let isShort = model.notchIdleSessions == .oneLine && isIdleInNotch(at: date, threshold: model.completedStaleThreshold.seconds)
+        return (isShort ? SessionLine<EmptyView>.shortHeight : SessionLine<EmptyView>.height) + 2
     }
 }
 
@@ -133,6 +127,8 @@ struct NotchPanelView: View {
     /// Room for the full Asura above the sessions or the notification card.
     static let asuraStageHeight: CGFloat = 96
     static let sessionHeaderHeight: CGFloat = 56
+    /// The line below the sessions that need the user.
+    static let partingLineHeight: CGFloat = 13
 
     /// Set to lay out only this part, so its height is known before it is shown.
     private var measured: MeasuredPart?
@@ -565,6 +561,15 @@ struct NotchPanelView: View {
                 shape.fill(model.notchBackgroundStyle.color)
             }
         }
+            .overlay(alignment: .bottom) {
+                if let glow = cardGlow {
+                    EdgeGlow(color: glow.color, fades: glow.fades)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .clipShape(shape)
+                        .id(glow.id)
+                        .transition(.opacity)
+                }
+            }
             .overlay {
                 shape.stroke(
                     Color.white.opacity(usesOpenedVisualState ? model.notchBackgroundStyle.openedEdgeStrokeOpacity : 0),
@@ -579,6 +584,19 @@ struct NotchPanelView: View {
                 .timingCurve(0.4, 0, 0.2, 1, duration: 0.45),
                 value: closedPill.resolvedWidth
             )
+    }
+
+    /// Amber while a card asks something, green when its session is done.
+    private var cardGlow: (id: String, color: Color, fades: Bool)? {
+        guard usesOpenedVisualState, isNotificationMode, model.asura.features.contains(.glow),
+              let session = model.activeNotchCardSession else { return nil }
+        if let confirmation = model.extras.confirmation {
+            return confirmation.kind == .denied ? nil : (confirmation.id.uuidString, NotchDesignPalette.Status.completed, true)
+        }
+        let id = notificationCardIdentity(for: session)
+        if session.phase.requiresAttention { return (id, NotchDesignPalette.Status.waitingAggregate, false) }
+        guard session.phase == .completed else { return nil }
+        return (id, session.lastTurnFailed ? NotchDesignPalette.Status.failed : NotchDesignPalette.Status.completed, true)
     }
 
     private var transitionSurfaceShape: OpenedNotchSurfaceShape {
@@ -860,7 +878,18 @@ struct NotchPanelView: View {
                     if !model.notchListSessions.isEmpty {
                         Group {
                             if let fuse = model.extras.fuse(at: referenceDate) {
-                                FuseView(fuse: fuse, now: referenceDate, lang: lang).padding(.horizontal, sessionListSideInset)
+                                Button {
+                                    withAnimation(.easeOut(duration: 0.2)) { model.extras.showsCurve.toggle() }
+                                } label: {
+                                    if model.extras.showsCurve {
+                                        LimitCurve(fuse: fuse, points: model.extras.usageHistory.points(for: fuse), now: referenceDate, lang: lang)
+                                    } else {
+                                        FuseView(fuse: fuse, now: referenceDate, lang: lang).contentShape(Rectangle())
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .help(model.extras.showsCurve ? "" : lang.t("fuse.help"))
+                                .padding(.horizontal, sessionListSideInset)
                             } else {
                                 hairline
                             }
@@ -892,18 +921,29 @@ struct NotchPanelView: View {
     /// The one session a notification is about.
     @ViewBuilder
     private func sessionListContent(referenceDate: Date) -> some View {
-        if let session = model.activeNotchCardSession {
+        if let session = model.activeNotchCardSession, let confirmation = model.extras.confirmation {
+            confirmationCard(confirmation, session: session)
+        } else if let session = model.activeNotchCardSession {
+            // Nobody answered for a while, so this is the second call.
+            let since = session.phase.requiresAttention && model.asura.features.contains(.callAgain) ? model.extras.waits[session.id]?.since : nil
+            let waited = since.map { Date.now.timeIntervalSince($0) } ?? 0
+            let isSecondCall = waited >= NotchExtras.callAgainDelay - 1
             VStack(spacing: 0) {
                 if model.asura.showsStage {
                     let mood = AsuraMood(session: session, at: session.phase == .completed ? session.updatedAt : referenceDate)
                     stage(
                         mood: mood,
-                        headline: session.permissionRequest?.plan != nil && model.asura.features.contains(.plans)
+                        headline: isSecondCall ? lang.t("request.still") : session.permissionRequest?.plan != nil && model.asura.features.contains(.plans)
                             ? lang.t("plan.title", session.completionReplyRecipientName)
                             : lang.t("asura.mood.\(mood.rawValue)", session.completionReplyRecipientName),
                         project: model.projectGroupName(for: session)
                     ) {
-                        if let prompt = session.claudeMetadata?.conversationName ?? session.latestUserPromptText ?? session.spotlightHeadlinePromptText {
+                        if isSecondCall {
+                            Text(lang.t("request.since", session.completionReplyRecipientName, Int((waited / 60).rounded())))
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(.white.opacity(0.6))
+                                .lineLimit(1)
+                        } else if let prompt = session.claudeMetadata?.conversationName ?? session.latestUserPromptText ?? session.spotlightHeadlinePromptText {
                             Text(prompt)
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(.white.opacity(0.6))
@@ -934,7 +974,7 @@ struct NotchPanelView: View {
                     lang: model.lang,
                     onApprove: { model.approvePermission(for: session.id, action: $0) },
                     onAnswer: { model.answerQuestion(for: session.id, answer: $0) },
-                    onReply: TerminalTextSender.canReply(to: session, enabled: model.completionReplyEnabled)
+                    onReply: MessageSender.canMessage(session) && model.asura.features.contains(.messages)
                         ? { model.replyToSession(session, text: $0) } : nil,
                     onJump: { model.jumpToSession(session) }
                 )
@@ -956,6 +996,46 @@ struct NotchPanelView: View {
                 }
             }
         }
+    }
+
+    /// What the user just did, in the place of the buttons.
+    private func confirmationCard(_ confirmation: Confirmation, session: AgentSession) -> some View {
+        let agent = session.completionReplyRecipientName
+        return VStack(spacing: 0) {
+            stage(
+                mood: confirmation.kind == .denied ? .plan : .done,
+                headline: lang.t("confirm.\(confirmation.kind.rawValue)"),
+                project: model.projectGroupName(for: session)
+            ) {
+                Group {
+                    switch confirmation.kind {
+                    case .denied: Text(lang.t("confirm.denied.note", agent))
+                    case .queued:
+                        Text(model.extras.messages.messages[session.id]?.sendsAt.map { lang.t("confirm.queued.note", FuseView.time($0)) } ?? "")
+                    case .allowed, .answered, .sent: Text(lang.t("confirm.carriesOn", agent))
+                    }
+                }
+                .font(.system(size: 12.5))
+                .foregroundStyle(.white.opacity(0.6))
+                .lineLimit(1)
+            } trailing: {
+                EmptyView()
+            }
+            if let detail = confirmation.detail, !detail.isEmpty {
+                HStack(spacing: 12) {
+                    Text(detail)
+                        .font(.system(size: 12, design: [.allowed, .denied].contains(confirmation.kind) ? .monospaced : .default))
+                        .foregroundStyle(.white.opacity(0.86))
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if confirmation.kind != .denied { DoneMark() }
+                }
+                .padding(12)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.horizontal, sessionListSideInset)
+            }
+        }
+        .padding(.bottom, 14)
     }
 
     private func notificationCardIdentity(for session: AgentSession) -> String {
@@ -984,6 +1064,9 @@ struct NotchPanelView: View {
                 ForEach(section.sessions) { session in
                     sessionRow(session, referenceDate: referenceDate)
                     .modifier(Arrival(order: 4 + (shownIDs.firstIndex(of: session.id) ?? 0), hasArrived: hasArrived))
+                    if session.id == model.lastSessionNeedingUser {
+                        hairline.frame(height: Self.partingLineHeight)
+                    }
                 }
             }
         }
@@ -1002,7 +1085,7 @@ struct NotchPanelView: View {
             lang: model.lang,
             onApprove: { model.approvePermission(for: session.id, action: $0) },
             onAnswer: { model.answerQuestion(for: session.id, answer: $0) },
-            onReply: TerminalTextSender.canReply(to: session, enabled: model.completionReplyEnabled)
+            onReply: MessageSender.canMessage(session) && model.asura.features.contains(.messages)
                 ? { model.replyToSession(session, text: $0) } : nil,
             onJump: { model.jumpToSession(session) },
             onDismiss: session.isRemote ? { model.dismissSession(session.id) } : nil,
@@ -1022,14 +1105,22 @@ struct NotchPanelView: View {
         let session = model.notchClosedSpotlight
         // A project belongs to work, not to a greeting or a break.
         let isWork = ![.hello, .idle, .nap, .music, .meeting, .tired].contains(mood)
+        let summary = model.extras.focusSummary
+        let held = model.extras.focus?.isBreak == false ? model.extras.missed.count : 0
         return stage(
-            mood: mood,
-            headline: model.asura.showsStage
+            mood: summary == nil ? mood : .done,
+            headline: summary.map { lang.t("focus.summary", $0.minutes) }
+                ?? (held > 0 ? (held == 1 ? lang.t("focus.held.one") : lang.t("focus.held", held)) : nil)
+                ?? (model.asura.showsStage
                 ? lang.t("asura.mood.\(mood.rawValue)", session?.completionReplyRecipientName ?? "")
-                : lang.t("island.sessionList.title"),
-            project: isWork && model.asura.showsStage ? session.map { model.projectGroupName(for: $0) } : nil
+                : lang.t("island.sessionList.title")),
+            project: summary == nil && held == 0 && isWork && model.asura.showsStage ? session.map { model.projectGroupName(for: $0) } : nil
         ) {
-            SessionCounts(counts: sessionCounts(referenceDate: referenceDate))
+            if summary != nil {
+                Text(lang.t("focus.summary.note")).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.6))
+            } else {
+                SessionCounts(counts: sessionCounts(referenceDate: referenceDate))
+            }
         } trailing: {
             NotchStats(model: model)
         }
@@ -1467,7 +1558,6 @@ private struct NotchSessionRow: View {
                 if showsActionBody {
                     actionableBody.padding(.bottom, 12)
                 }
-                if !isIdle || isActionable { agentDetails }
                 if !tasks.isEmpty, presentation == .list {
                     BackgroundTasksView(tasks: tasks, extras: model.extras, lang: lang)
                         .contentShape(Rectangle())
@@ -1504,6 +1594,16 @@ private struct NotchSessionRow: View {
         }
     }
 
+    /// Allow and Deny fit into the row when the whole request can be read there.
+    /// A longer one is shown in full below, because the user decides from it.
+    private var inlineRequest: String? {
+        guard presentation == .list, !isReplyExpanded, model.asura.panelWidth != .compact, session.phase == .waitingForApproval,
+              let request = session.permissionRequest, !request.requiresTerminalApproval, request.plan == nil, request.change == nil,
+              let command = session.currentCommandPreviewText?.trimmedForNotificationCard,
+              !command.isEmpty, command.count <= 40, !command.contains(where: \.isNewline) else { return nil }
+        return command
+    }
+
     private func sessionLine(isIdle: Bool) -> some View {
         let prompt = session.spotlightHeadlinePromptText
         let helpers = model.extras.logs.helpers(of: session)
@@ -1523,8 +1623,28 @@ private struct NotchSessionRow: View {
         // A request or an open reply is shown in full right below.
         let memory = model.asura.features.contains(.memory) ? log?.memory : nil
         let isShortenedSoon = (memory ?? 0) >= SessionLogs.shortenedSoon && !isIdle
-        let detail: String? = if showsActionBody {
+        let message = model.extras.messages.messages[session.id]
+        let hasFailed = session.phase == .completed && session.lastTurnFailed && !isIdle
+        let goals = session.phase == .running ? model.extras.logs.goals(of: session) : []
+        let request = inlineRequest
+        let lead: (text: String, color: Color)? = if session.phase == .waitingForApproval {
+            (lang.t("row.needsYes"), NotchDesignPalette.Status.waitingForApproval)
+        } else if session.phase == .waitingForAnswer {
+            (lang.t("row.answer"), NotchDesignPalette.Status.waitingForAnswer)
+        } else if hasFailed {
+            (lang.t("row.stopped"), NotchDesignPalette.Status.failed)
+        } else if !goals.isEmpty {
+            (lang.t("goals.progress", goals.count { $0.status == .done }, goals.count), .white.opacity(0.62))
+        } else {
             nil
+        }
+        let sendsAt = message?.error == nil ? message?.sendsAt : nil
+        let detail: String? = if let request {
+            request
+        } else if showsActionBody {
+            nil
+        } else if let sendsAt, !isReplyExpanded {
+            lang.t("message.waits", FuseView.time(sendsAt))
         } else if isShortenedSoon {
             lang.t("memory.soon")
         } else if !helpers.isEmpty {
@@ -1542,9 +1662,11 @@ private struct NotchSessionRow: View {
             title: prompt ?? place,
             project: prompt == nil ? session.completionReplyRecipientName : place,
             // One plain line, without Markdown marks.
-            detail: detail?.replacing(#/[`*#]+/#, with: "").split(whereSeparator: \.isWhitespace).joined(separator: " "),
-            detailColor: isShortenedSoon ? NotchDesignPalette.Status.waitingAggregate : nil,
-            warning: clash.map {
+            detail: request ?? detail?.replacing(#/[`*#]+/#, with: "").split(whereSeparator: \.isWhitespace).joined(separator: " "),
+            detailColor: isShortenedSoon || sendsAt != nil ? NotchDesignPalette.Status.waitingAggregate : nil,
+            lead: isShort ? nil : lead,
+            hasFailed: hasFailed,
+            warning: isReplyExpanded ? nil : message?.error ?? clash.map {
                 let file = URL(filePath: $0.path).lastPathComponent
                 guard let name = other?.spotlightHeadlinePromptText else { return lang.t("sameFile.warning.unnamed", file) }
                 return lang.t("sameFile.warning", file, name)
@@ -1563,7 +1685,16 @@ private struct NotchSessionRow: View {
             isAnimated: isInteractive
         ) {
             HStack(spacing: 10) {
-                if isHighlighted, let terminal = session.spotlightTerminalBadge {
+                if request != nil {
+                    Button(session.permissionRequest?.secondaryActionTitle ?? lang.t("row.deny")) { onApprove?(.deny) }
+                        .buttonStyle(NotchActionButtonStyle(kind: .secondary, height: 28))
+                        .help(hasShortcuts ? "⌘N" : "")
+                    Button(session.permissionRequest?.primaryActionTitle ?? lang.t("row.allow")) { onApprove?(.allowOnce) }
+                        .buttonStyle(NotchActionButtonStyle(kind: .primary, height: 28))
+                        .help(hasShortcuts ? "⌘Y" : "")
+                } else if hasFailed, !isReplyExpanded {
+                    Button(lang.t("row.open"), action: onJump).buttonStyle(NotchActionButtonStyle(kind: .secondary, height: 28))
+                } else if isHighlighted, let terminal = session.spotlightTerminalBadge {
                     HStack(spacing: 4) {
                         Text(terminal)
                         Image(systemName: "arrow.up.forward").font(.system(size: 9, weight: .semibold))
@@ -1572,6 +1703,17 @@ private struct NotchSessionRow: View {
                 } else {
                     let working = helpers.count { !$0.isDone }
                     if working > 0, !isReplyExpanded, !isShort { CrewFaces(count: working) }
+                    if let log, log.addedLines + log.removedLines > 0, !isShort, model.asura.features.contains(.changes) {
+                        HStack(spacing: 6) {
+                            if log.addedLines > 0 { Text("+\(log.addedLines)").foregroundStyle(NotchDesignPalette.Status.completed) }
+                            if log.removedLines > 0 { Text("−\(log.removedLines)").foregroundStyle(NotchDesignPalette.Status.failed) }
+                        }
+                        .monospacedDigit()
+                        .opacity(isIdle ? 0.5 : 0.9)
+                        .accessibilityElement()
+                        .accessibilityLabel(lang.t("row.changed", log.addedLines, log.removedLines))
+                        .help(lang.t("row.changed", log.addedLines, log.removedLines))
+                    }
                     // How long it has been at work, or else when it last did something.
                     let start = session.phase == .running ? model.extras.runStarts[session.id] : nil
                     Text(AgentSession.shortAge(of: start ?? session.updatedAt, at: referenceDate, in: lang))
@@ -1597,16 +1739,24 @@ private struct NotchSessionRow: View {
     }
 
     private var isExpandable: Bool {
-        onToggleReply != nil && (fullReplyText != nil || trail != nil || !model.extras.logs.helpers(of: session).isEmpty)
+        onToggleReply != nil && (onReply != nil || inlineRequest != nil || model.extras.messages.messages[session.id] != nil
+            || !model.extras.logs.goals(of: session).isEmpty || fullReplyText != nil || trail != nil || !model.extras.logs.helpers(of: session).isEmpty)
     }
 
-    /// The way so far, who helps, and the last reply.
+    /// Claude's list, the way so far, who helps, the last reply, and room to answer it.
     private var openedDetails: some View {
         let helpers = model.extras.logs.helpers(of: session)
+        let goals = model.extras.logs.goals(of: session)
         return VStack(alignment: .leading, spacing: 16) {
+            if !goals.isEmpty { GoalsView(goals: goals) }
             if let trail { TrailView(log: trail, session: session, model: model, now: referenceDate) }
             if !helpers.isEmpty { CrewView(helpers: helpers, model: model, now: referenceDate) }
             if let fullReplyText { fullReply(fullReplyText) }
+            if let onReply, !showsActionBody {
+                MessageBox(session: session, model: model, onSend: onReply)
+                    .contentShape(Rectangle())
+                    .onTapGesture {} // A near miss must not trigger the row's jump.
+            }
         }
         .padding(.top, 4)
         .padding(.bottom, 14)
@@ -1643,31 +1793,6 @@ private struct NotchSessionRow: View {
     }
 
     @ViewBuilder
-    private var agentDetails: some View {
-        if let tasks = session.claudeMetadata?.activeTasks,
-           !tasks.isEmpty {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(taskSummary(tasks))
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
-                ForEach(tasks) { task in
-                    HStack(spacing: 5) {
-                        taskStatusIcon(task.status)
-                        Text(task.title)
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(task.status == .completed
-                                ? .white.opacity(0.4)
-                                : .white.opacity(0.7))
-                            .strikethrough(task.status == .completed)
-                            .lineLimit(1)
-                    }
-                }
-            }
-            .padding(.bottom, 10)
-        }
-    }
-
-    @ViewBuilder
     private var actionableBody: some View {
         switch session.phase {
         case .waitingForApproval:
@@ -1694,7 +1819,7 @@ private struct NotchSessionRow: View {
     }
 
     private var showsActionBody: Bool {
-        session.phase.requiresAttention || (session.phase == .completed && isActionable && completionHasExpandedBody)
+        (session.phase.requiresAttention && inlineRequest == nil) || (session.phase == .completed && isActionable && completionHasExpandedBody)
     }
 
     private var completionHasExpandedBody: Bool {
@@ -1887,9 +2012,7 @@ private struct NotchSessionRow: View {
                 completionEmptyState
             }
 
-            if onReply != nil {
-                completionReplyInput
-            }
+            if let onReply { MessageBox(session: session, model: model, onSend: onReply) }
         }
     }
 
@@ -1897,40 +2020,6 @@ private struct NotchSessionRow: View {
         Text(lang.t("completion.done"))
             .font(.system(size: 13.5))
             .foregroundStyle(.white.opacity(0.6))
-    }
-
-    @ViewBuilder
-    private var completionReplyInput: some View {
-        HStack(spacing: 8) {
-            ReplyTextField(
-                placeholder: lang.t("completion.replyPlaceholder", session.completionReplyRecipientName),
-                text: $replyText,
-                onSubmit: { submitReply() }
-            )
-            .frame(height: 22)
-
-            Button {
-                submitReply()
-            } label: {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 22))
-                    .foregroundColor(replyText.trimmingCharacters(in: .whitespaces).isEmpty
-                        ? .white.opacity(0.2) : .white.opacity(0.9))
-            }
-            .buttonStyle(.plain)
-            .disabled(replyText.trimmingCharacters(in: .whitespaces).isEmpty)
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .padding(.vertical, 6)
-        .background(.white.opacity(0.08), in: Capsule())
-    }
-
-    private func submitReply() {
-        let text = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        replyText = ""
-        onReply?(text)
     }
 
     // MARK: - Actionable helpers
@@ -1949,31 +2038,6 @@ private struct NotchSessionRow: View {
             return "$ \(preview)"
         }
         return session.permissionRequest?.summary.trimmedForNotificationCard ?? session.summary.trimmedForNotificationCard
-    }
-
-    private func taskSummary(_ tasks: [ClaudeTaskInfo]) -> String {
-        let done = tasks.filter { $0.status == .completed }.count
-        let prog = tasks.filter { $0.status == .inProgress }.count
-        let pend = tasks.filter { $0.status == .pending }.count
-        return lang.t("tasks.summary", done, prog, pend)
-    }
-
-    @ViewBuilder
-    private func taskStatusIcon(_ status: ClaudeTaskInfo.Status) -> some View {
-        switch status {
-        case .completed:
-            Image(systemName: "checkmark.square.fill")
-                .font(.system(size: 9))
-                .foregroundStyle(.white.opacity(0.35))
-        case .inProgress:
-            Circle()
-                .fill(NotchDesignPalette.Status.running)
-                .frame(width: 6, height: 6)
-        case .pending:
-            Circle()
-                .strokeBorder(.white.opacity(0.3), lineWidth: 1)
-                .frame(width: 6, height: 6)
-        }
     }
 
     private func handlePrimaryTap() {
@@ -2386,10 +2450,17 @@ private struct StructuredQuestionPromptView: View {
 /// NSTextField wrapper that fires `onSubmit` only when the IME composition
 /// is finished — pressing Enter during Chinese/Japanese IME composition
 /// confirms the candidate instead of submitting.
-private struct ReplyTextField: NSViewRepresentable {
+struct ReplyTextField: NSViewRepresentable {
     var placeholder: String
     @Binding var text: String
     var onSubmit: () -> Void
+
+    private static func styled(_ placeholder: String) -> NSAttributedString {
+        NSAttributedString(
+            string: placeholder,
+            attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.35), .font: NSFont.systemFont(ofSize: 13)]
+        )
+    }
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
@@ -2398,13 +2469,7 @@ private struct ReplyTextField: NSViewRepresentable {
         field.focusRingType = .none
         field.font = .systemFont(ofSize: 13)
         field.textColor = .white
-        field.placeholderAttributedString = NSAttributedString(
-            string: placeholder,
-            attributes: [
-                .foregroundColor: NSColor.white.withAlphaComponent(0.35),
-                .font: NSFont.systemFont(ofSize: 13),
-            ]
-        )
+        field.placeholderAttributedString = Self.styled(placeholder)
         field.delegate = context.coordinator
         field.cell?.lineBreakMode = .byTruncatingTail
         field.cell?.usesSingleLineMode = true
@@ -2415,6 +2480,7 @@ private struct ReplyTextField: NSViewRepresentable {
         if nsView.stringValue != text {
             nsView.stringValue = text
         }
+        if nsView.placeholderAttributedString?.string != placeholder { nsView.placeholderAttributedString = Self.styled(placeholder) }
         context.coordinator.onSubmit = onSubmit
     }
 
@@ -2462,6 +2528,7 @@ private struct NotchActionButtonStyle: ButtonStyle {
 
     let kind: Kind
     var expands = false
+    var height: CGFloat = 34
 
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
@@ -2475,7 +2542,7 @@ private struct NotchActionButtonStyle: ButtonStyle {
             .minimumScaleFactor(0.8)
             .frame(maxWidth: expands ? .infinity : nil)
             .padding(.horizontal, 14)
-            .frame(height: 34)
+            .frame(height: height)
             .background(.white.opacity(isPrimary ? (isHovered ? 0.86 : 1) : isHovered && isEnabled ? 0.18 : 0.1), in: Capsule())
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)

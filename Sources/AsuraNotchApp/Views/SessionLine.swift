@@ -9,6 +9,10 @@ struct SessionLine<Trailing: View>: View {
     let project: String
     let detail: String?
     var detailColor: Color?
+    /// What matters more than the project's name right now, such as "3 of 5".
+    var lead: (text: String, color: Color)?
+    /// It stopped before it was done.
+    var hasFailed = false
     /// Takes the place of the detail.
     var warning: String?
     /// Where the work happens, on a row that is open.
@@ -36,7 +40,7 @@ struct SessionLine<Trailing: View>: View {
     static var height: CGFloat { 52 }
     static var shortHeight: CGFloat { 34 }
 
-    private var tint: Color { NotchDesignPalette.Status.tint(for: phase) }
+    private var tint: Color { hasFailed ? NotchDesignPalette.Status.failed : NotchDesignPalette.Status.tint(for: phase) }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -59,8 +63,8 @@ struct SessionLine<Trailing: View>: View {
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(indicator == .tint && !isIdle ? tint : .white.opacity(isIdle ? 0.62 : 0.96))
                         HStack(spacing: 7) {
-                            Text(project)
-                                .foregroundStyle(.white.opacity(isIdle ? 0.4 : 0.62))
+                            Text(lead?.text ?? project)
+                                .foregroundStyle(lead?.color ?? .white.opacity(isIdle ? 0.4 : 0.62))
                                 .layoutPriority(1)
                             if let branch = place?.branch {
                                 Text("\(Image(systemName: "arrow.triangle.branch")) \(branch)")
@@ -143,7 +147,7 @@ struct SessionLine<Trailing: View>: View {
     private var badge: some View {
         if indicator == .glyph {
             Circle().fill(tint).overlay {
-                Image(systemName: phase == .running ? "ellipsis" : (phase == .completed ? "checkmark" : (phase == .waitingForAnswer ? "questionmark" : "exclamationmark")))
+                Image(systemName: phase == .running ? "ellipsis" : (phase == .completed && !hasFailed ? "checkmark" : (phase == .waitingForAnswer ? "questionmark" : "exclamationmark")))
                     .font(.system(size: 8, weight: .heavy))
                     .foregroundStyle(.black.opacity(0.85))
             }

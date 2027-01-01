@@ -10,6 +10,8 @@ final class SessionLogs {
     /// From here the outline turns amber, and a little later the row says why.
     static let nearlyFull = 0.85
     static let shortenedSoon = 0.95
+    /// The features that need the chats.
+    private static let readers: Set<NotchFeature> = [.crew, .trail, .branch, .memory, .goals, .changes]
 
     @ObservationIgnored weak var model: AppModel?
     private(set) var chats: [String: ClaudeLog] = [:]
@@ -37,7 +39,7 @@ final class SessionLogs {
 
     func featuresChanged() {
         if !features.contains(.crew) { crews = [:] }
-        if features.isDisjoint(with: [.crew, .trail, .branch, .memory]) { chats = [:] }
+        if features.isDisjoint(with: Self.readers) { chats = [:] }
         readCosts()
         if !hasTreasure { showsTreasure = false }
         findParents()
@@ -48,7 +50,7 @@ final class SessionLogs {
 
     func watch() {
         loop?.cancel()
-        guard !features.isDisjoint(with: [.crew, .trail, .branch, .memory]) else { return }
+        guard !features.isDisjoint(with: Self.readers) else { return }
         loop = Task { [weak self] in
             while let self, !Task.isCancelled, self.model?.notchStatus == .opened {
                 await self.readChats()
@@ -144,6 +146,15 @@ final class SessionLogs {
         guard session.phase != .completed || helpers.contains(where: { !$0.isDone }) else { return [] }
         // Those at work come first, then the ones that finished last.
         return helpers.filter { !$0.isDone } + helpers.filter(\.isDone).reversed()
+    }
+
+    /// Claude's own list of steps. Older versions only tell it through their hooks.
+    func goals(of session: AgentSession) -> [ClaudeLog.Goal] {
+        guard features.contains(.goals) else { return [] }
+        if let goals = chats[session.id]?.goals, !goals.isEmpty { return goals }
+        return (session.claudeMetadata?.activeTasks ?? []).map {
+            .init(id: $0.id, title: $0.title, status: $0.status == .completed ? .done : $0.status == .inProgress ? .current : .open)
+        }
     }
 
     // MARK: - Cost

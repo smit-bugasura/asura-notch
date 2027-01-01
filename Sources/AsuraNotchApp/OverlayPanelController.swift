@@ -557,14 +557,15 @@ final class OverlayPanelController {
                 + BackgroundTasksView.height(for: model.extras.tasks(for: session, now: now).count)
         }
 
-        let replyHeight = visibleSessions.contains { $0.id == model.expandedReplySessionID }
+        let replyHeight = visibleSessions.contains { $0.id == model.expandedReplySessionID && $0.id != actionableID && !$0.phase.requiresAttention }
             ? model.expandedReplyHeight
             : 0
         // Half of the next row peeks out, so you see that there is more.
         let peek: CGFloat = allSessions.count > visibleSessions.count ? 18 : 0
         // Every group has a title above its rows.
         let titles: CGFloat = model.notchSessionGroup == .none ? 0 : 24 * CGFloat(sections.count)
-        let listHeight = rowHeights.reduce(CGFloat.zero, +) + replyHeight + titles + peek
+        let line = model.lastSessionNeedingUser == nil ? 0 : NotchPanelView.partingLineHeight
+        let listHeight = rowHeights.reduce(CGFloat.zero, +) + replyHeight + titles + line + peek
         // Cap to match AutoHeightScrollView's maxHeight in NotchPanelView.
         // The extras take their room from the list's cap, so a full panel still fits the screen.
         let extrasHeight = NotchExtrasView.height(for: model.asura.features) + FileShelfRow.height(for: model)

@@ -36,6 +36,7 @@ struct AsuraPreferences: Equatable, Codable {
     static let defaultFeatures: Set<NotchFeature> = [
         .focus, .usage, .recap, .outfits, .icons, .diff, .plans, .shortcuts, .restart, .usageAlerts,
         .crew, .trail, .branch, .memory, .fuse, .treasure,
+        .messages, .goals, .callAgain, .confirm, .glow, .quiet,
     ]
     var features = defaultFeatures
     /// Every feature this version has. Saved, so a later version can tell a new
