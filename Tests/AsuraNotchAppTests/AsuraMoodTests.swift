@@ -14,7 +14,7 @@ struct AsuraMoodTests {
     @Test(arguments: [
         ("Edit", nil, AsuraMood.code), ("apply_patch", nil, .code), (nil, nil, .code),
         ("Read", nil, .read), ("Grep", nil, .search), ("WebFetch", nil, .search),
-        ("Bash", "git status", .run), ("Bash", "swift test --filter A", .test), ("exec_command", "npm run latest", .run),
+        ("Bash", "git status", .run), ("Bash", "cat Tests/A.swift src/test.py", .run), ("Bash", "scripts/test.sh", .test), ("Bash", "swift test --filter A", .test), ("exec_command", "npm run latest", .run),
         ("ExitPlanMode", nil, .plan), ("TodoWrite", nil, .plan), ("mcp__Claude_Browser__computer", nil, .search),
     ] as [(String?, String?, AsuraMood)])
     func toolPicksTheEquipment(tool: String?, input: String?, expected: AsuraMood) {

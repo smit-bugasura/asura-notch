@@ -1,4 +1,5 @@
 import AppKit
+import AsuraNotchCore
 import SwiftUI
 
 /// Timer, next meeting and recap as plain figures beside Asura.
@@ -16,9 +17,33 @@ struct NotchStats: View {
         HStack(spacing: 18) {
             if features.contains(.meeting) { meeting }
             if features.contains(.recap), !(isNarrow && features.contains(.meeting)) { recap }
+            if features.contains(.treasure) { treasure }
             if features.contains(.focus) { focus }
         }
         .fixedSize()
+    }
+
+    private var treasure: some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.2)) { extras.logs.showsTreasure = true }
+        } label: {
+            HStack(spacing: 8) {
+                ZStack(alignment: .bottom) {
+                    ForEach(0..<3, id: \.self) { CoinView(width: 15).offset(y: CGFloat(-$0) * 5.6) }
+                }
+                .frame(width: 16, height: 20, alignment: .bottom)
+                if !isNarrow {
+                    figure(lang.t("treasure.today")) {
+                        Text(TreasureView.dollars((extras.logs.costs.days[ClaudeCosts.key(for: .now)] ?? [:]).values.reduce(0, +)))
+                    }
+                }
+            }
+            .frame(minWidth: 30, minHeight: 30)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(QuietButtonStyle(rest: 0.9))
+        .help(lang.t("treasure.help"))
+        .accessibilityLabel(lang.t("treasure.title"))
     }
 
     private var focus: some View {
@@ -89,6 +114,44 @@ struct NotchStats: View {
                 .foregroundStyle(isUrgent ? NotchDesignPalette.Status.waitingAggregate : .white.opacity(0.5))
         }
         .lineLimit(1)
+    }
+}
+
+/// The sums beside Asura while his treasure is open, and the way back.
+struct TreasureStats: View {
+    let model: AppModel
+    let now: Date
+
+    var body: some View {
+        let lang = model.lang
+        let days = TreasureView.lastDays(of: model.extras.logs.costs, now: now).map(\.models)
+        let models = days.reduce(into: [String: Double]()) { $0.merge($1, uniquingKeysWith: +) }
+        HStack(spacing: 24) {
+            figure(lang.t("treasure.today"), TreasureView.dollars(days.last?.values.reduce(0, +) ?? 0))
+            figure(lang.t("treasure.month"), TreasureView.dollars(models.values.reduce(0, +)))
+            if model.asura.panelWidth != .compact, let most = models.max(by: { $0.value < $1.value })?.key {
+                figure(lang.t("treasure.most"), TreasureView.name(of: most))
+            }
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { model.extras.logs.showsTreasure = false }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(.white.opacity(0.12), in: Circle())
+            }
+            .buttonStyle(QuietButtonStyle(rest: 0.85))
+            .accessibilityLabel(lang.t("treasure.close"))
+        }
+        .fixedSize()
+    }
+
+    private func figure(_ caption: String, _ value: String) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(value).font(.system(size: 16, weight: .semibold).monospacedDigit()).foregroundStyle(.white.opacity(0.96))
+            Text(caption).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+        }
     }
 }
 

@@ -15,9 +15,46 @@ struct UsageLimit: Equatable, Identifiable {
     }
 }
 
+/// A limit that ends before it resets, if work goes on as it did so far.
+struct LimitFuse: Equatable {
+    let limit: UsageLimit
+    let startedAt: Date
+    let runsOutAt: Date
+    let resetsAt: Date
+
+    /// Nil while there is no reason to worry, or too little to tell.
+    init?(_ limit: UsageLimit, now: Date) {
+        guard let resetsAt = limit.resetsAt, resetsAt > now, limit.percent >= 20, limit.percent < 100,
+              let match = limit.label.wholeMatch(of: /(\d+)([hd])/), let count = Double(match.1) else { return nil }
+        let length = count * (match.2 == "h" ? 3_600 : 86_400)
+        let startedAt = resetsAt.addingTimeInterval(-length)
+        let elapsed = now.timeIntervalSince(startedAt)
+        guard elapsed >= length * 0.1 else { return nil }
+        let runsOutAt = startedAt.addingTimeInterval(elapsed * 100 / limit.percent)
+        // A close finish is not worth a warning.
+        guard resetsAt.timeIntervalSince(runsOutAt) > length * 0.05 else { return nil }
+        self.limit = limit
+        self.startedAt = startedAt
+        self.runsOutAt = runsOutAt
+        self.resetsAt = resetsAt
+    }
+
+    /// From 0 at the start of the limit's period to 1 at its reset.
+    func position(of date: Date) -> Double {
+        min(1, max(0, date.timeIntervalSince(startedAt) / resetsAt.timeIntervalSince(startedAt)))
+    }
+
+    /// "Claude, 5 hours"
+    @MainActor
+    func name(in lang: LanguageManager) -> String {
+        let period = ["5h", "7d"].contains(limit.label) ? lang.t("fuse.period.\(limit.label)") : limit.label
+        return "\(limit.agent), \(period)"
+    }
+}
+
 struct UsageAlert: Equatable, Identifiable {
     enum Kind: Equatable {
-        case level, usedUp, reset
+        case level, usedUp, reset, runsOut
     }
 
     let id = UUID()
@@ -26,6 +63,7 @@ struct UsageAlert: Equatable, Identifiable {
     let label: String
     let percent: Double
     let resetsAt: Date?
+    var fuse: LimitFuse?
 }
 
 /// Remembers what was announced, so each level shows once per limit window, also after a restart.
@@ -42,8 +80,10 @@ struct UsageAlertLog: Codable, Equatable {
     }
 
     var entries: [String: Entry] = [:]
+    /// The resets of the periods for which an early end was announced. Logs from before 1.4 have none.
+    var fuses: [String: Date]?
 
-    mutating func check(_ limits: [UsageLimit], levels: Set<Int>, now: Date) -> [UsageAlert] {
+    mutating func check(_ limits: [UsageLimit], levels: Set<Int>, warnsEarly: Bool = false, now: Date) -> [UsageAlert] {
         var alerts: [UsageAlert] = []
 
         for (id, entry) in entries {
@@ -68,6 +108,19 @@ struct UsageAlertLog: Codable, Equatable {
             alerts.append(UsageAlert(
                 kind: level == 100 ? .usedUp : .level,
                 agent: limit.agent, label: limit.label, percent: limit.percent, resetsAt: limit.resetsAt
+            ))
+        }
+
+        guard warnsEarly else { return alerts }
+        for fuse in limits.compactMap({ LimitFuse($0, now: now) }) where fuse.limit.percent >= 40 {
+            let id = fuse.limit.id
+            if let known = fuses?[id], abs(known.timeIntervalSince(fuse.resetsAt)) < 30 * 60 { continue }
+            fuses = (fuses ?? [:]).merging([id: fuse.resetsAt]) { $1 }
+            // It says more than the percentage alone.
+            alerts.removeAll { $0.kind == .level && $0.agent == fuse.limit.agent && $0.label == fuse.limit.label }
+            alerts.append(UsageAlert(
+                kind: .runsOut, agent: fuse.limit.agent, label: fuse.limit.label,
+                percent: fuse.limit.percent, resetsAt: fuse.resetsAt, fuse: fuse
             ))
         }
         return alerts

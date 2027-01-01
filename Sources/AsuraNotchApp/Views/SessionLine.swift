@@ -8,8 +8,13 @@ struct SessionLine<Trailing: View>: View {
     let title: String
     let project: String
     let detail: String?
+    var detailColor: Color?
     /// Takes the place of the detail.
     var warning: String?
+    /// Where the work happens, on a row that is open.
+    var place: Place?
+    /// How full the chat's memory is, from 0 to 1.
+    var memory: Double?
     let projectColor: Color?
     var projectPicture: ProjectPicture?
     let phase: SessionPhase
@@ -19,6 +24,13 @@ struct SessionLine<Trailing: View>: View {
     var indicator: NotchSessionStateIndicator = .glyph
     var isAnimated = false
     @ViewBuilder let trailing: Trailing
+
+    struct Place {
+        let branch: String?
+        let pullRequest: ClaudeLog.PullRequest?
+        /// How much Claude may do without asking.
+        let permission: String?
+    }
 
     static var height: CGFloat { 52 }
     static var shortHeight: CGFloat { 34 }
@@ -49,10 +61,26 @@ struct SessionLine<Trailing: View>: View {
                             Text(project)
                                 .foregroundStyle(.white.opacity(isIdle ? 0.4 : 0.62))
                                 .layoutPriority(1)
+                            if let branch = place?.branch {
+                                Text("\(Image(systemName: "arrow.triangle.branch")) \(branch)")
+                                    .foregroundStyle(.white.opacity(0.5))
+                                    .truncationMode(.middle)
+                            }
+                            if let pullRequest = place?.pullRequest {
+                                Link(destination: pullRequest.url) {
+                                    Text("#\(String(pullRequest.number)) \(Image(systemName: "arrow.up.forward"))")
+                                        .foregroundStyle(NotchDesignPalette.Status.running)
+                                }
+                                .help(pullRequest.url.absoluteString)
+                                .layoutPriority(1)
+                            }
+                            if let permission = place?.permission {
+                                Text(permission).foregroundStyle(.white.opacity(0.5))
+                            }
                             if let warning {
                                 Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(warning)").foregroundStyle(.orange)
                             } else if let detail {
-                                Text(detail).foregroundStyle(.white.opacity(isIdle ? 0.36 : 0.5))
+                                Text(detail).foregroundStyle(detailColor ?? .white.opacity(isIdle ? 0.36 : 0.5))
                             }
                         }
                         .font(.system(size: 12))
@@ -83,6 +111,24 @@ struct SessionLine<Trailing: View>: View {
                 }
             }
             .compositingGroup()
+            .overlay {
+                if let memory, !isShort {
+                    let isNearlyFull = memory >= SessionLogs.nearlyFull
+                    let ring = RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    ZStack {
+                        ring.stroke(.white.opacity(0.15), lineWidth: 2)
+                        AroundTile(radius: 12)
+                            .trim(from: 0, to: memory)
+                            .stroke(
+                                isNearlyFull ? NotchDesignPalette.Status.waitingAggregate : .white.opacity(0.62),
+                                style: StrokeStyle(lineWidth: 2, lineCap: .round)
+                            )
+                            .animation(.smooth, value: memory)
+                    }
+                    .frame(width: 39, height: 39)
+                    .opacity(isIdle ? 0.5 : 1)
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if hasBadge { badge.frame(width: badgeSize, height: badgeSize).offset(x: 3, y: 3) }
             }
@@ -101,6 +147,26 @@ struct SessionLine<Trailing: View>: View {
             PulsingTile(color: tint, radius: 4.5)
         } else {
             Circle().fill(tint)
+        }
+    }
+}
+
+/// A rounded square whose line starts at the top in the middle, like a clock.
+private struct AroundTile: Shape {
+    let radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let corners = [
+            CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY),
+            CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.minY),
+        ]
+        let top = CGPoint(x: rect.midX, y: rect.minY)
+        return Path { path in
+            path.move(to: top)
+            for index in corners.indices {
+                path.addArc(tangent1End: corners[index], tangent2End: index < 3 ? corners[index + 1] : top, radius: radius)
+            }
+            path.addLine(to: top)
         }
     }
 }

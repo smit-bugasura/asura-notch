@@ -28,6 +28,10 @@ struct FeaturesSettingsPane: View {
                 Text(lang.t("extras.settings.width"))
             }
 
+            featureSection(NotchFeature.sessionFeatures) {
+                Text(lang.t("extras.settings.sessions"))
+            } footer: {}
+
             featureSection(NotchFeature.requestFeatures) {
                 Text(lang.t("extras.settings.requests"))
             } footer: {
@@ -36,7 +40,14 @@ struct FeaturesSettingsPane: View {
                 }
             }
 
-            featureSection(NotchFeature.allCases.filter { !NotchFeature.requestFeatures.contains($0) && $0.isAvailable }) {
+            featureSection(NotchFeature.limitFeatures) {
+                Text(lang.t("extras.settings.limits"))
+            } footer: {
+                if model.asura.features.contains(.treasure) { Text(lang.t("extras.settings.costNote")) }
+            }
+
+            let grouped = NotchFeature.sessionFeatures + NotchFeature.requestFeatures + NotchFeature.limitFeatures
+            featureSection(NotchFeature.allCases.filter { !grouped.contains($0) && $0.isAvailable }) {
                 Text(lang.t("extras.settings.extras"))
             } footer: {
                 Text(lang.t("extras.settings.privacy"))
@@ -215,6 +226,10 @@ struct FeaturesSettingsPane: View {
             header()
         } footer: {
             footer()
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

@@ -184,8 +184,6 @@
 
 
 /* Island Panel - Subagents & Tasks */
-"subagents.title" = "Subagents (%lld)";
-"subagents.completed" = "Completed";
 "tasks.summary" = "Tasks (%lld completed, %lld in progress, %lld pending)";
 
 /* Island Panel - Question */
@@ -427,3 +425,78 @@
 "notice.sameFile" = "2 agents editing";
 "sameFile.warning" = "%1$@ is also being changed by “%2$@”";
 "sameFile.warning.unnamed" = "%@ is also being changed by another session";
+
+/* Sessions in detail */
+"extras.settings.sessions" = "Sessions";
+"extras.settings.limits" = "Limits and cost";
+"extras.settings.costNote" = "The cost is an estimate: the tokens in Claude's logs at API prices. With a Claude plan you pay for the plan, not this.";
+"extras.feature.crew" = "Asura's crew";
+"extras.feature.crew.note" = "Shows a session's helpers in its own row, each as a small Asura. For Claude Code and T3 Code.";
+"extras.feature.trail" = "Trail";
+"extras.feature.trail.note" = "The steps Claude took since your last message. Open a session with its arrow to see them.";
+"extras.feature.branch" = "Branch and pull request";
+"extras.feature.branch.note" = "Shown in an open session, with a link to the pull request.";
+"extras.feature.memory" = "Chat memory";
+"extras.feature.memory.note" = "A line around the project icon that fills up until Claude shortens the chat.";
+"extras.feature.fuse" = "Fuse";
+"extras.feature.fuse.note" = "Burns under Asura when a limit would run out before it resets.";
+"extras.feature.treasure" = "Treasure";
+"extras.feature.treasure.note" = "What Claude would cost at API prices, as a stack of coins for each day.";
+"extras.feature.film" = "Hide in full screen";
+"extras.feature.film.note" = "The notch stays out of sight, and Asura looks in only when a session needs you.";
+"crew.working" = "%d of %d helpers working";
+"crew.all" = "%d helpers working";
+"crew.one" = "%d helper working";
+"crew.helper" = "Helper";
+"crew.done" = "Done";
+"crew.starting" = "Starting";
+"crew.more" = "and %d more";
+"trail.picture" = "A picture";
+"trail.now" = "Now";
+"trail.now.ask" = "Needs you";
+"trail.now.done" = "Done";
+"trail.now.fail" = "Stopped";
+"trail.testingAgain" = "Testing again";
+"trail.files" = "%d files";
+"trail.times" = "%d times";
+"trail.read" = "Read";
+"trail.read.failed" = "Could not read";
+"trail.search" = "Searched";
+"trail.search.failed" = "Search failed";
+"trail.browse" = "Browsed";
+"trail.browse.failed" = "Page failed";
+"trail.edit" = "Edited";
+"trail.edit.failed" = "Edit failed";
+"trail.test" = "Tested";
+"trail.test.failed" = "Tests failed";
+"trail.run" = "Ran";
+"trail.run.failed" = "Command failed";
+"trail.helper" = "Sent helpers";
+"trail.helper.failed" = "Helper failed";
+"trail.other" = "Used a tool";
+"trail.other.failed" = "Tool failed";
+"permissionMode.acceptEdits" = "Edits without asking";
+"permissionMode.plan" = "Plan only";
+"permissionMode.auto" = "Auto mode";
+"permissionMode.dontAsk" = "Never asks";
+"permissionMode.bypassPermissions" = "Never asks";
+"memory.soon" = "Claude shortens this chat soon";
+"fuse.period.5h" = "5 hours";
+"fuse.period.7d" = "7 days";
+"fuse.runsOut" = "Runs out %@";
+"fuse.resets" = "Resets %@";
+"usage.alert.runsOut" = "%@ runs out at %@";
+"usage.alert.beforeReset" = "%@ before the limit resets";
+"treasure.title" = "Asura's treasure";
+"treasure.note" = "What Claude would cost at API prices";
+"treasure.today" = "Today";
+"treasure.month" = "30 days";
+"treasure.most" = "Used most";
+"treasure.coin" = "1 coin = %@";
+"treasure.empty" = "No Claude sessions in the last 30 days";
+"treasure.counting" = "Counting the coins…";
+"treasure.help" = "What Claude would have cost today at API prices. Click for the last 30 days.";
+"treasure.close" = "Back to the sessions";
+"film.goodbye" = "Enjoy the film!";
+"film.goodbye.note" = "I'll call if you're needed";
+"film.call" = "%@ needs you";

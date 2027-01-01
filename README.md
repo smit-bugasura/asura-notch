@@ -28,9 +28,15 @@ Then open Settings → Setup and turn on the coding agents you use. Asura Notch 
 
 - **One look is enough:** the closed notch shows Asura's face and one sign: working, needs you, or done.
 - **Sessions:** see which are running, waiting or done, under the same name as in Claude, with what each one is doing in plain words, how long it has worked, its project's icon and the full reply. Older ones shrink to one line.
+- **Asura's crew:** the helpers a session started stay in its own row, each as a small Asura doing its job. For Claude Code and T3 Code.
+- **Trail:** open a session to see the steps Claude took, a failed one in red, with its branch and a link to its pull request. For Claude Code.
+- **Chat memory:** a line around the project's icon fills up until Claude shortens the chat.
 - **Asura:** reacts to what is happening. He reads while your agent works, looks around while it searches, and follows your pointer. Choose a look for each moment.
 - **Check before you allow:** the added and removed lines of an edit, and Claude's whole plan, right in the notch. ⌘Y allows, ⌘N denies and ⌘1–4 picks an answer. Waiting requests come back if the app restarts within 2 minutes.
 - **Your limits:** a short alert when a limit is nearly used, used up or reset, and an optional percentage on the closed notch.
+- **Fuse:** burns under Asura when a limit would run out before it resets, and tells you once.
+- **Treasure:** what Claude would cost at API prices, as a stack of coins for each of the last 30 days. An estimate, not a bill.
+- **Hide in full screen (off by default):** during a film the notch stays out of sight, and Asura looks in only when a session needs you.
 - **Same-file warning (off by default):** know at once when two sessions change the same file, before one undoes the other's work. For Claude Code and Cursor.
 - **Background tasks (off by default):** see, open and stop the commands Claude left running.
 - **Short messages (off by default):** the charge when you plug in, unplug or run low, and your headphones' name when they connect.
@@ -46,7 +52,7 @@ It works with Claude Code, Codex, Cursor, Gemini CLI, OpenCode and the other age
 
 ## Privacy
 
-No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app. To show a session's name, the hook helper reads it from the end of Claude's own log of that session. To show your Claude limits, the app reads the last usage numbers Claude saved in `~/.claude.json`, and nothing else from that file. To show project icons, it looks for an icon file in the project once a day and copies it to the app's folder on your Mac. Turn that off in Settings → Features → Project icons. Clipboard history, if you switch it on, stays in memory only and skips everything a password manager marks as hidden.
+No account, analytics or automatic updates. Web images in replies are blocked. Your data stays on your Mac: the app opens no network connections of its own. macOS asks before the app can use Reminders, Calendar or your music app. To show a session's name, the hook helper reads it from the end of Claude's own log of that session. To show your Claude limits, the app reads the last usage numbers Claude saved in `~/.claude.json`, and nothing else from that file. While the notch is open, it reads the logs Claude keeps of your chats and their helpers on your Mac, for the trail, the crew, the branch and the chat memory; nothing from them is stored. For the treasure it reads the token counts in those logs and keeps one sum per day and model in the app's folder, with short codes of the answers it counted. To find out who started a T3 Code helper, it looks that up in T3 Code's own database, which it never changes. Each of these has its own switch in Settings → Features. To show project icons, it looks for an icon file in the project once a day and copies it to the app's folder on your Mac. Turn that off in Settings → Features → Project icons. Clipboard history, if you switch it on, stays in memory only and skips everything a password manager marks as hidden.
 
 ## Build it
 

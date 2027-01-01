@@ -51,6 +51,8 @@ struct NotchExtrasTests {
         let saved = try JSONDecoder().decode(AsuraPreferences.self, from: JSONEncoder().encode(preferences))
         #expect(saved.features == [.todo, .music])
         let newer = try JSONDecoder().decode(AsuraPreferences.self, from: Data(#"{"features":["focus","teleport"]}"#.utf8))
-        #expect(newer.features == [.focus, .icons, .diff, .plans, .shortcuts, .restart, .usageAlerts])
+        #expect(newer.features == [
+            .focus, .icons, .diff, .plans, .shortcuts, .restart, .usageAlerts, .crew, .trail, .branch, .memory, .fuse, .treasure,
+        ])
     }
 }

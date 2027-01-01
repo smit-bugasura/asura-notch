@@ -83,7 +83,8 @@ enum AsuraMood: String, CaseIterable {
         } else if ["read", "view"].contains(where: tool.contains) {
             self = .read
         } else if ["bash", "command", "shell", "exec", "stdin", "terminal"].contains(where: tool.contains) {
-            let testRunner = #"\b(tests?|pytest|jest|vitest|phpunit|playwright|cypress|rspec)\b"#
+            // "cat Tests/A.swift" reads a test, it does not run one.
+            let testRunner = #"\b(pytest|jest|vitest|phpunit|playwright|cypress|rspec|tests?\.sh)\b|(?<![\w/.=-])tests?(?![\w/.=])"#
             self = input?.range(of: testRunner, options: [.regularExpression, .caseInsensitive]) != nil ? .test : .run
         } else {
             self = .code

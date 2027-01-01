@@ -8,9 +8,12 @@ import SwiftUI
 enum NotchFeature: String, CaseIterable, Codable {
     case todo, music, meeting, focus, usage, recap, outfits, icons
     case diff, plans, shortcuts, restart, usageAlerts, tasks, battery, headphones, shelf, clipboard, sameFile
+    case crew, trail, branch, memory, fuse, treasure, film
 
     /// Shown as their own group in Settings.
     static let requestFeatures: [NotchFeature] = [.diff, .plans, .shortcuts, .restart]
+    static let sessionFeatures: [NotchFeature] = [.crew, .trail, .branch, .memory, .icons, .outfits, .sameFile, .tasks]
+    static let limitFeatures: [NotchFeature] = [.fuse, .treasure, .usageAlerts, .usage]
 
     /// A Mac without a battery has nothing to tell about it.
     @MainActor
@@ -37,6 +40,13 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .shelf: .cyan
         case .clipboard: .indigo
         case .sameFile: .orange
+        case .crew: .red
+        case .trail: .blue
+        case .branch: .green
+        case .memory: .purple
+        case .fuse: .orange
+        case .treasure: .yellow
+        case .film: .indigo
         }
     }
 
@@ -61,6 +71,13 @@ enum NotchFeature: String, CaseIterable, Codable {
         case .shelf: "tray.full.fill"
         case .clipboard: "doc.on.clipboard"
         case .sameFile: "exclamationmark.triangle.fill"
+        case .crew: "person.3.fill"
+        case .trail: "point.topleft.down.to.point.bottomright.curvepath.fill"
+        case .branch: "arrow.triangle.branch"
+        case .memory: "brain"
+        case .fuse: "flame.fill"
+        case .treasure: "dollarsign.circle.fill"
+        case .film: "film.fill"
         }
     }
 }
@@ -135,6 +152,8 @@ final class NotchExtras {
     var alerts: [UsageAlert] = []
     let shelf = FileShelf()
     let clipboard = ClipboardHistory()
+    let logs = SessionLogs()
+    let film = FilmTime()
     private(set) var sameFileEdits = SameFileEdits()
     var quickNotice: QuickNotice?
     @ObservationIgnored private var batteryWatch: BatteryWatch?
@@ -157,6 +176,8 @@ final class NotchExtras {
 
     func start(with model: AppModel) {
         self.model = model
+        logs.model = model
+        film.model = model
         if let data = UserDefaults.standard.data(forKey: DailyRecap.defaultsKey) {
             do {
                 recap = try JSONDecoder().decode(DailyRecap.self, from: data)
@@ -176,6 +197,8 @@ final class NotchExtras {
 
     /// `added` holds what the user just switched on; only that may ask macOS for permission.
     func featuresChanged(added: Set<NotchFeature>) {
+        logs.featuresChanged()
+        film.featuresChanged()
         if features.contains(.todo) || features.contains(.meeting) {
             if storeObserver == nil {
                 storeObserver = NotificationCenter.default.addObserver(
@@ -286,6 +309,9 @@ final class NotchExtras {
         refreshMeeting()
         if nowPlaying == nil { readCurrentTrack() }
         watchTasks()
+        logs.showsTreasure = false
+        logs.watch()
+        logs.readCosts()
     }
 
     // MARK: - Project icons
@@ -391,7 +417,7 @@ final class NotchExtras {
     func checkLimits(now: Date = .now) {
         guard features.contains(.usageAlerts), let model else { return }
         var log = alertLog
-        let new = log.check(model.usageLimits, levels: model.asura.alertLevels, now: now)
+        let new = log.check(model.usageLimits, levels: model.asura.alertLevels, warnsEarly: features.contains(.fuse), now: now)
         guard log != alertLog else { return }
         alertLog = log
         do {
@@ -402,10 +428,16 @@ final class NotchExtras {
         show(new)
     }
 
+    /// The limit that ends first, if it ends too early.
+    func fuse(at now: Date = .now) -> LimitFuse? {
+        guard features.contains(.fuse), let model else { return nil }
+        return model.usageLimits.compactMap { LimitFuse($0, now: now) }.min { $0.runsOutAt < $1.runsOutAt }
+    }
+
     func show(_ new: [UsageAlert]) {
         guard !new.isEmpty, let model else { return }
         alerts += new
-        NotificationSoundService.playNotification(isMuted: model.isSoundMuted)
+        NotificationSoundService.playNotification(isMuted: model.isSoundMuted || film.isOn)
     }
 
     // MARK: - Reminders and Calendar
@@ -703,6 +735,7 @@ final class NotchExtras {
         }
         runStarts = starts
         if features.contains(.sameFile) { trackEdits(event, sessions: sessions) }
+        logs.findParents()
     }
 
     private func trackEdits(_ event: AgentEvent, sessions: [AgentSession]) {

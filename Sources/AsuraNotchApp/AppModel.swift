@@ -1505,7 +1505,9 @@ final class AppModel {
         guard !wasAlreadyCompleted,
               notificationSurfaceIsEligibleForPresentation(surface, ingress: ingress),
               let sessionID = surface.sessionID,
-              let session = state.session(id: sessionID) else {
+              let session = state.session(id: sessionID),
+              // The session that started a helper tells when all the work is done.
+              session.phase != .completed || extras.logs.parentSession(of: session) == nil else {
             return
         }
 
@@ -1670,7 +1672,7 @@ final class AppModel {
         var claimedLiveAttachmentKeys: Set<String> = []
 
         for session in rankedSessions where session.isVisibleInNotch {
-            guard !session.isSubagentSession else { continue }
+            guard !session.isSubagentSession, !isShownAsHelper(session) else { continue }
 
             if let liveAttachmentKey = monitoring.liveAttachmentKey(for: session) {
                 guard claimedLiveAttachmentKeys.insert(liveAttachmentKey).inserted else {
@@ -1682,8 +1684,20 @@ final class AppModel {
         }
 
         let primaryIDs = Set(primary.map(\.id))
-        let overflow = rankedSessions.filter { !primaryIDs.contains($0.id) && !$0.isSubagentSession }
+        let overflow = rankedSessions.filter { !primaryIDs.contains($0.id) && !$0.isSubagentSession && !isShownAsHelper($0) }
         return (primary, overflow)
+    }
+
+    /// A helper is part of the session that started it, unless it needs the user
+    /// or keeps working after that session is done.
+    private func isShownAsHelper(_ session: AgentSession) -> Bool {
+        guard !session.phase.requiresAttention, let parent = extras.logs.parentSession(of: session) else { return false }
+        return session.phase == .completed || parent.phase != .completed
+    }
+
+    /// Call when it became known who started a session.
+    func helpersChanged() {
+        state = state
     }
 
     private func displayPriority(for session: AgentSession, now: Date) -> Int {
